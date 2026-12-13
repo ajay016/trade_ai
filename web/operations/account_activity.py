@@ -52,9 +52,9 @@ def activities(accounts, *, viewer=None, include_access=True):
         result['resume_pending'] = bool(desired == 'running' and resumed and
             (not process or process.revision < revision or process.state in ('STARTING', 'STOPPING')))
         if result['state'] == 'Waiting for Telegram publisher':
-            result['message'] = 'Your account worker is running. The shared signal feed is unavailable. Delivery can resume when the feed reconnects.'
+            result['message'] = 'Your account is connected. New signals are temporarily unavailable. We’ll reconnect automatically.'
             if publisher_fresh and publisher.get('state') == 'WAITING_FOR_GATEWAY':
-                result['message'] = 'Your account worker is running. The shared signal feed is waiting for the gateway to accept its next message.'
+                result['message'] = 'Your account is connected. Signal delivery is temporarily delayed.'
                 count = publisher.get('pending')
                 if type(count) is int and count > 0:
                     result['message'] += f' Messages queued: {count}.'
@@ -120,7 +120,7 @@ def activity(account,now,desired,lease,proc,deliveries,routes,published,*,desire
             'next_action':('Review signal history' if state=='Listening for signals' else
                 'Choose Resume trading on this account card' if state in ('Needs attention','Execution paused') else
                 'Wait for the automatic read-only recovery result' if state in ('Recovering connection','Waiting for recovery','Waiting for gateway') else
-                'Check the terminal connection; the worker will retry automatically' if state=='Waiting for MT5' else
+                'We’ll check your MT5 connection again automatically' if state=='Waiting for MT5' else
                 'Activate trading when ready' if state=='Disabled' else 'Review account status and recorded reason'),
             'worker_reason':proc.code if proc else None,'last_decision':report.get('last_message_decision') or {},
             'reasons':reasons,'deliveries':deliveries,

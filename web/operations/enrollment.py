@@ -147,12 +147,12 @@ def enroll(actor, account_id, login, password):
     require_available_for_setup(account_id)
     worker = AccountWorker.objects.select_for_update().get(pk=account.pk)
     require_not_deleting(account_id)
-    if execution_busy(account.pk):raise ValidationError('Stop this account trading worker before changing its connection')
+    if execution_busy(account.pk):raise ValidationError('Disable automation before changing your MT5 connection.')
     prep = TerminalPreparation.objects.select_related('slot').get(pk=account.pk)
     if prep.code not in READY_PREPARATIONS or worker.mode != 'mt5_readonly':
-        raise ValidationError('Prepare this account terminal first')
+        raise ValidationError('Please wait for account setup to finish.')
     if worker.slot_id not in (None, prep.slot_id):
-        raise ValidationError('Another terminal is assigned to this account')
+        raise ValidationError('Your MT5 connection needs review. Please contact support.')
     previous = BrokerEnrollment.objects.select_for_update().filter(pk=account.pk).first()
     if previous and previous.lease_until and previous.lease_until > timezone.now():
         raise ValidationError('A connection check is running; retry after it finishes')
@@ -165,7 +165,7 @@ def enroll(actor, account_id, login, password):
             protect = seal_remote
         protected = protect({'login':str(int(login)), 'password':password}, account.pk, prep.slot.host_id, version)
     except SecretUnavailable:
-        raise ValidationError('Windows credential protection is unavailable under this service identity') from None
+        raise ValidationError('We couldn’t save your MT5 login securely. Please contact support.') from None
     row, _ = BrokerEnrollment.objects.update_or_create(account=account, defaults={
         'host_id':prep.slot.host_id,'version':version,'protected_secret':protected,'enabled':True,
         'code':'CREDENTIALS_ENROLLED','token':None,'lease_until':None,'next_attempt_at':None,
@@ -180,9 +180,17 @@ def status(actor, account_id):
     row = BrokerEnrollment.objects.defer('protected_secret').annotate(
         has_secret=Case(When(protected_secret=b'', then=Value(False)), default=Value(True)),
     ).filter(pk=account.pk).first()
-    return {'account':str(account.pk), 'code':row.code if row else 'CREDENTIALS_REQUIRED',
+    return enrollment_details(account, row, bool(row and row.has_secret))
+
+
+def enrollment_details(account, row, credentials_saved):
+    """Build the connection panel from the same enrollment used for its access notice."""
+    code = row.code if row else 'CREDENTIALS_REQUIRED'
+    if code in ('LIVE_LOGIN_VERIFIED', 'DEMO_LOGIN_VERIFIED') and not login_verified(account, row):
+        code = 'LOGIN_UNVERIFIED'
+    return {'account':str(account.pk), 'code':code,
             'capabilities':row.capabilities if row else {},
-            'credentials_saved':bool(row and row.has_secret),
+            'credentials_saved':credentials_saved,
             'verified_at':row.verified_at if row else None, 'failures':row.failures if row else 0,
             'next_attempt_at':row.next_attempt_at if row else None,
             'checking':bool(row and row.lease_until and row.lease_until > timezone.now()),
@@ -201,12 +209,12 @@ def _claim_with_reason(actor, account_id, *, activation=False, remote=False):
         return None, 'This account is outside the new package allowance.'
     from .host_transfer import outstanding
     if outstanding(account_id).exists() or execution_busy(account_id):
-        return None, 'A trading worker is using this account. Wait until it is available.'
+        return None, 'Trading is active. Disable automation before checking this login again.'
     if (not worker.enabled or not row.enabled or not row.host.enabled or not worker.account.owner.is_active or
         worker.account.environment not in ('demo','live') or worker.mode != 'mt5_readonly'):
-        return None, 'Check that the customer, enrollment, host and read-only worker are enabled.'
+        return None, 'Connection verification is unavailable. Please contact support.'
     if row.lease_until and row.lease_until > now or worker.lease_until and worker.lease_until > now:
-        return None, 'Another check is using this terminal. Wait for it to finish.'
+        return None, 'Another account check is in progress. Please wait for it to finish.'
     # An explicit activation can recheck a previously verified but restricted login
     # immediately after the broker unlocks it. Failed login retry delays still apply.
     retry_permission = activation and row.code in ('LIVE_LOGIN_VERIFIED','DEMO_LOGIN_VERIFIED') and row.capabilities.get('broker_trading_allowed') is False
@@ -216,10 +224,10 @@ def _claim_with_reason(actor, account_id, *, activation=False, remote=False):
         return None, 'Resolve the connection issue shown for this account before retrying.'
     prep = TerminalPreparation.objects.select_related('slot','template').get(pk=account_id)
     if hasattr(prep.slot,'parked'):
-        return None, 'The terminal slot was released when automation stopped. Activate the account to reserve a slot again.'
+        return None, 'Automation is off. Activate trading to reconnect this account.'
     from worker_gateway.models import HostConnection
     if remote != HostConnection.objects.filter(host_id=row.host_id).exists():
-        return None, 'Verification runs on the assigned Windows machine.'
+        return None, 'Your login will be verified automatically.'
     existing=prep.code=='EXISTING_OBSERVER_PREPARED'
     target = prep.slot.terminal_path if remote else safe_path(prep.slot.terminal_path if existing else account_path(row.host_id, account_id))
     if (str(target).casefold() != prep.slot.terminal_path or prep.slot.host_id != row.host_id or
@@ -395,7 +403,7 @@ def connect_once(actor, account_id, *, runner=None, activation=False):
         if not row.enabled or row.code in PERMANENT:
             return {'status':'NOT_DUE_OR_BLOCKED','reason':'Review the saved credentials and connection status.','orders_sent':0}
         if execution_busy(account_id):
-            return {'status':'NOT_DUE_OR_BLOCKED','reason':'The trading worker is using this terminal.','orders_sent':0}
+            return {'status':'NOT_DUE_OR_BLOCKED','reason':'Trading is active. Disable automation before checking this login again.','orders_sent':0}
         now = timezone.now()
         if row.lease_until and row.lease_until > now:
             return {'status':'REMOTE_VERIFICATION_PENDING','reason':'MT5 login verification is already in progress.','orders_sent':0}

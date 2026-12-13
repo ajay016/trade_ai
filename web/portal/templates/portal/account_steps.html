@@ -1,5 +1,5 @@
 {% load presentation %}
-<div data-account-fields>
+<div data-account-fields data-connection-stamp="{{ connection_stamp }}">
 {% if pending_setup %}<section class="notice" role="status"><strong>{{ pending_setup.display_state }}</strong><p>{{ pending_message }}</p></section>{% endif %}
   {% if account.effective_partner_status %}
   <section id="partner-check" aria-labelledby="partner-heading">
@@ -27,7 +27,7 @@
     {% elif result %}
       {% if result.accepted == False %}<p class="error" role="alert">This attempt could not be confirmed. Refresh the recorded status before trying again.</p>
       {% elif result.status == 'REMOTE_VERIFICATION_PENDING' %}
-        <p class="notice" role="status">{{ result.reason|default:"MT5 login verification is queued." }} Refresh connection status for the result.</p>
+        <p class="notice" role="status">{{ result.reason|default:"We’re verifying your MT5 login." }} This page updates automatically.</p>
       {% elif result.status == 'NOT_DUE_OR_BLOCKED' %}
         {% if connection.verified_at and connection.code == 'LIVE_LOGIN_VERIFIED' or connection.verified_at and connection.code == 'DEMO_LOGIN_VERIFIED' %}
           <p class="notice" role="status">Already verified successfully at {{ connection.verified_at|utcstamp }} UTC. No new verification was run. {{ result.reason }} This check does not activate trading.</p>
@@ -37,7 +37,7 @@
       {% elif result.status == 'LIVE_LOGIN_VERIFIED' %}<p class="notice" role="status">Real MT5 login verified.</p>
       {% elif result.status == 'DEMO_LOGIN_VERIFIED' or result.status == 'CREDENTIALS_ENROLLED' %}<p class="notice" role="status">{{ result.status|connection_label }}</p>
       {% else %}<p role="alert" class="error"><strong>Verification failed.</strong> {{ result.status|connection_label }}{% if result.status == 'BROKER_LOGIN_REJECTED' %}. Check your MT5 login, MT5 password and MT5 server against the details for this account before retrying.{% endif %} {% if connection.next_attempt_at %}Retry available from {{ connection.next_attempt_at|utcstamp }} UTC.{% endif %}</p>{% endif %}
-    {% elif connection.checking %}<p class="notice" role="status">Checking the MT5 login. Refresh the status to see the result.</p>
+    {% elif connection.checking %}<p class="notice" role="status">We’re verifying your MT5 login. This page updates automatically.</p>
     {% elif connection.code == 'CREDENTIALS_ENROLLED' %}<p class="notice" role="status">{{ connection.code|connection_label }}</p>
     {% elif connection.failures %}<p class="error" role="alert"><strong>{% if connection.code == 'BROKER_LOGIN_REJECTED' %}MT5 login rejected{% else %}Last verification failed{% endif %}</strong> {{ connection.code|connection_label }}</p>
     {% endif %}
@@ -50,6 +50,8 @@
     {% elif pending_setup.state == 'cancelled' %}
       {% if resume_setup %}<h3>Resume account setup</h3><p>Your package covers this account again. Enter your MT5 credentials to restart setup.</p>{% include 'portal/account_credentials_form.html' %}{% endif %}
       <a class="panel-action" href="{% url 'account-removal' account.pk %}">Remove registration</a>
+    {% elif pending_setup.state == 'verifying' %}
+      <p>Your verification result will appear here automatically.</p>
     {% elif not prepared %}
       <h2>Connect your MT5 account</h2><p>Enter your login for {{ account.server }}. We’ll verify your details and show your connection status here.</p>
       {% include 'portal/account_credentials_form.html' %}
@@ -62,12 +64,12 @@
       {% elif connection.failures and not connection.checking %}
         <p class="connection-state failed">Verification failed</p>
         <h2>Check the MT5 connection</h2>
-        {% if connection.code == 'MT5_CONNECTION_FAILED' %}<p>Check the exact server and login against your broker’s account page. Retry verification when available. If it fails again, ask the owner to check the Windows host.</p>{% endif %}
-        {% if connection.code == 'MT5_SESSION_LOGIN_REQUIRED' %}<p>Ask the administrator to check this account’s dedicated MT5 terminal before retrying verification.</p>{% endif %}
+        {% if connection.code == 'MT5_CONNECTION_FAILED' %}<p>Check your MT5 server and login against your broker’s account page. Retry verification when available. If it fails again, contact support.</p>{% endif %}
+        {% if connection.code == 'MT5_SESSION_LOGIN_REQUIRED' %}<p>Contact support to review the MT5 connection before retrying verification.</p>{% endif %}
       {% else %}<h2>Verify the MT5 connection</h2>
       {% endif %}
-      {% if connection.checking %}<p>Verification is already in progress. Refresh status to check its result.</p>
-      {% elif verification_blocked %}<p>Verification is blocked. {{ connection.code|connection_label }}</p>{% if request.user.is_superuser %}<a class="button primary" href="/controllers/setup/">Review terminal setup</a>{% endif %}
+      {% if connection.checking %}<p>You can leave this page while verification finishes.</p>
+      {% elif verification_blocked %}<p>Verification is blocked. {{ connection.code|connection_label }}</p>{% if request.user.is_superuser %}<a class="button primary" href="/controllers/setup/">Review account setup</a>{% endif %}
       {% else %}
         {% if connection.next_attempt_at and connection.failures %}<p class="retry-time">Retry available from <strong>{{ connection.next_attempt_at|utcstamp }} UTC</strong></p>{% endif %}
 

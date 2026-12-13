@@ -10,6 +10,48 @@ from .models import AccountRuntimeControl, AccountExecutionApproval
 
 
 class AccountAccessStatusTests(EntryAccessFixtures, TestCase):
+    @override_settings(REQUIRE_ROOT_MFA=False, REQUIRE_VERIFIED_EMAIL=False)
+    def test_live_status_and_pages_use_current_proof_even_when_setup_notification_is_late(self):
+        import uuid
+        from .models import BrokerEnrollment, PendingAccountSetup
+        self.client.force_login(self.user)
+        PendingAccountSetup.objects.create(account=self.a, state='verifying', protected_details=b'staged-secret',
+            expires_at=self.now+timedelta(days=1), retry_at=self.now)
+        url = f'/accounts/{self.a.pk}/'
+        for path in ('/accounts/', url, url+'connection/'):
+            page = self.client.get(path)
+            self.assertContains(page, 'Demo login verified')
+            self.assertNotContains(page, 'Verifying MT5 login')
+            self.assertNotContains(page, 'staged-secret')
+        connected = self.client.get(url+'connection/')
+        self.assertNotIn('EXECUTION_LEASE_REQUIRED', connected.context['access']['issues'])
+        self.assertNotIn('EXECUTION_LEASE_REQUIRED', connected.context['management_access']['issues'])
+        self.assertFalse(connected.context['access']['orders_enabled'])
+        self.assertNotContains(connected, str(self.worker))
+        before = self.client.get(url+'activity/').json()
+        self.assertTrue(before['login_verified'])
+        self.assertFalse(before['setup_state'])
+        self.assertNotIn('worker_state', before)
+        self.assertNotIn('last_error', before)
+        BrokerEnrollment.objects.filter(pk=self.a.pk).update(token=uuid.uuid4(), lease_until=self.now+timedelta(minutes=1))
+        after = self.client.get(url+'activity/').json()
+        self.assertFalse(after['login_verified'])
+        self.assertTrue(after['checking_login'])
+        self.assertNotEqual(before['connection_stamp'], after['connection_stamp'])
+        self.assertNotContains(self.client.get(url+'connection/'), 'class="verified-heading"')
+
+    @override_settings(REQUIRE_ROOT_MFA=False, REQUIRE_VERIFIED_EMAIL=False)
+    def test_activation_failure_does_not_expose_operational_details(self):
+        from django.core.exceptions import ValidationError
+        self.client.force_login(self.user)
+        with patch('operations.automation.set_automation', side_effect=ValidationError('The assigned Windows worker is offline.')):
+            response = self.client.post(f'/accounts/{self.a.pk}/automation/', {'action':'activate'},
+                                        HTTP_X_REQUESTED_WITH='XMLHttpRequest')
+        self.assertEqual(response.status_code,409)
+        self.assertIn('contact support', response.json()['error'])
+        self.assertNotIn('Windows', response.json()['error'])
+        self.assertNotIn('worker', response.json()['error'])
+
     def status(self, **kw):
         return access_status(self.a, at=self.now, **kw)
 

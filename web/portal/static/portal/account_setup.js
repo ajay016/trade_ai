@@ -30,6 +30,7 @@
           window.initializePanelSelects?.(nextDirectory);
           bindDirectory(nextDirectory);
           document.dispatchEvent(new Event('tradehum:removal'));
+          refreshAutomationCards();
           history.replaceState(null, '', url);
           return;
         }
@@ -38,6 +39,7 @@
         if (!results || !count) throw new Error();
         directory.querySelector('[data-account-results]').replaceWith(results);
         document.dispatchEvent(new Event('tradehum:removal'));
+        refreshAutomationCards();
         const usage = page.querySelector('[data-account-usage]');
         if (usage) document.querySelector('[data-account-usage]')?.replaceWith(usage);
         directory.querySelector('.count-pill').textContent = count.textContent;
@@ -262,6 +264,13 @@
         }
         actions.append(next);
         feedback.append(actions);
+        if (queued && !result.partner_title) {
+          const account = new URL(next.href).pathname.match(/^\/accounts\/([a-f0-9-]+)\/connection\/$/i);
+          if (account) {
+            feedback.dataset.registeredAccount = account[1];
+            refreshAutomationCards();
+          }
+        }
         if (retryPassword) password.focus();
         else actions.firstElementChild.focus();
         return;
@@ -285,7 +294,7 @@
         if (target) TradeHumCheckFeedback.show(target, message, message.querySelector('[role=alert]') ? 'error' : 'success');
       }
       message.focus();
-      if (action === 'connect' || action === 'enroll' || refresh) refreshAutomationCards();
+      refreshAutomationCards();
     } catch (error) {
       if (registration) form.elements.password.value = '';
       feedback.className = 'setup-feedback error';
@@ -346,7 +355,8 @@ document.addEventListener('submit', async event => {
     button.textContent='Requesting recovery…';
   }
   feedback.classList.remove('error');
-  feedback.textContent=action==='resume'?'Requesting account recovery…':action==='activate'?'Verifying the terminal and starting this account…':'Disabling automation…';
+  delete feedback.dataset.activating;
+  feedback.textContent=action==='resume'?'Requesting account recovery…':action==='activate'?'Checking your MT5 connection and trading permissions…':'Disabling automation…';
   try {
     const response=await fetch(form.getAttribute('action'),{method:'POST',body:data,credentials:'same-origin',
       headers:{'X-Requested-With':'XMLHttpRequest'}});
@@ -373,6 +383,7 @@ document.addEventListener('submit', async event => {
       button.textContent='Recovery requested';
     }
     feedback.textContent=result.message;
+    if (action==='activate') feedback.dataset.activating='true';
   } catch(error) {
     if(action==='resume') {
       delete form.dataset.followRecovery;
@@ -395,7 +406,16 @@ document.addEventListener('submit', async event => {
 
 let activeCardRefresh=null;
 let queuedCardRefresh=null;
-function refreshAutomationCards() {
+let refreshTimer;
+let lastFullRead=0;
+function scheduleCardRefresh() {
+  clearTimeout(refreshTimer);
+  if (document.hidden || !document.querySelector('[data-account-heartbeat], [data-registered-account]')) return;
+  const busy = document.querySelector('[data-fast-refresh]');
+  refreshTimer=setTimeout(() => refreshAutomationCards(Boolean(busy)), busy ? 2000 : 15000);
+}
+function refreshAutomationCards(fastOnly=false) {
+  clearTimeout(refreshTimer);
   if (document.hidden) return;
   if (activeCardRefresh) {
     // The in-flight read may predate a completed verification or account action.
@@ -408,23 +428,91 @@ function refreshAutomationCards() {
     }
     return queuedCardRefresh;
   }
-  activeCardRefresh=readAutomationCards().finally(() => { activeCardRefresh=null; });
+  activeCardRefresh=readAutomationCards(fastOnly).finally(() => {
+    activeCardRefresh=null;
+    scheduleCardRefresh();
+  });
   return activeCardRefresh;
 }
-async function readAutomationCards() {
-  const cards=Array.from(document.querySelectorAll('[data-account-heartbeat]'));
-  if (!cards.length) return;
+
+async function refreshConnectionFields(data) {
+  const root=document.querySelector('[data-account-setup]');
+  const fields=root?.querySelector('[data-account-fields]');
+  if (!fields || !data.connection_stamp) return;
+  const sameLogin=fields.dataset.connectionStamp===data.connection_stamp;
+  const checks=fields.querySelector('.prerequisite-pair');
+  if (sameLogin && (!checks || !fields.dataset.tradingState || fields.dataset.tradingState===data.state)) {
+    fields.dataset.tradingState=data.state;
+    return;
+  }
+  // A background status change must never discard an edit or overwrite a submitted form.
+  const editing=() => root.dataset.busy || !fields.isConnected || document.querySelector('dialog[open]') ||
+    fields.querySelector('[aria-busy="true"], .credential-editor:focus-within') ||
+    Array.from(fields.querySelectorAll('.credential-editor input[type=password]')).some(input=>input.value);
+  if (editing()) return;
+  const response=await fetch(location.pathname, {cache:'no-store', credentials:'same-origin',
+    signal:AbortSignal.timeout(10000), headers:{'X-Requested-With':'XMLHttpRequest'}});
+  if (!response.ok || response.redirected) throw new Error();
+  const next=new DOMParser().parseFromString(await response.text(),'text/html').querySelector('[data-account-fields]');
+  if (!next) throw new Error();
+  if (!editing()) {
+    if (sameLogin && checks && next.dataset.connectionStamp===data.connection_stamp && next.querySelector('.prerequisite-pair')) {
+      checks.replaceWith(next.querySelector('.prerequisite-pair'));
+      fields.dataset.tradingState=data.state;
+      return;
+    }
+    fields.querySelectorAll('details[open]').forEach(section => {
+      if (section.classList.contains('setup-reference') || section.classList.contains('contract-specs')) {
+        const target=next.querySelector('details.'+section.classList[0]);
+        if (target) target.open=true;
+      }
+    });
+    next.dataset.tradingState=data.state;
+    fields.replaceWith(next);
+  }
+}
+
+function updateRegistration(feedback, data) {
+  if (!feedback?.isConnected || !data?.connection_label) return;
+  const detail=feedback.querySelector('p');
+  if (!detail) return;
+  // Keep the email instructions visible while a new account waits for setup.
+  if (data.setup_pending && !data.checking_login) {
+    feedback.removeAttribute('data-fast-refresh');
+    return;
+  }
+  const text=[data.connection_label, data.login_verified && data.partner_feedback?.title].filter(Boolean).join(' · ');
+  if (detail.textContent!==text) detail.textContent=text;
+  feedback.toggleAttribute('data-fast-refresh', Boolean(data.checking_login));
+  if (data.login_verified || (!data.setup_pending && !data.checking_login)) {
+    delete feedback.dataset.registeredAccount;
+  }
+}
+
+async function readAutomationCards(fastOnly) {
+  const full=!fastOnly || performance.now()-lastFullRead>=15000;
+  if (full) lastFullRead=performance.now();
+  const cards=Array.from(document.querySelectorAll(full?'[data-account-heartbeat]':'[data-account-heartbeat][data-fast-refresh]'));
+  const registration=document.querySelector(full?'[data-registered-account]':'[data-registered-account][data-fast-refresh]');
+  if (!cards.length && !registration) return;
   try {
-    const params=new URLSearchParams();
     const versions=new Map(cards.map(card=>{
       const form=card.closest('.account-automation').querySelector('[data-account-resume]');
       return [card, form?.dataset.actionVersion || '0'];
     }));
-    cards.forEach(card=>params.append('account',card.dataset.accountHeartbeat));
-    const response=await fetch('/accounts/activity/?'+params,{cache:'no-store',credentials:'same-origin'});
-    if (!response.ok || response.redirected) throw new Error();
-    const states=await response.json();
+    const ids=new Set(cards.map(card=>card.dataset.accountHeartbeat));
+    if (registration) ids.add(registration.dataset.registeredAccount);
+    const keys=Array.from(ids);
+    const states={};
+    for (let i=0; i<keys.length; i+=100) {
+      const params=new URLSearchParams(keys.slice(i,i+100).map(id=>['account',id]));
+      const response=await fetch('/accounts/activity/?'+params,{cache:'no-store',credentials:'same-origin',signal:AbortSignal.timeout(10000)});
+      if (!response.ok || response.redirected) throw new Error();
+      Object.assign(states,await response.json());
+    }
+    if (registration) updateRegistration(registration,states[registration.dataset.registeredAccount]);
     for (const card of cards) {
+      if (!card.isConnected) continue;
       const data=states[card.dataset.accountHeartbeat];
       if (data?.deleting || !data) {
         const item = card.closest('.broker-card');
@@ -457,14 +545,25 @@ async function readAutomationCards() {
       }
       const scope=card.closest('.account-automation');
       const resume=scope.querySelector('[data-account-resume]');
-      if (resume?.dataset.busy==='true' || (resume?.dataset.actionVersion || '0')!==versions.get(card)) continue;
+      if (scope.querySelector('form[data-busy="true"]') || (resume?.dataset.actionVersion || '0')!==versions.get(card)) continue;
       const notice=data.access_notice || {};
-      const login=scope.closest('.broker-card, .account-detail-grid')?.querySelector('[data-login-status]');
+      const item=scope.closest('.broker-card, .account-detail-grid');
+      const login=item?.querySelector('[data-login-status]');
       if (login && data.connection_label) {
-        const label=notice.verification_required && login.classList.contains('card-state')
-          ? 'MT5 login unverified' : data.connection_label;
-        if (login.textContent!==label) login.textContent=label;
-        login.classList.toggle('is-verified',Boolean(data.login_verified && !notice.verification_required));
+        if (login.textContent!==data.connection_label) login.textContent=data.connection_label;
+        login.classList.toggle('is-verified',Boolean(data.login_verified));
+        const link=item.querySelector('[data-connection-link]');
+        if (link) link.textContent=data.view_connection?'View connection':'Connect account';
+      }
+      if ('setup_state' in data) {
+        scope.hidden=scope.inert=Boolean(data.setup_state);
+        const hint=item?.querySelector('[data-setup-hint]');
+        if (hint) hint.hidden=!scope.hidden;
+        const controls=scope.closest('#trading-controls');
+        if (controls) {
+          controls.hidden=scope.hidden;
+          document.querySelector('[data-controls-link]').hidden=scope.hidden;
+        }
       }
       if (notice.verification_required && scope.dataset.waitingForLogin!=='true') {
         scope.querySelector('.automation-feedback').textContent='';
@@ -472,8 +571,27 @@ async function readAutomationCards() {
       scope.dataset.waitingForLogin=String(Boolean(notice.verification_required));
       if(data.resume_pending && notice.can_resume!==false) {
         data.state='Recovering connection';
-        data.message='Recovery requested. Waiting for the trading service to confirm this account’s status.';
+        data.message='Recovery requested. We’re checking your account before resuming trading.';
       }
+      const starting=data.state==='Waiting for worker' || data.state==='Starting trading';
+      const recovering=['Recovering connection','Waiting for recovery','Waiting for MT5','Waiting for gateway'].includes(data.state);
+      const waitingForFeed=['Waiting for Telegram publisher','Waiting for signal feed'].includes(data.state);
+      const ready=data.state==='Listening for signals';
+      const feedback=scope.querySelector('.automation-feedback');
+      if (feedback.dataset.activating && (ready || (!starting && !notice.pending_activation && !recovering))) {
+        feedback.textContent='';
+        delete feedback.dataset.activating;
+      }
+      // A long wait (for example an account awaiting approval) must not keep a
+      // directory polling at the short activation interval indefinitely.
+      const transition=data.checking_login || data.setup_pending || notice.pending_activation ||
+        starting || recovering || waitingForFeed || data.resume_pending;
+      const phase=transition ? data.connection_label+'|'+data.state : '';
+      if (phase!==card.dataset.refreshPhase) {
+        card.dataset.refreshPhase=phase;
+        card.dataset.fastUntil=String(performance.now()+120000);
+      }
+      card.toggleAttribute('data-fast-refresh',Boolean(transition && performance.now()<Number(card.dataset.fastUntil)));
       const proof=data.partner_feedback;
       const verifiedBadge = scope.closest('.broker-card')?.querySelector('[data-affiliation-verified]');
       if (verifiedBadge) verifiedBadge.hidden = proof?.state !== 'verified';
@@ -495,7 +613,7 @@ async function readAutomationCards() {
           issue.hidden=proof.state==='verified';
         });
       }
-      showAccountHealth(card,data,!!notice.title);
+      showAccountHealth(card,data,Boolean(notice.blocked || notice.pending_activation));
       const access=scope.querySelector('[data-account-access]');
       if(access){
         access.hidden=!notice.title;
@@ -514,19 +632,17 @@ async function readAutomationCards() {
       container.querySelectorAll('[data-slot-actions]').forEach(actions => { actions.inert=Boolean(notice.card_locked); });
       if(resume){
         resume.hidden=!data.activated || notice.can_resume===false;
-        const pending=['Recovering connection','Waiting for recovery','Waiting for MT5','Waiting for gateway'].includes(data.state);
-        const waitingForFeed=data.state==='Waiting for Telegram publisher';
-        const ready=data.state==='Listening for signals';
+        const pending=recovering || starting;
         resume.querySelector('button').setAttribute('aria-busy',String(pending));
         resume.querySelector('button').disabled=!data.activated || pending || ready || waitingForFeed || notice.can_resume===false || resume.dataset.busy==='true';
-        resume.querySelector('button').textContent=ready?'Listening for signals':pending?'Recovering…':waitingForFeed?'Waiting for signal feed':notice.resume_label || 'Resume trading';
+        resume.querySelector('button').textContent=ready?'Listening for signals':starting?'Starting trading…':pending?'Recovering…':waitingForFeed?'Waiting for signal feed':notice.resume_label || 'Resume trading';
         if(resume.dataset.followRecovery==='true') {
           // Polling can still return the old blocked state immediately after acceptance.
           // Keep the acknowledgement visible without hiding the recorded account status.
           if(pending || ready || waitingForFeed)delete resume.dataset.recoveryAcknowledgement;
           const acknowledgement=resume.dataset.recoveryAcknowledgement;
-          scope.querySelector('.automation-feedback').textContent=ready?'Recovery complete. This account is listening for signals.':
-            acknowledgement?acknowledgement+' Latest recorded status: '+(data.message || data.state):data.message || data.state;
+          feedback.textContent=ready?'Recovery complete. This account is listening for signals.':
+            acknowledgement?acknowledgement+' Latest recorded status: '+card.textContent:card.textContent;
           if(ready || data.state==='Disabled'){
             delete resume.dataset.followRecovery;
             delete resume.dataset.recoveryAcknowledgement;
@@ -540,8 +656,23 @@ async function readAutomationCards() {
         button.value=data.activated?'disable':'activate';
         button.textContent=data.activated?'Disable automation':'Activate trading';
       }
+      if (scope.closest('#trading-controls')) await refreshConnectionFields(data);
     }
-  } catch {cards.forEach(card=>showAccountHealth(card,{state:'Status unavailable',message:'We cannot confirm whether this account is listening. Try checking again shortly.'}));}
+  } catch {
+    for (const card of cards) {
+      if (!card.isConnected) continue;
+      const scope=card.closest('.account-automation');
+      const resume=scope.querySelector('[data-account-resume] button');
+      if (resume && !resume.form.hidden && !resume.form.dataset.busy) {
+        resume.disabled=true;
+        resume.textContent='Checking status…';
+      }
+      if (scope.querySelector('[data-account-access]').hidden) {
+        showAccountHealth(card,{state:'Status unavailable',message:'We can’t confirm your trading status right now. We’ll check again automatically.'});
+      }
+      card.setAttribute('data-fast-refresh','');
+    }
+  }
 }
 function showAccountHealth(card,data,hidden=false) {
   const panel=card.closest('[data-account-health]');
@@ -553,13 +684,21 @@ function showAccountHealth(card,data,hidden=false) {
     panel.hidden=hidden;
     panel.dataset.tone=failed?'danger':ready?'success':off?'neutral':'warning';
     const recovering=['Recovering connection','Waiting for recovery','Waiting for MT5','Waiting for gateway'].includes(data.state);
-    const title=failed?'Trading needs attention':ready?'Listening for signals':off?'Automation is off':unavailable?'Status could not be checked':recovering?'Recovery in progress':data.state==='Waiting for Telegram publisher'?'Waiting for signal feed':data.state;
+    const title=failed?'Trading needs attention':ready?'Listening for signals':off?'Automation is off':unavailable?'Status could not be checked':recovering?'Recovery in progress':friendlyState(data.state);
     const heading=panel.querySelector('[data-health-title]');
     if(heading.textContent!==title)heading.textContent=title;
     panel.querySelector('[data-health-icon]').textContent=failed || unavailable?'!':ready?'✓':off?'i':'↻';
   }
-  const message=data.message || (ready?'Ready to check new signals against this account’s trading rules.':off?'Activate trading when you are ready.':data.state);
+  const message=data.message || (ready?'Ready to check new signals against this account’s trading rules.':off?'Activate trading when you are ready.':friendlyState(data.state));
   if(card.textContent!==message)card.textContent=message;
 }
+function friendlyState(state) {
+  return ({'Waiting for Telegram publisher':'Waiting for signal feed', 'Waiting for worker':'Starting trading',
+    'Waiting for gateway':'Reconnecting to your account', 'No signal route':'Waiting for signal access'})[state] || state;
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) clearTimeout(refreshTimer);
+  else refreshAutomationCards();
+});
+window.addEventListener('pageshow', event => { if (event.persisted) refreshAutomationCards(); });
 refreshAutomationCards();
-setInterval(refreshAutomationCards,15000);

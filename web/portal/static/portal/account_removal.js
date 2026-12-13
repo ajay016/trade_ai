@@ -5,9 +5,9 @@
   const messages = {
     removing: 'Account actions are locked while TradeHum removes the saved data. You can leave this page.',
     retrying: 'TradeHum could not finish removing the account. It will retry automatically. Account actions remain locked.',
-    cleaning: 'Account removed from trading. Waiting for Windows to remove the account’s files and release its slot.',
-    files: 'Windows could not remove all the files yet. TradeHum will retry automatically when the worker is available.',
-    ownership: 'Cleanup paused because the terminal folder could not be verified. Contact support. The slot stays reserved.',
+    cleaning: 'Trading has stopped for this account. We’re finishing its removal from TradeHum.',
+    files: 'We couldn’t finish removing this account yet. We’ll retry automatically.',
+    ownership: 'Deletion paused. Please contact support to finish removing this account.',
     unavailable: 'Could not check progress. Open Accounts to check the latest status.'
   };
   let timer;
@@ -29,7 +29,6 @@
       let detail = node.querySelector('[data-progress-text]');
       if (!detail) {
         const name = node.querySelector('strong, h2');
-        if (name?.tagName === 'STRONG') name.textContent = name.textContent.replace(/ · (Deleting terminal|Removing worker files)$/, '');
         detail = document.createElement('p');
         detail.dataset.progressText = '';
         node.replaceChildren(...[node.closest('.broker-card') ? null : name, detail, node.querySelector('a')].filter(Boolean));

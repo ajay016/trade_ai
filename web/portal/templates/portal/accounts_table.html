@@ -1,11 +1,9 @@
 {% load presentation %}
 <section class="panel accounts-directory{% if selected_customer %} customer-accounts-directory{% endif %}" id="account-directory">
-{% for removal in terminal_cleanups %}<div class="deletion-progress" data-terminal-cleanup="{{ removal.account_id }}" role="status"><strong>{% row_number cleanup_page forloop.counter0 %}. {{ removal.label }} · {% if removal.runtime_only %}Removing worker files{% else %}Deleting terminal{% endif %}</strong>
-<p>This account has been removed from trading. All account actions are disabled.</p>
-<p>{% if removal.issue == 'ownership' %}Cleanup paused because the folder could not be confirmed as exclusive to this account. Contact support. The slot stays reserved.
-{% elif removal.issue == 'files' %}Windows could not finish removing the terminal. TradeHum will retry automatically while the host is running.
-{% elif removal.runtime_only %}TradeHum will remove its worker data and release the slot. The external installation stays in place.
-{% else %}The Windows host will close the dedicated terminal, remove its files and release the slot.{% endif %}</p></div>{% endfor %}{% include "portal/pagination.html" with paging=cleanup_page %}
+{% for removal in terminal_cleanups %}<div class="deletion-progress" data-terminal-cleanup="{{ removal.account_id }}" role="status"><strong>{% row_number cleanup_page forloop.counter0 %}. {{ removal.label }}</strong>
+<p>{% if removal.issue == 'ownership' %}Deletion paused. Please contact support to finish removing this account.
+{% elif removal.issue == 'files' %}We couldn’t finish removing this account yet. We’ll retry automatically.
+{% else %}Trading has stopped for this account. We’re finishing its removal from TradeHum.{% endif %}</p></div>{% endfor %}{% include "portal/pagination.html" with paging=cleanup_page %}
 {% if directory_empty %}
   {% include 'portal/accounts_empty.html' %}
   <p class="directory-feedback" aria-live="polite"></p>
@@ -32,10 +30,10 @@
   <span class="type-chip">{% if account.environment == 'live' %}Real{% else %}Demo{% endif %}</span>
   <small class="card-serial">#{% row_number paging forloop.counter0 %}</small></header>
   <h3><a href="/accounts/{{ account.id }}/">{{ account.label }}</a></h3><p>{{ account.broker }} · MT5 login {{ account.masked_login }}</p>{% if account.server %}<small>MT5 server · {{ account.server }}</small>{% endif %}
-  <p data-login-status class="card-state {% if account.login_verified and not account.access_notice.server_type_conflict %}is-verified{% endif %}">{% if account.setup_state %}{{ account.setup_state }}{% elif account.access_notice.server_type_conflict %}Unverified registration{% elif account.access_notice.verification_required %}MT5 login unverified{% elif account.connection_code %}{{ account.connection_code|connection_label }}{% else %}Setup required{% endif %}</p>
+  <p data-login-status role="status" class="card-state {% if account.login_verified %}is-verified{% endif %}">{{ account.connection_label }}</p>
   {% if account.partner_status or account.access_notice.can_recheck_partner %}<p class="card-state is-verified" data-affiliation-verified {% if account.partner_status != 'verified' %}hidden{% endif %}>Exness partner verified</p>{% endif %}
-  {% if selected_customer %}</div>{% endif %}{% if not account.setup_state %}{% include 'portal/account_controls.html' %}{% endif %}
-  <footer data-slot-actions {% if account.access_notice.card_locked %}inert{% endif %}><a class="button" href="/accounts/{{ account.id }}/connection/">{% if account.environment == 'live' or account.connection_code == 'DEMO_LOGIN_VERIFIED' %}View connection{% else %}Connect account{% endif %}</a><a class="panel-action" href="/trades/?account={{ account.id }}{% if selected_customer %}&amp;customer={{ selected_customer.public_id }}{% endif %}">Reports →</a></footer>
+  {% if selected_customer %}</div>{% endif %}{% include 'portal/account_controls.html' %}
+  <footer data-slot-actions {% if account.access_notice.card_locked %}inert{% endif %}><a class="button" data-connection-link href="/accounts/{{ account.id }}/connection/">{% if account.view_connection %}View connection{% else %}Connect account{% endif %}</a><a class="panel-action" href="/trades/?account={{ account.id }}{% if selected_customer %}&amp;customer={{ selected_customer.public_id }}{% endif %}">Reports →</a></footer>
   {% endif %}
 </article>
 {% endfor %}

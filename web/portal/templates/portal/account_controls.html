@@ -1,5 +1,5 @@
 {% load presentation %}
-<div class="account-automation" aria-label="Automation for {{ account.label }}">
+<div class="account-automation" aria-label="Automation for {{ account.label }}" {% if account.setup_state %}hidden inert{% endif %}>
 {% if not detail_view %}{% include 'portal/account_management_links.html' %}{% endif %}
 <section class="account-access-notice" data-account-access data-tone="{{ account.access_notice.tone|default:'neutral' }}" {% if not account.access_notice.title %}hidden{% endif %} aria-label="Trading access">
 <strong data-access-title>{{ account.access_notice.title }}</strong>
@@ -11,7 +11,7 @@
 <section class="account-health" data-account-health data-tone="neutral" role="status" aria-live="polite" aria-atomic="true" {% if account.access_notice.blocked %}hidden{% endif %}>
 <span class="account-health-icon" data-health-icon aria-hidden="true">i</span>
 <div><strong data-health-title>{% if account.activated %}Checking trading status{% else %}Automation is off{% endif %}</strong>
-<p data-account-heartbeat="{{ account.id }}">{% if account.activated %}Checking worker status…{% else %}Activate trading when you are ready.{% endif %}</p></div>
+<p data-account-heartbeat="{{ account.id }}">{% if account.activated %}Checking trading status…{% else %}Activate trading when you are ready.{% endif %}</p></div>
 </section>
 <div class="trading-action-row" role="group" aria-label="Trading controls">
 <form method="post" action="{% url 'account-automation' account.id %}" data-account-resume {% if not account.activated or account.access_notice.pending_activation or account.access_notice.blocked and not account.access_notice.can_resume %}hidden{% endif %}>{% csrf_token %}<input type="hidden" name="request_id" value="{% request_uuid %}"><button type="submit" class="button primary" name="action" value="resume" disabled>Checking status…</button><noscript><button type="submit" class="button primary" name="action" value="resume">{{ account.access_notice.resume_label|default:'Resume trading' }}</button></noscript></form>

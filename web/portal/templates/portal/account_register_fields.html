@@ -35,7 +35,7 @@
 <label>MT5 login<input name="login" inputmode="numeric" pattern="[0-9]+" maxlength="20" autocomplete="off" placeholder="Your numeric MT5 account login" required></label>
 <label>MT5 password<input name="password" aria-label="MT5 password" type="password" maxlength="256" autocomplete="new-password" required><small>Use your trading password, not the read-only investor password.</small></label>
 </div>
-<p class="mode-note demo-note">We'll prepare a separate terminal and verify your login. Trading stays off until you activate the account.</p>
+<p class="mode-note demo-note">We’ll verify your MT5 login. Trading stays off until you activate the account.</p>
 {% if request.user.is_superuser %}<p class="mode-note real-note">Use the server and login issued by Exness. You can activate trading after verification.</p>{% endif %}
 <div data-registration-feedback class="setup-feedback" aria-live="polite">{% if error %}<p role="alert" class="error">{{ error }}</p>{% endif %}</div>
 <div class="register-actions"><button type="button" data-close-registration>Cancel</button><button class="primary" type="submit" {% if not form.has_brokers or placement.state == 'transfer' %}disabled{% endif %}>Connect account</button></div>

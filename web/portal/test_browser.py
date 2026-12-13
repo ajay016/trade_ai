@@ -22,6 +22,127 @@ from accounts.mfa import enroll_root
 @override_settings(DEBUG=True, REQUIRE_ROOT_MFA=False, REQUIRE_VERIFIED_EMAIL=False,
                    PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
 class TemplateBrowserTests(StaticLiveServerTestCase):
+    def test_live_connection_check_preserves_unsaved_login(self):
+        from operations.fleet import register_host
+        from operations.models import BrokerEnrollment, PendingAccountSetup
+        def seed():
+            host = register_host('test-machine', 'mt5_readonly', 1, 1)
+            BrokerEnrollment.objects.create(account=self.account, host=host, protected_secret=b'fixture')
+            PendingAccountSetup.objects.create(account=self.account, state='waiting', protected_details=b'fixture',
+                expires_at=timezone.now()+timedelta(days=1), retry_at=timezone.now())
+        self.db(seed)
+        self.login()
+        self.go(f'/accounts/{self.account.pk}/connection/')
+        self.page.get_by_text('Update MT5 credentials', exact=True).click()
+        login = self.page.locator('.credential-editor [name=login]')
+        login.fill('123456')
+        self.db(lambda: PendingAccountSetup.objects.filter(pk=self.account.pk).update(state='verifying'))
+        self.page.evaluate('refreshAutomationCards()')
+        expect(login).to_have_value('123456')
+        login.fill('')
+        login.blur()
+        expect(self.page.locator('[data-account-fields]')).to_contain_text('Verifying MT5 login', timeout=8000)
+
+    def test_returning_to_account_recovers_from_temporary_status_failure(self):
+        self.login()
+        reads=[]
+        def activity(route):
+            reads.append(1)
+            if len(reads)==1:
+                return route.fulfill(status=503)
+            return route.continue_()
+        self.page.route('**/accounts/activity/?*', activity)
+        self.go('/accounts/')
+        title=self.page.locator('[data-health-title]')
+        expect(title).to_have_text('Status could not be checked')
+        expect(title).to_have_text('Automation is off', timeout=8000)
+        with self.page.expect_response('**/accounts/activity/?*', timeout=3000):
+            self.page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+        self.assertGreaterEqual(len(reads), 3)
+
+    def test_setup_to_listening_without_reloading_accounts(self):
+        from unittest.mock import patch
+        from operations.fleet import register_host
+        from operations.models import AccountLease, BrokerEnrollment, PendingAccountSetup
+
+        def seed():
+            host = register_host('test-machine', 'mt5_readonly', 1, 1)
+            account = TradingAccount.objects.create(owner=self.owner, label='New real', environment='live',
+                broker='Exness', server='Exness-MT5Real24', masked_login='***1234')
+            BrokerEnrollment.objects.create(account=account, host=host, protected_secret=b'fixture',
+                code='LIVE_LOGIN_CHECKING', token=uuid.uuid4(), lease_until=timezone.now()+timedelta(minutes=2))
+            PendingAccountSetup.objects.create(account=account, state='verifying', protected_details=b'',
+                expires_at=timezone.now()+timedelta(days=1), retry_at=timezone.now())
+            return account.pk
+
+        pk = self.db(seed)
+        self.login('owner')
+        self.go('/accounts/')
+        self.page.evaluate('window.accountMarker=42')
+        card = self.page.locator('.broker-card').filter(has_text='New real')
+        expect(card.locator('[data-login-status]')).to_have_text('Verifying MT5 login')
+        expect(card.locator('.account-automation')).to_be_hidden()
+        # Let the notification job lag behind the actual broker result.
+        self.db(lambda: BrokerEnrollment.objects.filter(pk=pk).update(token=None, lease_until=None,
+            verified_at=timezone.now(), code='LIVE_LOGIN_VERIFIED'))
+        expect(card.locator('[data-login-status]')).to_have_text('Real MT5 login verified', timeout=8000)
+        expect(card.locator('[data-health-title]')).to_have_text('Automation is off')
+        with patch('operations.automation.set_automation', side_effect=self.record_fixture_automation):
+            card.get_by_role('button', name='Activate trading', exact=True).click()
+            expect(card.locator('[data-health-title]')).to_have_text('Starting trading')
+        expect(card).not_to_contain_text(re.compile(r'worker|heartbeat|windows|gateway|host\b', re.I))
+        self.db(lambda: AccountLease.objects.create(account_id=pk, worker=uuid.uuid4(), epoch=1,
+            expires_at=timezone.now()+timedelta(minutes=2)))
+
+        def evidence(path):
+            stamp = timezone.now().isoformat()
+            if path.name == 'outbox.status.json':
+                return dict(heartbeat_at=stamp, state='COLLECTING', routes={'test':1})
+            if path.name == 'runtime.json':
+                return dict(account_id=str(pk), epoch=1, heartbeat_at=stamp, state='RUNNING')
+            return {}
+        with patch('operations.account_activity.read_private', side_effect=evidence), \
+                patch('operations.publisher_setup.reviewed_routes', return_value=({}, {pk:{1}}, set(), [])):
+            expect(card.locator('[data-health-title]')).to_have_text('Listening for signals', timeout=8000)
+            expect(card.locator('.automation-feedback')).to_be_empty()
+            self.assertEqual(self.page.evaluate('window.accountMarker'), 42)
+
+    def test_customer_connection_and_details_follow_login_without_reload(self):
+        from operations.fleet import register_host
+        from operations.models import BrokerEnrollment, PendingAccountSetup
+        def seed():
+            host = register_host('test-machine', 'mt5_readonly', 1, 1)
+            BrokerEnrollment.objects.create(account=self.account, host=host, protected_secret=b'fixture')
+            PendingAccountSetup.objects.create(account=self.account, state='verifying', protected_details=b'',
+                expires_at=timezone.now()+timedelta(days=1), retry_at=timezone.now())
+        self.db(seed)
+        self.login()
+        self.page.set_viewport_size({'width':390,'height':850})
+        for suffix in ('', 'connection/'):
+            self.db(lambda: BrokerEnrollment.objects.filter(pk=self.account.pk).update(
+                code='DEMO_LOGIN_CHECKING', token=uuid.uuid4(), lease_until=timezone.now()+timedelta(minutes=1)))
+            self.go(f'/accounts/{self.account.pk}/{suffix}')
+            self.page.evaluate('window.accountMarker=42')
+            expect(self.page.locator('.account-automation')).to_be_hidden()
+            self.db(lambda: BrokerEnrollment.objects.filter(pk=self.account.pk).update(token=None,
+                lease_until=None, verified_at=timezone.now(), code='DEMO_LOGIN_VERIFIED'))
+            selector = '.verified-heading' if suffix else '[data-login-status]'
+            expect(self.page.locator(selector)).to_have_text('Demo login verified', timeout=8000)
+            expect(self.page.locator('.account-automation')).to_be_visible()
+            expect(self.page.locator('main')).not_to_contain_text(re.compile(
+                r'\b(workers?|hosts?|windows|machines?|gateway|heartbeat|terminals?|leases?)\b|Verifying MT5 login', re.I))
+            if suffix:
+                from operations.models import AccountLease
+                from unittest.mock import patch
+                checks=self.page.locator('.prerequisite-pair')
+                expect(checks).to_contain_text('Waiting for confirmation that trade management is active')
+                self.db(lambda: AccountLease.objects.create(account=self.account,worker=uuid.uuid4(),epoch=1,
+                    expires_at=timezone.now()+timedelta(minutes=1)))
+                with patch('operations.automation.set_automation',side_effect=self.record_fixture_automation):
+                    self.page.get_by_role('button',name='Activate trading',exact=True).click()
+                    expect(checks).not_to_contain_text('Waiting for confirmation that trade management is active')
+            self.assertEqual(self.page.evaluate('window.accountMarker'), 42)
+
     @override_settings(CAPACITY_HOSTLESS_FIXTURE=False)
     def test_owner_reviews_distribution_desktop_and_mobile(self):
         from billing.models import BillingPolicy
@@ -2790,7 +2911,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
                     expect(self.page.get_by_role('button',name='Connect and verify demo account')).to_be_disabled()
                 finally:
                     release.set()
-                expect(self.page.get_by_role('alert')).to_contain_text('terminal took too long')
+                expect(self.page.get_by_role('alert')).to_contain_text('MT5 took too long to respond')
                 self.assertEqual(probe.call_count,1)
             # Reopen the saved terminal-connection failure seen in the owner's screenshot.
             self.db(lambda:BrokerEnrollment.objects.filter(pk=self.account.pk).update(code='MT5_CONNECTION_FAILED'))
@@ -2800,7 +2921,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
             folder.mkdir(parents=True,exist_ok=True)
             for width in (1920,1440,768,390):
                 self.page.set_viewport_size({'width':width,'height':920})
-                expect(feedback.get_by_role('alert')).to_contain_text('could not connect to the MT5 terminal')
+                expect(feedback.get_by_role('alert')).to_contain_text('TradeHum could not connect to MT5')
                 expect(self.page.get_by_role('button',name='Retry verification')).to_be_in_viewport()
                 expect(self.page.get_by_text('MT5 server',exact=True)).to_be_visible()
                 task=self.page.locator('.connection-task').bounding_box()

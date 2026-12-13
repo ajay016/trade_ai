@@ -96,7 +96,7 @@ def correct_pending(account, login, password):
         from .deletion_check import require_not_deleting
         require_not_deleting(account.pk)
         if enrollment.execution_busy(account.pk) or (job and job.state == 'verifying'):
-            raise ValidationError('Stop the account worker or wait for verification before changing its connection.')
+            raise ValidationError('Disable automation or wait for verification to finish before changing your MT5 connection.')
     enrollment.validate_credentials(account, login, password)
     now = timezone.now()
     if not package_covers_setup(account, sub, now):

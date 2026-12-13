@@ -1,3 +1,56 @@
+## 13 December · Live account status checks
+
+On the main PC, open `trade_ai` in VS Code. Start the local project with `docker compose up` if it is stopped. When the site is already running, open [Accounts](http://127.0.0.1:8000/accounts/) once to load the new assets. No configuration change, database migration or account restart is needed. Keep any existing trading settings unchanged. Use a test account to check the following behavior.
+
+1. Open Accounts, select the account name, then choose **View connection**. A pending login should change to the same verified result across all three screens. Returning to a hidden tab requests a fresh update. A login check alone cannot confirm readiness for signals.
+2. During an authorized activation, keep Accounts open. The status should progress to **Listening for signals** only when confirmed. Connection or permission problems should show a reason instead. A temporary status failure triggers another check. The connection form preserves unsaved edits.
+3. For an isolated replay, use PowerShell in `trade_ai` with the test PostgreSQL cluster on 55438. The runner uses `web\.venv` and disposable accounts. The browser fixtures simulate broker and signal evidence without sending trades.
+
+```powershell
+node --check web/portal/static/portal/account_setup.js
+node --check web/portal/static/portal/account_removal.js
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py portal.test_browser.TemplateBrowserTests.test_live_connection_check_preserves_unsaved_login `
+  portal.test_browser.TemplateBrowserTests.test_returning_to_account_recovers_from_temporary_status_failure `
+  billing.test_commercial_browser.BillingBrowserTests.test_after_payment_card_explains_broker_restriction_until_permission_changes `
+  portal.test_browser.TemplateBrowserTests.test_setup_to_listening_without_reloading_accounts `
+  portal.test_browser.TemplateBrowserTests.test_customer_connection_and_details_follow_login_without_reload `
+  portal.test_browser.TemplateBrowserTests.test_remote_lookup_failure_and_success_refresh_without_activation `
+  portal.test_browser.TemplateBrowserTests.test_real_account_activation_uses_same_customer_controls_without_orders `
+  portal.test_browser.TemplateBrowserTests.test_activation_readiness_failure_demo_real `
+  portal.test_browser.TemplateBrowserTests.test_customer_resumes_from_card_without_configuration_or_reload `
+  portal.test_browser.TemplateBrowserTests.test_secure_demo_enrollment_customer_and_owner_flow `
+  portal.test_browser.TemplateBrowserTests.test_customer_partner_check_unlocks_activation_on_same_page `
+  portal.test_browser.TemplateBrowserTests.test_account_credential_browser_never_displays_secret_or_starts_worker `
+  portal.test_browser.TemplateBrowserTests.test_empty_accounts_first_registration_and_filter_reset `
+  portal.test_browser.TemplateBrowserTests.test_customer_register_account_and_capacity_failure `
+  portal.test_browser.TemplateBrowserTests.test_registration_recovers_saved_account_after_lost_response `
+  portal.test_browser.TemplateBrowserTests.test_resume_visibility_tracks_activation_demo_real `
+  portal.test_browser.TemplateBrowserTests.test_customer_account_cards_lot_rules_and_delete `
+  portal.test_browser.TemplateBrowserTests.test_owner_personal_accounts_and_explicit_customer_workspace `
+  portal.test_browser.TemplateBrowserTests.test_owner_account_has_no_permission_countdown_on_load_or_poll `
+  portal.test_browser.TemplateBrowserTests.test_account_card_readable_recovery_status_desktop_tablet_mobile `
+  portal.test_browser.TemplateBrowserTests.test_failed_recovery_card_explains_action_for_owner_and_customer `
+  portal.test_browser.TemplateBrowserTests.test_saved_wrong_type_registration_can_be_corrected_from_card `
+  operations.test_account_messages `
+  operations.test_account_access_status `
+  operations.test_activity_clock `
+  operations.test_enrollment `
+  operations.test_remote_hosts `
+  operations.test_capacity_reservations `
+  billing.test_account_choices `
+  portal.test_local_tunnel `
+  operations.test_terminal_cleanup --parallel 1 --keepdb -v 1
+```
+
+To repeat only the cleanup and readiness checks after the wording and connection changes, run these from the same folder.
+
+```powershell
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py operations.test_terminal_cleanup --parallel 1 --keepdb -v 1
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py operations.test_account_access_status billing.test_account_choices portal.test_browser.TemplateBrowserTests.test_setup_to_listening_without_reloading_accounts portal.test_browser.TemplateBrowserTests.test_customer_connection_and_details_follow_login_without_reload portal.test_browser.TemplateBrowserTests.test_secure_demo_enrollment_customer_and_owner_flow portal.test_browser.TemplateBrowserTests.test_customer_partner_check_unlocks_activation_on_same_page --parallel 1 --keepdb -v 1
+```
+
+The Node checks exit silently on success. The Django runner should report `OK`. Its separate Windows terminal removal test is opt-in. A connection error on port 55438 means the test cluster is unavailable to the runner. Never point the test runner at the application database.
+
 ## 13 December · Start the main site or the Docker lab
 
 Start Docker Desktop in Linux container mode and leave Windows PostgreSQL running. On the main PC open the `trade_ai` folder in VS Code. Use **Terminal → New Terminal → PowerShell**. The one-time setup below is already installed on this PC. If the previous lab is attached in this terminal, press **Ctrl+C** once and wait for the prompt. Start the main project from either `trade_ai` or `trade_ai\web`.

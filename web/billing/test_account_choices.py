@@ -111,7 +111,11 @@ class PackageChoiceTests(TransactionTestCase):
         self.assertTrue(PackageAccountChoice.objects.filter(pk=account.pk, selected=True, retry_at__isnull=False).exists())
         enrollment.capabilities['broker_trading_allowed'] = True
         enrollment.save(update_fields=['capabilities'])
-        self.assertEqual(access_status(account)['title'], 'Automatic activation pending')
+        pending = access_status(account)
+        self.assertEqual(pending['title'], 'Automatic activation pending')
+        self.assertIn('before activating your account', pending['message'])
+        for item in (pending, notice):
+            self.assertNotRegex(item['message'], r'(?i)\b(worker|host|windows|machine|gateway|terminal|slot)\b')
 
     def test_failed_manual_selection_keeps_detected_permission_visible(self):
         self.settle(4)

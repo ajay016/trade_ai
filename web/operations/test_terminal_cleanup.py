@@ -212,8 +212,9 @@ class TerminalCleanupTests(PreparationFixtures, TransactionTestCase):
         self.assertEqual(self.h.slots.count(), 2)
         self.assertTrue(target.is_file())
         page = self.client.get(f'/users/{self.user.public_id}/accounts/')
-        self.assertContains(page, 'Deleting terminal')
-        self.assertNotContains(self.client.get('/accounts/'), 'Deleting terminal')
+        self.assertContains(page, 'We couldn’t finish removing this account yet. We’ll retry automatically.')
+        self.assertNotContains(page, 'Deleting terminal')
+        self.assertNotContains(self.client.get('/accounts/'), 'We couldn’t finish removing this account yet.')
         TerminalCleanup.objects.update(retry_at=now)
         with patch('operations.terminal_cleanup.stop_terminal') as stop:
             call_command('product_managed_host', host=str(self.h.pk), owner=self.root.username, scheduled=True)

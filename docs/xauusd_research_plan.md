@@ -1,3 +1,7 @@
+## 13 December · Account verification and automation display
+
+The local Accounts directory, detail and connection screens now track verification and activation independently. See [the change map](project_file_map.md) and [verification commands](project_commands.md#13-december--live-account-status-checks). This is a display change. Broker execution and live-server acceptance remain separate, including the planned PC2 retest.
+
 ## 13 December · MT5 observation recovery
 
 **Local PC** · The [diagnosis and test results](current_project_handoff.md#13-december--mt5-recovery-on-the-main-computer) cover short observation failures and lease expiry. Check recovery time at the next genuine broker reconnect. Physical PC2 acceptance remains open under Deployment Phase 3.

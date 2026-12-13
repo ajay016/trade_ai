@@ -16,6 +16,7 @@ from billing import payment_views as payments
 from reporting import views as reporting
 from operations import views as operations
 from . import forms
+from .account_status import account_message, card_activity, login_snapshot, status_accounts
 from uuid import UUID
 from django.http import Http404
 from django.core.exceptions import ValidationError, PermissionDenied, ImproperlyConfigured, ObjectDoesNotExist
@@ -663,22 +664,22 @@ def account_partner_recheck(request, account_id):
 def registration_status(request, request_id):
     """A receipt lookup must still work when billing or the terminal is unavailable."""
     from trading.models import TradingAccount
-    from operations.enrollment import login_verified
     from trading.partner_verification import MESSAGES
 
     if not allowed(request):
         return JsonResponse({'error':'Sign in again to check this registration.'}, status=403)
-    account = TradingAccount.objects.filter(owner=request.user, creation_request_id=request_id).first()
+    account = status_accounts(TradingAccount.objects.filter(owner=request.user, creation_request_id=request_id)).first()
     if not account:
         return JsonResponse({'found':False}, status=404)
-    from operations.pending_setup import pending_receipt
-    receipt = pending_receipt(account.pk)
-    if receipt:
-        return JsonResponse(dict(receipt, found=True, url=reverse('account-connection', args=[account.pk])))
-    from operations.models import BrokerEnrollment
-    row = BrokerEnrollment.objects.filter(pk=account.pk).only('enabled','code','verified_at','token').first()
+    from operations.pending_setup import MESSAGES as setup_messages
+    snapshot = login_snapshot(account, {'server_type_conflict':account.saved_type_error})
+    if snapshot['setup_state']:
+        stage = account.pendingaccountsetup.state
+        return JsonResponse(dict(status='SETUP_' + stage.upper(), message=setup_messages[stage],
+                                 verified=False, found=True, url=reverse('account-connection', args=[account.pk])))
+    row = getattr(account, 'brokerenrollment', None)
     code = getattr(row,'code',None)
-    verified = login_verified(account, row)
+    verified = snapshot['login_verified']
     partner = account.effective_partner_status if verified else ''
     message = (f'Account saved as {account.label} ({account.masked_login}). '
                + ('MT5 login verified.' if verified else
@@ -739,7 +740,7 @@ def account_register(request):
                 except (ValidationError, ImproperlyConfigured, ObjectDoesNotExist, OSError) as exc:
                     verified = False
                     code = 'CONNECTION_SETUP_INCOMPLETE'
-                    message = 'Account saved; connection incomplete. ' + (' '.join(exc.messages) if isinstance(exc, ValidationError) else 'The connection service is unavailable. Open connection details to retry.')
+                    message = 'Account saved. Connection incomplete. ' + (account_message(' '.join(exc.messages)) if isinstance(exc, ValidationError) else 'Open connection details to try again.')
                 if (code in ('BROKER_LOGIN_REJECTED', 'NOT_REAL', 'NOT_DEMO') and response.status_code == 201
                         and connection.get('accepted') is not False):
                     from trading.account_removal import discard_rejected_login
@@ -770,11 +771,11 @@ def account_register(request):
                                          'partner_guide_url': partner_guide_url, 'partner_title': partner_title, 'partner_detail': partner_detail})
                 (messages.info if verified or code == 'REMOTE_VERIFICATION_PENDING' else messages.error)(request, message)
                 return redirect(url)
-            error = result.get('detail') or 'Account registration could not be completed.'
+            error = account_message(result.get('detail') or 'Account registration could not be completed.')
             if inline and result.get('check_registration'):
                 return JsonResponse({'error':error, 'check_registration':True}, status=409)
         except ValidationError as exc:
-            error = ' '.join(exc.messages)
+            error = account_message(' '.join(exc.messages))
         except (KeyError, ValueError, TypeError):
             error = 'Check the account details and try again.'
         if inline:
@@ -814,7 +815,7 @@ def account_connection(request, account_id):
     if not allowed(request):
         return redirect('/login/')
     from django.core.exceptions import ObjectDoesNotExist
-    from operations.enrollment import PERMANENT, READY_PREPARATIONS, account_access, enroll, status, connect_once
+    from operations.enrollment import PERMANENT, READY_PREPARATIONS, account_access, enroll, status, connect_once, enrollment_details
     from operations.models import TerminalPreparation
     from operations.entry_access import entry_checks,dispatch_checks
     inline = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
@@ -867,6 +868,8 @@ def account_connection(request, account_id):
                     account.refresh_from_db()
             else:
                 raise ValidationError('Unknown connection action')
+            if result.get('reason'):
+                result['reason'] = account_message(result['reason'])
             if not inline:
                 recorded = status(request.user, account_id)
                 if (result['status'] == 'NOT_DUE_OR_BLOCKED' and
@@ -891,15 +894,18 @@ def account_connection(request, account_id):
     except ObjectDoesNotExist:
         if request.method == 'GET': raise Http404('Account unavailable') from None
         if inline:
-            return JsonResponse({'error':'The account or terminal setup is unavailable. Return to Accounts and check its setup.'}, status=404)
-        messages.error(request,'Prepare this account terminal before enrollment.')
+            return JsonResponse({'error':'Account setup is unavailable. Return to Accounts to check its status.'}, status=404)
+        messages.error(request,'Please wait for account setup to finish before connecting.')
         return redirect('account-connection',account_id=account_id)
     except ValidationError as exc:
-        error = ' '.join(exc.messages)
+        error = account_message(' '.join(exc.messages))
         if not inline:
             messages.error(request,error)
             return redirect('account-connection',account_id=account_id)
     from operations.models import AccountRuntimeControl
+    from trading.models import TradingAccount
+    from django.shortcuts import get_object_or_404
+    account = get_object_or_404(status_accounts(TradingAccount.visible_to(request.user)), pk=account_id)
     account.activated=AccountRuntimeControl.objects.filter(pk=account_id,desired='running').exists()
     from operations.account_access_status import access_status
     account.access_notice=access_status(account,viewer=request.user)
@@ -908,26 +914,37 @@ def account_connection(request, account_id):
     if account.access_notice.get("unselected"):
         account.activated=False
     from operations.pending_setup import MESSAGES as SETUP_MESSAGES
-    from operations.models import PendingAccountSetup
-    pending_setup = PendingAccountSetup.objects.defer('protected_details').filter(pk=account_id).first()
+    snapshot = login_snapshot(account, account.access_notice)
+    account.setup_state = snapshot['setup_state']
+    pending_setup = account.pendingaccountsetup if account.setup_state else None
     resume_setup = False
     if pending_setup and pending_setup.state == 'cancelled':
         from django.utils import timezone
         from operations.pending_setup import package_covers_setup
         from billing.models import Subscription
         resume_setup = package_covers_setup(account, Subscription.objects.filter(owner=account.owner).first(), timezone.now())
-    info = status(request.user,account_id)
+    info = enrollment_details(account, getattr(account, 'brokerenrollment', None), account.credentials_saved)
+    if snapshot['login_verified']:
+        prepared = True
+    elif info['code'] in ('LIVE_LOGIN_VERIFIED', 'DEMO_LOGIN_VERIFIED'):
+        info['code'] = 'LOGIN_UNVERIFIED'
     quote=lambda value:"'"+str(value).replace("'","''")+"'"
     base='.\\web\\.venv\\Scripts\\python.exe web/manage.py product_enrollment '
     scope=' --user '+quote(request.user.username)+' --account '+str(account_id)
-    access=entry_checks(account_id)
+    # These read-only reports require the current account session to distinguish
+    # an active connection from one still starting. Neither check grants execution.
+    from operations.models import AccountLease
+    lease = AccountLease.objects.filter(pk=account_id, purpose='runtime').values('worker','epoch').first()
+    evidence = dict(worker_id=lease['worker'], epoch=lease['epoch']) if lease else {}
+    check_scope = scope + (f" --worker {lease['worker']} --epoch {lease['epoch']}" if lease else '')
+    access=entry_checks(account_id, **evidence)
     return render(request,'portal/account_steps.html' if inline else 'portal/account_connection.html',{'title':'MT5 connection','account':account,'saved_type_error':account.saved_type_error,'prepared':prepared,'connection':info,
-        'pending_setup':pending_setup,'resume_setup':resume_setup,'pending_message':SETUP_MESSAGES.get(pending_setup.state, '') if pending_setup else '',
+        'connection_stamp':snapshot['connection_stamp'], 'pending_setup':pending_setup,'resume_setup':resume_setup,'pending_message':SETUP_MESSAGES.get(pending_setup.state, '') if pending_setup else '',
         'result':result, 'error':error,
         'verification_blocked':info['code'] in PERMANENT,
-        'access':access,'access_command':'.\\web\\.venv\\Scripts\\python.exe web/manage.py product_entry_access'+scope,
-        'management_access':dispatch_checks(account_id,operation='management'),
-        'management_command':'.\\web\\.venv\\Scripts\\python.exe web/manage.py product_dispatch_access'+scope+' --operation management',
+        'access':access,'access_command':'.\\web\\.venv\\Scripts\\python.exe web/manage.py product_entry_access'+check_scope,
+        'management_access':dispatch_checks(account_id,operation='management', **evidence),
+        'management_command':'.\\web\\.venv\\Scripts\\python.exe web/manage.py product_dispatch_access'+check_scope+' --operation management',
         'enroll_command':base+'enroll'+scope,'connect_command':base+'connect'+scope,'status_command':base+'status'+scope})
 
 
@@ -1364,16 +1381,12 @@ def workspace(request,page='overview',account_id=None,customer_id=None):
                 row['activated']=str(row['id']) in requested
                 row['worker_online']=str(row['id']) in observed & leased
             from operations.account_access_status import access_status
-            from operations.enrollment import connection_status, with_connection_status
             from trading.models import TradingAccount
-            visible_accounts = with_connection_status(TradingAccount.visible_to(request.user).filter(pk__in=keys))
+            visible_accounts = status_accounts(TradingAccount.visible_to(request.user).filter(pk__in=keys))
             notices={str(a.pk):access_status(a,viewer=request.user) for a in visible_accounts}
-            states={str(a.pk):connection_status(a) for a in visible_accounts}
-            from operations.models import PendingAccountSetup
-            setup = {str(job.pk):job.display_state for job in PendingAccountSetup.objects.filter(
-                pk__in=keys).exclude(state='connected').only('account_id','state')}
+            states={str(a.pk):login_snapshot(a, notices[str(a.pk)]) for a in visible_accounts}
             for row in displayed:
-                row['setup_state'] = setup.get(str(row['id']))
+                row.update(states.get(str(row['id']), {}))
                 row['access_notice']=notices.get(str(row['id']))
                 if (row['access_notice'] or {}).get('pending_activation'):
                     row['activated']=True
@@ -1406,8 +1419,6 @@ def workspace(request,page='overview',account_id=None,customer_id=None):
                     limit = entitlement['slots'] if entitlement['state'] in REGISTRATION_ACCESS_STATES else 0
                     added = TradingAccount.objects.filter(owner=subject).count()
                     c['account_usage'] = {'added':added, 'remaining':max(0, limit-added), 'limit':limit}
-            for row in displayed:
-                row['connection_code'], row['login_verified'] = states.get(str(row['id']), (None,False))
         if page=='trades':
             from reporting import outcome_views
             from .tables import link
@@ -1536,17 +1547,18 @@ def account_automation(request,account_id):
             message=resume_automation(request.user,account_id,request_id)
         else:
             set_automation(request.user,account_id,action=='activate')
-            message = ('Activation requested. Waiting for the account worker heartbeat.' if action=='activate'
+            message = ('Activation requested. We’re checking your connection and trading permissions.' if action=='activate'
                        else 'Automation disabled. Existing broker positions and pending orders stay open.')
         if request.headers.get('X-Requested-With')=='XMLHttpRequest':
-            return JsonResponse({'message':message,'activated':action!='disable'})
-        messages.success(request,message)
+            return JsonResponse({'message':account_message(message),'activated':action!='disable'})
+        messages.success(request,account_message(message))
     except (ValidationError,ObjectDoesNotExist) as exc:
         message=' '.join(exc.messages) if isinstance(exc,ValidationError) else 'Account configuration unavailable.'
         if action in ('activate','resume') and re.fullmatch(r'[A-Z][A-Z0-9_]+',message):
             from .recovery_feedback import recovery_feedback
             feedback=recovery_feedback(message)
             message=('Recovery did not complete. ' if action=='resume' else 'Activation did not complete. ')+feedback['message']+' '+feedback['hint']
+        message = account_message(message)
         if request.headers.get('X-Requested-With')=='XMLHttpRequest':
             return JsonResponse({'error':message},status=409)
         messages.error(request,message)
@@ -1570,7 +1582,7 @@ def account_removal(request,account_id):
             # a spare terminal, or credentials for a successful broker login.
             confirm_removal(request.user, account, request.POST.get('confirmation'))
         except ValidationError as exc:
-            error = ' '.join(exc.messages)
+            error = account_message(' '.join(exc.messages))
             if inline:
                 return JsonResponse({'error': error}, status=400)
         except TradingAccount.DoesNotExist:
@@ -1629,16 +1641,12 @@ def account_activity(request,account_id=None):
     try:ids=[uuid.UUID(k) for k in keys]
     except ValueError:return HttpResponse('Invalid account ID',status=400)
     from operations.deletion_check import pending
-    from operations.enrollment import connection_status, with_connection_status
-    from .templatetags.presentation import connection_label
-    accounts=with_connection_status(TradingAccount.visible_to(request.user).filter(pk__in=ids))
+    accounts=status_accounts(TradingAccount.visible_to(request.user).filter(pk__in=ids))
     states=activities(accounts,viewer=request.user)
     for account in accounts:
-        state=states[str(account.pk)]
-        code, verified = connection_status(account)
-        if code and not state['access_notice'].get('server_type_conflict'):
-            state['connection_label']=connection_label(code)
-            state['login_verified']=verified
+        key=str(account.pk)
+        state=states[key]=card_activity(states[key])
+        state.update(login_snapshot(account, state['access_notice']))
     for key in pending().filter(account_id__in=states.keys()).values_list('account_id',flat=True):
         states[str(key)]['deleting']=True
     if account_id is not None:

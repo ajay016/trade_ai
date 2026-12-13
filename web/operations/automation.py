@@ -229,13 +229,13 @@ def _resume_locked(actor, account_id, request_id, *, source, reason='Resume requ
         raise ValidationError('Choose Activate trading first. This account is currently disabled.')
     enrollment.require_verified_enrollment(account)
     if not AccountProcess.objects.filter(account=account).exists():
-        raise ValidationError('Initial activation is still pending. Wait for the first worker status.')
+        raise ValidationError('Activation is still in progress. Your trading status will update automatically.')
     require_execution_services()
     preset=preset_for(account)
     ensure_host(preset.template.host,preset.actor)
     from .managed_host import observed
     if observed(preset.template.host.pk).get('account_resume_supported') is not True:
-        raise ValidationError('The trading service has not loaded the new recovery controls yet. The administrator must complete the service update.')
+        raise ValidationError('Recovery is temporarily unavailable. Please contact support.')
     status=activities([account])[str(account.pk)]
     if status.get('resume_pending'):
         return 'Recovery is already requested. Waiting for the trading service to process it.'
@@ -246,7 +246,7 @@ def _resume_locked(actor, account_id, request_id, *, source, reason='Resume requ
         return 'Recovery is already in progress. The status below will update automatically.'
     control(actor,account.pk,'resume',request_id,reason,source=source,
             own_account=actor.pk==account.owner_id)
-    return 'Resume requested. Checking existing trades before restarting; watch the status below.'
+    return 'Resume requested. We’re checking your existing trades before resuming trading.'
 
 
 def _set_automation(actor,account_id,enable, *, source='web', reason='Activated from account card'):
@@ -279,7 +279,7 @@ def _set_automation(actor,account_id,enable, *, source='web', reason='Activated 
             require_execution_services()
             preset = preset_for(account)
             if preset.template.host.name != settings.LOCAL_MT5_NODE:
-                raise ValidationError("The assigned machine changed. Refresh the account first.")
+                raise ValidationError("Account setup changed. Please check the latest account details before trying again.")
             if AccountRuntimeControl.objects.filter(account=account,desired='running').exists():
                 ensure_host(preset.template.host,preset.actor)
                 return
