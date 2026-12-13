@@ -81,7 +81,16 @@ def account_issue_label(code):
 
 @register.filter
 def connection_label(code):
+    from operations.mt5_directory import DIRECTORY_ERRORS
+    if code in DIRECTORY_ERRORS:
+        return 'The broker connection could not be completed on this attempt.'
     return ACCOUNT_ISSUES.get(code, 'The connection needs review. Contact support if this continues.')
+
+
+@register.filter
+def owner_connection_label(code):
+    from operations.mt5_directory import DIRECTORY_ERRORS
+    return DIRECTORY_ERRORS.get(code) or connection_label(code)
 
 
 @register.filter

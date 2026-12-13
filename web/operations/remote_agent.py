@@ -46,7 +46,7 @@ def health_snapshot(template):
         opened = sorted(found) if complete and len(found)<=300 else None
     except (OSError, ValueError, CaptureError):
         pass
-    return {'agent':'1.1', 'python':platform.python_version(), 'template_sha256':digest, 'open_accounts':opened}
+    return {'agent':'1.2', 'python':platform.python_version(), 'template_sha256':digest, 'open_accounts':opened}
 
 
 def trusted_origin(origin):
@@ -112,7 +112,9 @@ def prepare_file(target, template, digest, *, accept_update=False):
             os.link(temporary,target)
         finally:
             temporary.unlink(missing_ok=True)
-        directory=template.parent/'config'/'servers.dat'
+        directory=Path(__file__).resolve().parent/'directories'/digest/'servers.dat'
+        if not directory.is_file():
+            directory=template.parent/'config'/'servers.dat'
         if directory.is_file():
             (target.parent/'Config').mkdir(exist_ok=True)
             shutil.copyfile(directory,target.parent/'Config'/'servers.dat')
@@ -471,6 +473,7 @@ def main():
     p.add_argument('action',choices=['enroll','bootstrap','serve','once','observe','release-check'])
     p.add_argument('--state',type=Path,default=ROOT/'state'/'host.dpapi')
     p.add_argument('--account')
+    p.add_argument('--require-idle', action='store_true')
     p.add_argument('--origin')
     p.add_argument('--ca')
     p.add_argument('--template',type=Path)
@@ -507,7 +510,7 @@ def main():
         import MetaTrader5
         import telethon
         from trading_app.services import p2_account_worker
-        if agent.post('release_probe').get('status') != 'READY':
+        if agent.post('idle_release_probe' if args.require_idle else 'release_probe').get('status') != 'READY':
             raise ValueError('Gateway did not confirm this worker.')
         return
     if args.action=='once':

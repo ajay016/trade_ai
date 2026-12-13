@@ -41,7 +41,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         expect(login).to_have_value('123456')
         login.fill('')
         login.blur()
-        expect(self.page.locator('[data-account-fields]')).to_contain_text('Verifying MT5 login', timeout=8000)
+        expect(self.page.locator('[data-account-fields]')).to_contain_text('MT5 connection verification in progress', timeout=8000)
 
     def test_returning_to_account_recovers_from_temporary_status_failure(self):
         self.login()
@@ -182,6 +182,117 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         expect(modal.locator('[data-result]')).to_contain_text('Trial approved')
         self.assertEqual(self.db(lambda: WindowsSeat.objects.count()), 4)
 
+    def test_partner_admission_and_retry_are_distinct_from_login_proof(self):
+        from operations.fleet import register_host
+        from operations.models import BrokerEnrollment, PendingAccountSetup
+        from trading.models import PartnerAdmission
+        def seed():
+            h=register_host('remote','mt5_readonly',1,1)
+            TradingAccount.objects.filter(pk=self.account.pk).update(environment='live',broker='Exness',
+                server='Exness-MT5Real38',partner_status='pending',pending_fingerprint='a'*64)
+            PartnerAdmission.objects.create(account=self.account,client_uid=uuid.uuid4(),checked_at=timezone.now())
+            PendingAccountSetup.objects.create(account=self.account,state='verifying',protected_details=b'',
+                expires_at=timezone.now()+timedelta(days=1),retry_at=timezone.now())
+            BrokerEnrollment.objects.create(account=self.account,host=h,protected_secret=b'fixture',
+                failures=2,next_attempt_at=timezone.now()+timedelta(minutes=1),code='DIRECTORY_WIZARD_TIMEOUT')
+        self.db(seed)
+        self.login()
+        self.go('/accounts/')
+        expect(self.page.locator('[data-affiliation-verified]')).to_have_text('Exness partner affiliation confirmed')
+        self.go(f'/accounts/{self.account.pk}/connection/')
+        fields=self.page.locator('[data-account-fields]')
+        expect(fields).to_contain_text('Exness partner affiliation confirmed')
+        expect(fields).to_contain_text('MT5 connection retry scheduled')
+        expect(fields).not_to_contain_text(re.compile('Pending partner verification|Last verification failed|DIRECTORY_|search window'))
+        self.assertFalse(self.page.locator('#trading-controls').is_visible())
+        self.db(lambda:BrokerEnrollment.objects.filter(pk=self.account.pk).update(
+            code='LIVE_LOGIN_CHECKING',lease_until=timezone.now()+timedelta(minutes=1)))
+        self.page.evaluate('refreshAutomationCards()')
+        expect(fields).to_contain_text('MT5 connection verification in progress')
+        expect(fields).not_to_contain_text('retry scheduled')
+        self.db(lambda:PartnerAdmission.objects.filter(account=self.account).delete())
+        self.page.evaluate('refreshAutomationCards()')
+        expect(fields).not_to_contain_text('Exness partner affiliation confirmed')
+
+    @override_settings(REMOTE_WORKER_ORIGIN='https://worker.test',WORKER_RELEASE_CA='')
+    def test_update_command_and_new_agent_are_confirmed_in_place(self):
+        from tempfile import TemporaryDirectory
+        from django.urls import reverse
+        from operations.fleet import register_host
+        from operations.models import ServerHealthCheck, BrokerTerminalTemplate, WorkerReleaseReport
+        from worker_gateway.models import HostConnection, Worker
+        def seed():
+            host=register_host('update-worker','mt5_readonly',1,1)
+            host.draining=True
+            host.save(update_fields=['draining'])
+            HostConnection.objects.create(host=host,worker=Worker.objects.create(label=host.name))
+            BrokerTerminalTemplate.objects.create(host=host,actor=self.owner,broker='*',size=10,sha256='a'*64)
+            return host.pk
+        pk=self.db(seed)
+        digest='b'*64
+        with TemporaryDirectory() as folder, override_settings(WORKER_RELEASE_DIR=folder):
+            (Path(folder)/'current.sha256').write_text(digest)
+            (Path(folder)/(digest+'.zip')).write_bytes(b'fixture')
+            self.login('owner')
+            self.go(reverse('hosting-server',args=[pk]))
+            self.page.set_viewport_size({'width':390,'height':840})
+            self.page.evaluate('window.sameDocument = true')
+            self.page.get_by_role('button',name='Get update command').click()
+            area=self.page.locator('#worker-software')
+            expect(area.get_by_role('button',name='Copy command')).to_be_visible()
+            line=area.get_by_label('Windows installation command').input_value()
+            self.assertIn('-Update', line)
+            self.assertEqual(len(line.splitlines()),1)
+            self.assertTrue(area.evaluate('el=>el.scrollWidth <= el.clientWidth+1'))
+            self.db(lambda:WorkerReleaseReport.objects.create(host_id=pk,active=digest,target=digest,
+                outcome='running',reported_at=timezone.now()))
+            result=self.page.locator('[data-worker-check]')
+            expect(result).to_have_attribute('data-state','pending',timeout=12500)
+            self.db(lambda:ServerHealthCheck.objects.filter(pk=pk).update(reported_at=timezone.now(),
+                facts=dict(template_sha256='a'*64,python='3.13.17',agent='1.2',open_accounts=[])))
+            expect(result).to_have_attribute('data-state','success')
+            expect(result).to_contain_text('1.2')
+            expect(area).to_contain_text('Up to date')
+            expect(area.get_by_label('Windows installation command')).to_have_count(0)
+            expect(area.get_by_role('button',name='Get update command')).to_have_count(0)
+            expect(area.get_by_role('status')).to_contain_text('Update confirmed')
+            self.assertTrue(self.page.evaluate('window.sameDocument'))
+
+    def test_worker_check_reports_in_place_and_handles_expiry(self):
+        from django.urls import reverse
+        from operations.fleet import register_host
+        from operations.models import ServerHealthCheck,BrokerTerminalTemplate
+        from worker_gateway.models import HostConnection,Worker
+        def seed():
+            host=register_host('check-worker','mt5_readonly',1,1)
+            HostConnection.objects.create(host=host,worker=Worker.objects.create(label=host.name))
+            BrokerTerminalTemplate.objects.create(host=host,actor=self.owner,broker='*',size=10,sha256='a'*64)
+            return host.pk
+        pk=self.db(seed)
+        self.login('owner')
+        self.go(reverse('hosting-server',args=[pk]))
+        self.page.evaluate('window.sameDocument = true')
+        button=self.page.locator('[data-check-worker] button')
+        result=self.page.locator('[data-worker-check]')
+        button.click()
+        expect(result).to_have_attribute('data-state','pending')
+        expect(button).to_be_disabled()
+        self.db(lambda:ServerHealthCheck.objects.filter(pk=pk).update(reported_at=timezone.now(),
+            facts=dict(template_sha256='a'*64,python='3.13.17',agent='1.1',open_accounts=[])))
+        expect(result).to_have_attribute('data-state','success')
+        expect(result).to_contain_text('Matches approved template')
+        expect(result).to_contain_text('3.13.17')
+        for width in (1440,390):
+            self.page.set_viewport_size({'width':width,'height':800})
+            self.assertTrue(result.evaluate('el => el.scrollWidth <= el.clientWidth+1'))
+        button.click()
+        expect(result).to_have_attribute('data-state','pending')
+        expect(result).not_to_contain_text('Worker responded')
+        self.db(lambda:ServerHealthCheck.objects.filter(pk=pk).update(requested_at=timezone.now()-timedelta(minutes=3)))
+        expect(result).to_have_attribute('data-state','expired')
+        expect(button).to_be_enabled()
+        self.assertTrue(self.page.evaluate('window.sameDocument'))
+
     def test_remote_lookup_failure_and_success_refresh_without_activation(self):
         from operations.fleet import register_host
         from operations.models import BrokerEnrollment
@@ -205,7 +316,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
             self.page.set_viewport_size({'width':width,'height':850})
             expect(card.locator('[data-access-title]')).to_have_text('Broker server lookup failed')
             expect(card.locator('[data-access-message]')).to_contain_text('Next automatic attempt')
-            expect(card.locator('[data-login-status]')).to_have_text('MT5 login unverified')
+            expect(card.locator('[data-login-status]')).to_have_text('MT5 connection retry scheduled')
             expect(card.locator('[data-account-health]')).to_be_hidden()
             expect(button).to_be_disabled()
             self.assertTrue(card.evaluate('el=>el.scrollWidth<=el.clientWidth+1'))
@@ -2988,7 +3099,9 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         email=user if '@' in user else self.db(lambda:get_user_model().objects.get(username=user).email)
         self.go('/login/');self.page.get_by_label('Email',exact=True).fill(email)
         self.page.get_by_label('Password',exact=True).fill(password)
-        self.page.get_by_role('button',name='Sign in',exact=True).click()
+        # Playwright's submit click also waits for the destination page load.
+        # Use the same navigation budget as go(), including the cold offers page.
+        self.page.get_by_role('button',name='Sign in',exact=True).click(timeout=30000)
         if otp:
             self.page.get_by_label('Authenticator code',exact=True).fill(otp)
             self.page.get_by_role('button',name='Verify and sign in',exact=True).click()

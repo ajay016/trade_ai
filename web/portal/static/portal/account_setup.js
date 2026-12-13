@@ -539,7 +539,7 @@ function updateRegistration(feedback, data) {
   const detail=feedback.querySelector('p');
   if (!detail) return;
   // Keep the email instructions visible while a new account waits for setup.
-  if (data.setup_pending && !data.checking_login) {
+  if (data.setup_pending && !data.checking_login && !data.retrying_login) {
     feedback.removeAttribute('data-fast-refresh');
     return;
   }
@@ -656,7 +656,10 @@ async function readAutomationCards(fastOnly) {
       card.toggleAttribute('data-fast-refresh',Boolean(transition && performance.now()<Number(card.dataset.fastUntil)));
       const proof=data.partner_feedback;
       const verifiedBadge = scope.closest('.broker-card')?.querySelector('[data-affiliation-verified]');
-      if (verifiedBadge) verifiedBadge.hidden = proof?.state !== 'verified';
+      if (verifiedBadge) {
+        verifiedBadge.hidden = !['verified','affiliated'].includes(proof?.state);
+        if (!verifiedBadge.hidden) verifiedBadge.textContent=proof.title;
+      }
       document.querySelectorAll('[data-partner-recheck="'+CSS.escape(card.dataset.accountHeartbeat)+'"]').forEach(form => {
         form.dataset.eligible = String(Boolean(notice.can_recheck_partner));
         form.hidden = !notice.can_recheck_partner && !form.matches('[aria-busy="true"]') && !form.querySelector('.check-feedback.is-open');

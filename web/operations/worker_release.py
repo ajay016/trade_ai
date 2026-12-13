@@ -1,11 +1,12 @@
 """Generate the operator's PowerShell setup command from independently trusted release metadata."""
 from base64 import b64encode
+from hashlib import sha256
 from io import BytesIO
 import json
 from pathlib import Path
 import re
 from ssl import PEM_cert_to_DER_cert
-from zipfile import BadZipFile, ZIP_DEFLATED, ZipFile
+from zipfile import BadZipFile, ZIP_DEFLATED, ZipFile, ZipInfo
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -102,14 +103,87 @@ def release_configuration():
     return [origin, digest, ca]
 
 
-def pairing_installer():
+def pairing_installer(config=None):
+    # Reproducible across the web and gateway processes. The owner command
+    # verifies this exact byte stream before it extracts any executable code.
     archive = BytesIO()
-    with ZipFile(archive, 'w', compression=ZIP_DEFLATED) as bundle:
-        bundle.write(Path(__file__).with_name('worker_download.py'), 'worker_download.py')
-        launcher = Path(__file__).with_name('Start TradeHum.cmd').read_text(encoding='ascii')
-        bundle.writestr('Start TradeHum.cmd', launcher.replace('\n', '\r\n'))
-        bundle.writestr('deployment.json', json.dumps(release_configuration()))
+    with ZipFile(archive, 'w') as bundle:
+        for name in ('worker_download.py', 'Start TradeHum.cmd', 'Setup.ps1', 'deployment.json'):
+            entry = ZipInfo(name)
+            entry.create_system = 0
+            if name == 'deployment.json':
+                content = json.dumps(config or release_configuration())
+            else:
+                content = Path(__file__).with_name(name).read_text(encoding='utf-8')
+                if name.endswith(('.cmd', '.ps1')):
+                    content = content.replace('\n', '\r\n')
+            bundle.writestr(entry, content)
     return archive.getvalue()
+
+
+UPDATE_SALT = 'tradehum.idle-update.v1'
+
+
+def _idle_worker(host_id):
+    from worker_gateway.models import HostConnection
+    return HostConnection.objects.filter(
+        host_id=host_id, worker__active=True, host__enabled=True, host__draining=True,
+        host__slots__isnull=True, host__bookings__isnull=True,
+    ).values_list('worker_id', flat=True).first()
+
+
+def authorize_update(host_id, token, digest):
+    from django.core import signing
+    from worker_gateway.security import Rejected
+    try:
+        binding = signing.loads(token, salt=UPDATE_SALT, max_age=600)
+    except signing.BadSignature:
+        binding = None
+    if binding and binding[:2] == [str(host_id), digest]:
+        worker = _idle_worker(host_id)
+        if worker and binding[2] == str(worker):
+            return
+    raise Rejected('UPDATE_NOT_AUTHORIZED', 403)
+
+
+def setup_command(actor, host=None):
+    """One paste. Updates cannot pair a machine or authorize trading."""
+    from django.core import signing
+    from .services import _root
+    _root(actor)
+    config = release_configuration()
+    origin, digest, ca = config
+    if not re.fullmatch(r'https://(?:[a-zA-Z0-9.-]+|\[[0-9a-fA-F:]+\])(?::[0-9]+)?', origin):
+        raise ValidationError('Check the worker gateway address.')
+    expected = sha256(pairing_installer(config)).hexdigest()
+    command = [
+        "$ErrorActionPreference='Stop'",
+        "if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { throw 'Run Windows PowerShell as administrator.' }",
+        "$d=Join-Path $env:TEMP ('TradeHum-'+[guid]::NewGuid())",
+        "New-Item -ItemType Directory -Path $d | Out-Null",
+        "try { $z=Join-Path $d 'setup.zip'",
+    ]
+    if ca:
+        command += ["$ca=Join-Path $d 'trust.pem'",
+                    f"[IO.File]::WriteAllBytes($ca,[Convert]::FromBase64String('{ca}'))"]
+    # Our private LAN CA has no public revocation service. Schannel still
+    # verifies the trusted chain, hostname and any available revocation data.
+    trust = '--cacert $ca --ssl-revoke-best-effort ' if ca else ''
+    command += [
+        f"curl.exe -q --noproxy '*' --fail --show-error --silent --connect-timeout 15 --max-time 60 {trust}--output $z '{origin}/setup/windows/'",
+        "if ($LASTEXITCODE) { throw 'Cannot download setup. Check the gateway address and certificate.' }",
+        f"if ((Get-FileHash -LiteralPath $z -Algorithm SHA256).Hash -ne '{expected}') {{ throw 'Setup changed. Get a fresh command.' }}",
+        'Expand-Archive -LiteralPath $z -DestinationPath $d',
+    ]
+    invoke = r'& "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy RemoteSigned -File "$d\Setup.ps1"'
+    if host is not None:
+        worker = _idle_worker(host.pk)
+        if not worker:
+            raise ValidationError('Pause new assignments and wait until no terminals, reservations or cleanups remain.')
+        token = signing.dumps([str(host.pk), digest, str(worker)], salt=UPDATE_SALT)
+        invoke = f"'{host.pk}.{token}' | " + invoke + ' -Update'
+    command += [invoke, "if ($LASTEXITCODE) { throw 'TradeHum setup stopped. See the message above.' }"]
+    return "& { " + '; '.join(command) + " } finally { Remove-Item -LiteralPath $d -Recurse -Force } }"
 
 
 def installation_command():

@@ -37,24 +37,47 @@ class WorkerUpdateTests(unittest.TestCase):
         self.script.write_text(source)
         self.action = self.base / 'selected.txt'
 
-    def stage(self, interrupt=False):
+    def stage(self, interrupt=False, activate=False, rejected=False):
         shell = """
 $ErrorActionPreference = 'Stop'
 function Get-ScheduledTask {
+    param($TaskPath,$TaskName)
     $old = if (Test-Path $env:ACTION_PATH) { (Get-Content $env:ACTION_PATH -Raw).Trim() } else { $env:DISPOSABLE_ROOT }
     $argsText = if ($old -eq $env:DISPOSABLE_ROOT) {'-E -s -m operations.remote_agent serve'} else {'-E -s worker_boot.py'}
-    [pscustomobject]@{Actions=@([pscustomobject]@{Execute=($env:DISPOSABLE_ROOT+'\\env\\Scripts\\python.exe');WorkingDirectory=$old;Arguments=$argsText});Principal=@{UserId='LOCAL SERVICE'}}
+    $state = if ($TaskName -eq 'TradeHum Remote Worker' -and $global:restarted) {'Running'} else {'Ready'}
+    [pscustomobject]@{State=$state;Actions=@([pscustomobject]@{Execute=($env:DISPOSABLE_ROOT+'\\env\\Scripts\\python.exe');WorkingDirectory=$old;Arguments=$argsText});Principal=@{UserId='LOCAL SERVICE'}}
 }
+function New-ScheduledTaskPrincipal {}
+function Register-ScheduledTask {}
+function Unregister-ScheduledTask {}
+function Stop-ScheduledTask { Set-Content "$env:ACTION_PATH.stop" 'stopped' }
+function Start-ScheduledTask {param($TaskPath,$TaskName) if ($TaskName -eq 'TradeHum Remote Worker') { $global:restarted = $true } }
+function Get-ScheduledTaskInfo { [pscustomobject]@{LastRunTime=Get-Date;LastTaskResult=[int]$env:REJECTED} }
 function New-ScheduledTaskAction {param($Execute,$Argument,$WorkingDirectory) @{folder=$WorkingDirectory}}
 function Set-ScheduledTask {param($TaskPath,$TaskName,$Action)
     if ($env:INTERRUPT -eq 'yes') {throw 'Simulated interruption before task commit'}
     Set-Content $env:ACTION_PATH $Action.folder -Encoding Ascii
 }
-& $env:UPDATE_SCRIPT
+& $env:UPDATE_SCRIPT -ActivateIdle:($env:ACTIVATE -eq 'yes')
 """
         return subprocess.run(['powershell.exe','-NoProfile','-Command',shell],capture_output=True,text=True,
             timeout=35,env={**os.environ,'DISPOSABLE_ROOT':str(self.root),'ACTION_PATH':str(self.action),
-                'UPDATE_SCRIPT':str(self.script),'INTERRUPT':'yes' if interrupt else 'no'})
+                'UPDATE_SCRIPT':str(self.script),'INTERRUPT':'yes' if interrupt else 'no',
+                'ACTIVATE':'yes' if activate else 'no','REJECTED':str(int(rejected))})
+
+    def test_idle_update_checks_identity_and_terminal_folders_before_restart(self):
+        terminals=self.base/'terminals'/'occupied'
+        terminals.mkdir(parents=True)
+        self.assertIn('terminal directory',self.stage(activate=True).stderr)
+        terminals.rmdir()
+        self.assertIn('Could not verify',self.stage(activate=True,rejected=True).stderr)
+        self.assertFalse(self.action.exists())
+        self.assertFalse(self.action.with_suffix('.txt.stop').exists())
+        result=self.stage(activate=True)
+        self.assertEqual(result.returncode,0,result.stderr)
+        self.assertIn('Worker task restarted',result.stdout)
+        self.assertTrue(self.action.with_suffix('.txt.stop').exists())
+        self.assertEqual(self.identity.read_bytes(),b'disposable-identity')
 
     def test_interrupted_stage_retry_rollback_and_repeat(self):
         result = self.stage(interrupt=True)

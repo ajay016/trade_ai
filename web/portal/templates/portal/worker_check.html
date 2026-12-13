@@ -1,0 +1,20 @@
+{% load presentation %}
+<div class="worker-check" data-worker-check="{{ report.challenge|default:'' }}" data-state="{% if report_pending %}pending{% elif report.reported_at %}{% if matched %}success{% else %}warning{% endif %}{% elif report %}expired{% else %}idle{% endif %}">
+{% if report_pending %}<strong>Checking worker connection…</strong><p>Waiting for a reply. This can take up to two minutes.</p>
+{% elif report.reported_at %}
+<strong>Worker responded</strong>
+<dl>
+  <div><dt>Response time</dt><dd>{{ report.reported_at|utcstamp }} UTC</dd></div>
+  <div><dt>Agent</dt><dd>{{ report.facts.agent }}</dd></div>
+  <div><dt>Python</dt><dd>{{ report.facts.python }}</dd></div>
+  <div><dt>MT5 template</dt><dd>{{ template_check }}</dd></div>
+  {% if published %}<div><dt>Running release</dt><dd>{% if release.active == published %}Up to date{% elif release.outcome == 'rollback' %}Rolled back{% elif release.active %}Update available{% else %}Unreported{% endif %}</dd></div>{% endif %}
+</dl>
+<p>This checks the worker and its software. Each MT5 login is verified separately.</p>
+{% elif report %}<strong>Worker check expired</strong><p>No reply arrived within two minutes. Check the worker’s connection and try again.</p>
+{% endif %}
+</div>
+{% if refreshed_host %}
+<p data-last-heartbeat>Latest heartbeat · {{ refreshed_host.heartbeat_at|utcstamp }} UTC</p>
+{% include 'portal/worker_release.html' %}
+{% endif %}

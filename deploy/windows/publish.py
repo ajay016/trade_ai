@@ -20,7 +20,7 @@ def publish(terminal, wheel_dir, destination, retired_host=None):
     wheels = sorted(wheel_dir.glob('*.whl'))
     if not wheels:
         raise ValueError('Windows Python 3.13 wheels are required.')
-    package_worker()
+    package_worker((build, terminal.parent / 'config/servers.dat'))
     destination.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=destination) as temp:
         path = Path(temp) / 'worker.zip'

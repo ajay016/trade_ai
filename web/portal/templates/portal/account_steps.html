@@ -1,6 +1,6 @@
 {% load presentation %}
 <div data-account-fields data-connection-stamp="{{ connection_stamp }}">
-{% if pending_setup %}<section class="notice" role="status"><strong>{{ pending_setup.display_state }}</strong><p>{{ pending_message }}</p></section>{% endif %}
+{% if pending_setup and pending_setup.state != 'verifying' %}<section class="notice" role="status"><strong>{{ pending_setup.display_state }}</strong><p>{{ pending_message }}</p></section>{% endif %}
   {% if account.effective_partner_status and pending_setup.state != 'waiting' %}
   <section id="partner-check" aria-labelledby="partner-heading">
     {% with proof=account.partner_feedback %}
@@ -24,6 +24,14 @@
   <div class="setup-feedback" data-setup-feedback tabindex="-1" aria-live="polite">
     {% if saved_type_error %}<p class="error" role="alert"><strong>Account type and MT5 server do not match.</strong> {{ saved_type_error }} This saved registration is unverified.</p>
     {% elif error %}<p class="error" role="alert">{{ error }}</p>
+    {% elif retrying_login %}
+      <div class="connection-progress" role="status"><strong>MT5 connection retry scheduled</strong>
+        <p>We couldn’t complete the connection to your broker. We’ll retry automatically. You don’t need to re-enter your details.</p>
+        <small>Next attempt from {{ connection.next_attempt_at|utcstamp }} UTC</small>
+      </div>
+    {% elif pending_setup.state == 'verifying' %}
+      <div class="connection-progress" role="status"><strong>MT5 connection verification in progress</strong>
+        <p>We’re checking your MT5 login. You can leave this page.</p></div>
     {% elif result %}
       {% if result.accepted == False %}<p class="error" role="alert">This attempt could not be confirmed. Refresh the recorded status before trying again.</p>
       {% elif result.status == 'REMOTE_VERIFICATION_PENDING' %}
@@ -50,8 +58,8 @@
     {% elif pending_setup.state == 'cancelled' %}
       {% if resume_setup %}<h3>Resume account setup</h3><p>Your package covers this account again. Enter your MT5 credentials to restart setup.</p>{% include 'portal/account_credentials_form.html' %}{% endif %}
       <a class="panel-action" href="{% url 'account-removal' account.pk %}">Remove registration</a>
-    {% elif pending_setup.state == 'verifying' %}
-      <p>Your verification result will appear here automatically.</p>
+    {% elif pending_setup.state == 'verifying' or retrying_login %}
+      {% if pending_setup %}<p>We’ll email you when setup is complete or if we need your help.</p>{% endif %}
     {% elif not prepared %}
       <h2>Connect your MT5 account</h2><p>Enter your login for {{ account.server }}. We’ll verify your details and show your connection status here.</p>
       {% include 'portal/account_credentials_form.html' %}
@@ -112,7 +120,7 @@
     {% include 'portal/account_readiness.html' %}
   {% endif %}
   <details class="setup-reference"><summary>Connection history{% if request.user.is_superuser %} &amp; commands{% endif %}</summary>
-    {% for event in connection.events %}<p>{{ event.recorded_at|utcstamp }} UTC · {{ event.code|connection_label }}</p>{% empty %}<p>No connection checks recorded yet.</p>{% endfor %}
+    {% for event in connection.events %}<p>{{ event.recorded_at|utcstamp }} UTC · {% if request.user.is_superuser %}{{ event.code|owner_connection_label }}{% else %}{{ event.code|connection_label }}{% endif %}</p>{% empty %}<p>No connection checks recorded yet.</p>{% endfor %}
     {% if request.user.is_superuser %}<pre><code>{{ status_command }}</code></pre><pre><code>{{ enroll_command }}</code></pre><pre><code>{{ connect_command }}</code></pre>{% endif %}
   </details>
 </div>

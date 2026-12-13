@@ -1,3 +1,11 @@
+## 14 December · Deployment Phase 3 · install the idle worker update next
+
+Use the [PC2 connection check and sandbox retest](project_commands.md#14-december--pc2-connection-check) instead of the older reinstall notes below. Main PC is running the local Compose stack with three slots in use. PC2 answered an authenticated health check on 1.1 with a matching template and zero open managed terminals. It is paused for new assignments, with one unused slot. The local release is `f32743c5a88c…` (agent 1.2). Keep the existing pairing.
+
+Before removal the real customer view rendered the Exness admission match and scheduled MT5 retry. The previous worker had reported eleven unsuccessful broker lookup attempts without identifying the precise wizard stage. The local sandbox customer, tester grant, session, billing and account records were removed after terminal cleanup. The three other trading account IDs were preserved. No broker action, production deployment or real payment was requested.
+
+The new agent seeds the reviewed directory, attempts the exact login first and identifies individual search failure stages. The new release completed an isolated Windows directory search without credentials. The PC2 task restart, fresh customer login, activation eligibility and post-login partner check still require remote acceptance. The owner can check a response in place and see the active release.
+
 ## 14 December · PC2 Python path correction
 
 PC2 was paused for new assignments and still sending heartbeats. The original gateway release was still selected. Resume with step 3 of the [local guide](project_commands.md#14-december--pc2-reinstallation) after checking the counts. Steps 4 and 6 now use the registered all-users interpreter. PowerShell 5.1 parsed all 19 blocks. The Main PC guard, real registry lookup on a different drive and missing-registration path were checked locally. The path on PC2 and its replacement remain unverified. A fresh VPS uses the launcher's built-in lookup and unused-machine pairing.

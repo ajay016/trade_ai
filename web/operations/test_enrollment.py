@@ -469,10 +469,12 @@ class DirectoryStartupTests(SimpleTestCase):
         user.EnumWindows.side_effect=top
         user.EnumChildWindows.side_effect=lambda w,fn,_:[fn(w+i,0) for i in (1,2,3)]
         user.GetWindowThreadProcessId.side_effect=lambda w,p:setattr(p._obj,'value',2 if w>=90 else 1)
-        user.GetWindowTextW.side_effect=lambda w,b,_:setattr(b,'value',
+        user.GetWindowTextW.side_effect=lambda w,b,_:setattr(b,'value', 'localized' if mode=='localized' else
             {0:'Open an Account',1:'Find your company',3:'Cancel'}.get(w%10,''))
         user.GetParent.side_effect=lambda w:w-1
-        user.GetDlgItem.side_effect=lambda w,n:w+(2 if n==10814 else 3)
+        # Only a live wizard has this control group. The main terminal and
+        # unrelated windows must not masquerade as a second wizard.
+        user.GetDlgItem.side_effect=lambda w,n:w+{10814:2,10815:1,2:3}[n] if w in dialogs else None
         user.IsWindowEnabled.side_effect=lambda w:not (mode=='nested' and w==10)
         user.GetMenuItemCount.return_value=1
         user.GetMenuStringW.side_effect=lambda m,i,b,n,f:setattr(b,'value','Open an &Account')
@@ -490,6 +492,9 @@ class DirectoryStartupTests(SimpleTestCase):
 
     def test_waits_for_automatic_wizard(self):
         self.discover('auto')
+
+    def test_localized_wizard_uses_paired_controls_on_the_assigned_process(self):
+        self.discover('localized')
 
     def test_uses_menu_once_on_existing_profile(self):
         self.discover('manual')
@@ -560,6 +565,25 @@ class ConnectionProbeTests(SimpleTestCase):
                 patch.object(probe,'deferred_startup_update',return_value=nullcontext()), \
                 patch.object(probe,'wait_config'):
             return probe.connect(self.mt5,self.job,{'login':'123','password':'fixture'},starter,self.running)
+
+    def test_no_wizard_dependency_for_known_server_or_rejected_password(self):
+        self.job['discover_server']=True
+        with patch('operations.mt5_directory.discover') as wizard:
+            self.assertEqual(self.fresh_start()['status'],'DEMO_LOGIN_VERIFIED')
+            self.mt5.initialize.return_value=False
+            self.assertEqual(self.fresh_start()['status'],'BROKER_LOGIN_REJECTED')
+            wizard.assert_not_called()
+
+    def test_fallback_directory_failure_is_diagnostic_and_cannot_verify(self):
+        self.job['discover_server']=True
+        self.mt5.initialize.return_value=False
+        self.mt5.last_error.return_value=(-10005,'timeout')
+        self.running.side_effect=[False,True]
+        with patch('operations.mt5_directory.attached_process'), patch(
+                'operations.mt5_directory.discover',side_effect=ValueError('DIRECTORY_WIZARD_TIMEOUT')):
+            with self.assertRaisesRegex(ValueError,'DIRECTORY_WIZARD_TIMEOUT'):
+                self.fresh_start()
+        self.mt5.login.assert_not_called()
 
     def test_first_ipc_timeout_retries_same_running_terminal_without_blind_login(self):
         self.running.side_effect=[False,True]

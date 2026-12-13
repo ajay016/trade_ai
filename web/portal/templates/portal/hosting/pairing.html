@@ -2,8 +2,10 @@
 <a class="button" href="{% url 'host-register' %}">Register a Windows machine</a>
 <section class="panel" id="remote-workers"><h2>Remote Windows workers</h2>
 {% if reference_host %}<p>Approve each Windows server once. It inherits matching broker settings from <strong>{{ reference_host }}</strong>. Its first heartbeat makes its slots available to waiting customers.</p>{% endif %}
-{% if installer_url %}<p>On the new Windows machine, download the installer, extract the ZIP, and run <strong>Start TradeHum.cmd</strong> as administrator. Enter the displayed code under that machine below.</p>
-<a href="{% url 'main-windows-installer' %}" class="button">Download Windows installer</a> <small>Worker gateway · {{ installer_url }}</small>{% endif %}
+{% if installer_url %}<p>For a new Windows server, run one command in administrator PowerShell. Setup installs Python 3.13 x64 for all users if missing. Approve the code under the matching machine below.</p>
+<form method="post" data-remote-host>{% csrf_token %}<button class="primary" name="action" value="worker_setup_command">Get setup command</button><div role="status" aria-live="polite"></div></form>
+<details><summary>Manual ZIP installation</summary><p>With Python 3.13 x64 already installed for all users, extract the ZIP and run <strong>Start TradeHum.cmd</strong> as administrator.</p>
+<a href="{% url 'main-windows-installer' %}" class="button">Download Windows installer</a> <small>Worker gateway · {{ installer_url }}</small></details>{% endif %}
 <details><summary>Manual installation command</summary>
 <form method="post" data-remote-host>{% csrf_token %}
 <p>Install Python 3.13 x64 for all users on the new Windows machine. Run the installation command there, then create an invitation for its machine below and paste it at the hidden prompt.</p>
@@ -31,4 +33,4 @@
 {% endfor %}</select></label>
 <button class="button" name="action" value="worker_apply_preset">Apply broker preset</button><div role="status" aria-live="polite"></div>
 </form>{% endif %}</section>{% endif %}{% empty %}<p>No remote workers match this selection.</p>{% endfor %}{% include "portal/pagination.html" %}</section>
-<script src="{% static 'portal/remote_host.js' %}?v=worker-release1" defer></script>
+<script src="{% static 'portal/remote_host.js' %}?v=2" defer></script>

@@ -35,16 +35,23 @@ def connect(mt5, job, credentials, start, process_check):
                     process=start(terminal,dict(job,config=cfg.name))
                     with deferred_startup_update(process):
                         wait_config(terminal,process,cfg)
-                        if job.get('discover_server'):
-                            from operations.mt5_directory import discover
-                            discover(process,terminal,job['server'])
+                        # The supplied directory may already know this server.
+                        # A background task must not depend on an interactive
+                        # wizard just to prove a valid, exact broker login.
                         result=attach(mt5,terminal,job,credentials,existing,fresh)
-                        if result['status']=='MT5_CONNECTION_FAILED' and process_check(terminal):
+                        if result['status'] in ('MT5_CONNECTION_FAILED','MT5_DISCONNECTED') and process_check(terminal):
                             # The first IPC timeout can precede broker directory
                             # synchronization. Retry the same running executable
                             # once, without blind startup credentials. attach()
                             # rechecks path, identity and account mode first.
                             mt5.shutdown()
+                            if job.get('discover_server'):
+                                from operations.mt5_directory import discover, attached_process
+                                if process.poll() is None:
+                                    discover(process,terminal,job['server'])
+                                else:
+                                    with attached_process(terminal) as successor:
+                                        discover(successor,terminal,job['server'])
                             result=attach(mt5,terminal,job,credentials,existing,False)
                         return result
         start(terminal,job)
@@ -251,11 +258,12 @@ def main():
     except SecretUnavailable:
         result = {'status':'WINDOWS_SECRET_UNAVAILABLE','orders_sent':0}
     except ValueError as exc:
+        from operations.mt5_directory import DIRECTORY_ERRORS
         code = str(exc)
         allowed = {'TERMINAL_BUILD_CHANGED','UNTRUSTED_TERMINAL_SIGNATURE','REDIRECTED_TERMINAL_PATH',
                    'INVALID_TERMINAL_FILE','INVALID_CONFIG_PATH','PORTABLE_INTERACTIVE_AUTH_REQUIRED',
                    'PORTABLE_DIRECTORY_UNAVAILABLE','PORTABLE_DIALOG_UNAVAILABLE','PORTABLE_LOGIN_TARGET_MISMATCH','PORTABLE_PASSWORD_STORAGE_ENABLED','PORTABLE_ENCRYPTED_CONFIG_REQUIRED','PORTABLE_START_EXITED','PORTABLE_START_NOT_CONFIRMED'}
-        result = {'status':code if code in allowed else 'ENROLLMENT_CHECK_FAILED','orders_sent':0}
+        result = {'status':code if code in allowed or code in DIRECTORY_ERRORS else 'ENROLLMENT_CHECK_FAILED','orders_sent':0}
     except Exception:
         # Never print raw exceptions from the broker, OS or credential decoder.
         result = {'status':'ENROLLMENT_CHECK_FAILED', 'orders_sent':0}

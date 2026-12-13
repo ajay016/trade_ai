@@ -267,6 +267,10 @@ def sync(host_id, worker_id, body, *, credential_id=None):
             else:
                 secret=cipher().decrypt(successor.encrypted_secret.encode()).decode()
             return {'key_id':str(successor.pk),'secret':secret,'expires_at':successor.expires_at.isoformat()}
+    if data == {'action':'idle_release_probe'}:
+        if not host.draining or host.slots.exists() or host.bookings.exists():
+            raise Rejected('HOST_NOT_EMPTY_OR_PAUSED',409)
+        return {'status':'READY'}
     if data == {'action':'release_probe'}:
         return {'status':'READY'}
     if data.get('action') == 'release_status':

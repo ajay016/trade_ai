@@ -5,6 +5,19 @@ from contextlib import contextmanager
 from pathlib import Path
 import time
 
+# Only these non-sensitive stage names may cross the Windows worker boundary.
+DIRECTORY_ERRORS = {
+    'PORTABLE_DIRECTORY_UNAVAILABLE': 'MT5 could not complete the broker server lookup.',
+    'DIRECTORY_TERMINAL_WINDOW': 'The assigned MT5 window was missing or ambiguous.',
+    'DIRECTORY_TERMINAL_EXITED': 'The assigned MT5 process exited during lookup.',
+    'DIRECTORY_MENU_UNAVAILABLE': 'MT5 did not expose its broker search command.',
+    'DIRECTORY_WIZARD_TIMEOUT': 'MT5 did not open the broker search window.',
+    'DIRECTORY_CONTROLS_UNAVAILABLE': 'The broker search controls were unavailable.',
+    'DIRECTORY_INPUT_FAILED': 'MT5 did not accept the broker search text.',
+    'DIRECTORY_SEARCH_FAILED': 'MT5 did not accept the search command.',
+    'DIRECTORY_CLOSE_FAILED': 'The MT5 search window did not close.',
+}
+
 
 @contextmanager
 def attached_process(terminal):
@@ -37,7 +50,7 @@ def attached_process(terminal):
         return True
     try:
         user.EnumWindows(callback(visit),0)
-        if len(handles)!=1:raise ValueError('PORTABLE_DIRECTORY_UNAVAILABLE')
+        if len(handles)!=1:raise ValueError('DIRECTORY_TERMINAL_WINDOW')
         yield next(iter(handles.values()))
     finally:
         for process in handles.values():kernel.CloseHandle(process.handle)
@@ -84,14 +97,22 @@ def discover(process, terminal, server):
         return None
     def controls(dialog):
         children=windows(dialog)
-        find=next((w for w in children if label(w)=='Find your company'),None)
-        edit=user.GetDlgItem(user.GetParent(find),10814) if find else None
         cancel=user.GetDlgItem(dialog,2)
-        if edit in children and cancel in children and label(cancel)=='Cancel':
-            return dialog,find,edit,cancel
+        if cancel not in children:return None
+        for find in children:
+            # On the signed MT5 build the edit and search button are siblings.
+            # Require both IDs on this exact process before accepting localized UI.
+            parent=user.GetParent(find)
+            if not parent:continue
+            edit=user.GetDlgItem(parent,10814)
+            by_id=user.GetDlgItem(parent,10815)==find
+            if (edit in children and len({edit,find,cancel})==3 and (by_id or
+                    (label(dialog)=='Open an Account' and label(find)=='Find your company'
+                     and label(cancel)=='Cancel'))):
+                return dialog,find,edit,cancel
 
     def directories():
-        return [w for w in windows() if label(w)=='Open an Account']
+        return [w for w in windows() if label(w)=='Open an Account' or controls(w)]
 
     def wizard():
         # MT5 opens its own wizard asynchronously on a clean profile. Sending
@@ -115,18 +136,20 @@ def discover(process, terminal, server):
                     if cmd is not None:
                         requested=bool(user.PostMessageW(main,0x111,cmd,0))
             time.sleep(.15)
-        raise ValueError('PORTABLE_DIRECTORY_UNAVAILABLE')
+        if process.poll() is not None:raise ValueError('DIRECTORY_TERMINAL_EXITED')
+        if dialogs:raise ValueError('DIRECTORY_CONTROLS_UNAVAILABLE')
+        raise ValueError('DIRECTORY_WIZARD_TIMEOUT' if requested else 'DIRECTORY_MENU_UNAVAILABLE')
 
     _,find,edit,_=wizard()
     try:
         value=ctypes.create_unicode_buffer(server)
         if not user.SendMessageTimeoutW(edit,0x000c,0,ctypes.byref(value),2,1000,None):
-            raise ValueError('PORTABLE_DIRECTORY_UNAVAILABLE')
+            raise ValueError('DIRECTORY_INPUT_FAILED')
         directory=Path(terminal).parent/'config'/'servers.dat'
         def stamp():
             return directory.stat().st_mtime_ns if directory.exists() else None
         before=stamp()
-        if not user.PostMessageW(find,0x00f5,0,0):raise ValueError('PORTABLE_DIRECTORY_UNAVAILABLE')
+        if not user.PostMessageW(find,0x00f5,0,0):raise ValueError('DIRECTORY_SEARCH_FAILED')
         deadline=time.monotonic()+12
         while time.monotonic()<deadline and process.poll() is None:
             time.sleep(.25)
@@ -148,4 +171,4 @@ def discover(process, terminal, server):
                 if found and user.IsWindowEnabled(found[3]) and user.PostMessageW(dialog,0x111,2,found[3]):
                     sent.add(dialog)
             time.sleep(.1)
-        else:raise ValueError('PORTABLE_DIRECTORY_UNAVAILABLE')
+        else:raise ValueError('DIRECTORY_TERMINAL_EXITED' if process.poll() is not None else 'DIRECTORY_CLOSE_FAILED')

@@ -10,7 +10,7 @@ from operations.services import _root
 class Command(BaseCommand):
     help='Owner hosting catalogue; does not install services or start any worker.'
     def add_arguments(self,p):
-        p.add_argument('action',choices=['review-placement','allocate-across-servers','transfer','rollback-transfer','update-kit','list','save','resize','check-worker','drain','resume-admission','retry-setup','invite','revoke','pin-template','install-command','release-presets','apply-preset','approve-pairing']);p.add_argument('--owner',required=True)
+        p.add_argument('action',choices=['review-placement','allocate-across-servers','transfer','rollback-transfer','update-kit','list','save','resize','check-worker','drain','resume-admission','retry-setup','invite','revoke','pin-template','install-command','setup-command','update-command','release-presets','apply-preset','approve-pairing']);p.add_argument('--owner',required=True)
         p.add_argument('--notice', type=int)
         p.add_argument('--approval')
         from uuid import UUID
@@ -57,6 +57,15 @@ class Command(BaseCommand):
                 with Path(o['output']).open('xb') as stream:
                     stream.write(payload)
                 self.stdout.write('Update kit exported.')
+                return
+            if o['action'] in ('setup-command','update-command'):
+                from operations.worker_release import setup_command
+                host=None
+                if o['action']=='update-command':
+                    host=WorkerHost.objects.filter(name=o['name']).first()
+                    if not host:
+                        raise CommandError('Supply the enrolled machine identifier with --name.')
+                self.stdout.write(setup_command(actor, host))
                 return
             if o['action']=='install-command':
                 from operations.worker_release import installation_command

@@ -1,6 +1,6 @@
 {% extends 'portal/panel_base.html' %}{% load static %}
 {% block title %}{{ account.label }} · MT5 connection{% endblock %}
-{% block page_styles %}{{ block.super }}<link rel="stylesheet" href="{% static 'portal/account_workspace.css' %}?v=account-open2">{% endblock %}
+{% block page_styles %}{{ block.super }}<link rel="stylesheet" href="{% static 'portal/account_workspace.css' %}?v=affiliation1">{% endblock %}
 {% block panel_body %}
 <main id="content" class="connect-desk">
   <header class="connection-heading">
@@ -13,5 +13,5 @@
     {% include 'portal/account_controls.html' with partner_check_in_steps=True %}
   </section>
 </main>
-<script defer src="{% static 'portal/account_setup.js' %}?v=account-open2"></script>
+<script defer src="{% static 'portal/account_setup.js' %}?v=affiliation1"></script>
 {% endblock %}

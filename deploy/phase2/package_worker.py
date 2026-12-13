@@ -6,7 +6,7 @@ HERE=Path(__file__).resolve().parent
 ROOT=HERE.parents[1]
 OPS=('__init__','remote_agent','transfer_agent','transfer_files','terminal_process','windows_secrets','provisioning_files','enrollment_probe','mt5_permissions',
      'terminal_start_file','mt5_directory','trading_terminal_probe','terminal_update_recovery')
-def main():
+def main(directory_seed=None):
     out=HERE/'private'/'windows-worker.zip'
     out.parent.mkdir(exist_ok=True)
     with ZipFile(out,'w',compression=ZIP_DEFLATED) as z:
@@ -19,6 +19,11 @@ def main():
                 name=f'{package}/{module}.py'
                 z.write(ROOT/'web'/name,name)
         z.write(HERE/'install.ps1','install.ps1')
+        # The host update kit only contains this inner archive. Seed new
+        # terminals on upgraded workers as well as on clean installations.
+        if directory_seed is not None:
+            build, directory = directory_seed
+            z.write(directory, f'operations/directories/{build}/servers.dat')
     print(out)
 if __name__=='__main__':
     main()

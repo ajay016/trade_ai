@@ -137,10 +137,70 @@ class WorkerReleaseTests(TransactionTestCase):
         response = self.client_api.get(path)
         self.assertEqual(response.status_code,200)
         with ZipFile(BytesIO(response.content)) as bundle:
-            self.assertEqual(set(bundle.namelist()), {'Start TradeHum.cmd','worker_download.py','deployment.json'})
+            self.assertEqual(set(bundle.namelist()), {'Start TradeHum.cmd','worker_download.py','deployment.json','Setup.ps1'})
             self.assertEqual(json.loads(bundle.read('deployment.json')), ['https://worker.test', self.digest, ''])
             for name in bundle.namelist():
                 self.assertNotIn(self.secret.encode(),bundle.read(name))
+
+    def test_setup_is_one_verified_command_and_does_not_create_an_invitation(self):
+        from .worker_release import setup_command, pairing_installer
+        self.client.force_login(self.owner)
+        command = self.client.post('/controllers/hosts/pairing/', {'action':'worker_setup_command'}).json()['command']
+        self.assertEqual(command, setup_command(self.owner))
+        self.assertEqual(len(command.splitlines()), 1)
+        self.assertIn(sha256(pairing_installer()).hexdigest(), command)
+        self.assertNotIn(self.secret, command)
+        self.assertNotIn('--insecure', command)
+        self.assertNotIn('-Update', command)
+        with self.settings(REMOTE_WORKER_ORIGIN="https://bad'host"):
+            with self.assertRaises(ValidationError):
+                setup_command(self.owner)
+
+    def test_paused_empty_update_is_scoped_expires_and_cannot_enroll(self):
+        from django.urls import reverse
+        from .worker_release import setup_command
+        from .remote_hosts import enroll_host, sync
+        from .models import WindowsSeat
+        from worker_gateway.security import Rejected
+        from time import time
+        import re
+        url = reverse('hosting-server',args=[self.host.pk])
+        other=get_user_model().objects.create_user('other','other@example.invalid',email_verified_at=timezone.now())
+        self.client.force_login(other)
+        self.assertEqual(self.client.post(url,{'action':'update-command'}).status_code,403)
+        self.client.force_login(self.owner)
+        enroll_host(self.host.pk,self.secret)
+        worker_id=HostConnection.objects.get(host=self.host).worker_id
+        self.assertEqual(self.client.post(url,{'action':'update-command'}).status_code,409)
+        self.host.draining=True
+        self.host.save(update_fields=['draining'])
+        command=self.client.post(url,{'action':'update-command'}).json()['command']
+        self.assertEqual(len(command.splitlines()),1)
+        token=re.search(str(self.host.pk)+r"\.([^']+)' \|",command)[1]
+        self.assertIn('-Update',command)
+        headers={'Authorization':'Bearer '+token}
+        path=self.path.replace('/installer/','/update/')
+        def check(code):
+            self.assertEqual(self.client_api.get(path,headers=headers).status_code,code)
+        check(200)
+        self.assertEqual(self.client_api.get(self.path,headers=headers).status_code,401)
+        self.assertEqual(self.client_api.get(path.replace(str(self.host.pk),str(uuid4())),headers=headers).status_code,403)
+        self.assertEqual(self.client_api.get(path,headers={'Authorization':'Bearer '+token+'x'}).status_code,403)
+        self.assertEqual(self.client_api.get(path.replace(self.digest,'a'*64),headers=headers).status_code,403)
+        with patch('django.core.signing.time.time',return_value=time()+610):
+            check(403)
+        data=b'{"action":"idle_release_probe"}'
+        self.assertEqual(sync(self.host.pk,worker_id,data)['status'],'READY')
+        seat=WindowsSeat.objects.create(owner=other, host=self.host)
+        check(403)
+        with self.assertRaises(Rejected):
+            sync(self.host.pk,worker_id,data)
+        with self.assertRaises(ValidationError):
+            setup_command(self.owner,self.host)
+        seat.delete()
+        self.host.draining=False
+        self.host.save(update_fields=['draining'])
+        check(403)
 
     def test_panel_download_uses_main_origin_and_requires_owner(self):
         from zipfile import ZipFile

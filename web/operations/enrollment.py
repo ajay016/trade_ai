@@ -16,6 +16,7 @@ from django.utils import timezone
 from django.views.decorators.debug import sensitive_variables
 from trading.models import TradingAccount
 from .account_mode import verified_code as expected_login_code
+from .mt5_directory import DIRECTORY_ERRORS
 from .models import (AccountWorker, TerminalPreparation, BrokerEnrollment, EnrollmentEvent,
                      TerminalSlot, WorkerEvent)
 from .provisioning import account_path, safe_path
@@ -29,7 +30,7 @@ PERMANENT = {'IDENTITY_MISMATCH','NOT_REAL','NOT_DEMO','ACCOUNT_CHANGED','PORTAB
              'INVALID_TERMINAL_FILE','INVALID_CONFIG_PATH','PORTABLE_INTERACTIVE_AUTH_REQUIRED',
              'PORTABLE_LOGIN_TARGET_MISMATCH','PORTABLE_PASSWORD_STORAGE_ENABLED','PORTABLE_ENCRYPTED_CONFIG_REQUIRED'}
 TRANSIENT = {'MT5_CONNECTION_FAILED','MT5_SESSION_LOGIN_REQUIRED','MT5_DISCONNECTED','MT5_READ_FAILED',
-             'ENROLLMENT_CHECK_FAILED','ENROLLMENT_TIMEOUT','BROKER_LOGIN_FAILED','PORTABLE_DIRECTORY_UNAVAILABLE','PORTABLE_DIALOG_UNAVAILABLE','PORTABLE_START_EXITED','PORTABLE_START_NOT_CONFIRMED'}
+             'ENROLLMENT_CHECK_FAILED','ENROLLMENT_TIMEOUT','BROKER_LOGIN_FAILED',*DIRECTORY_ERRORS,'PORTABLE_DIALOG_UNAVAILABLE','PORTABLE_START_EXITED','PORTABLE_START_NOT_CONFIRMED'}
 
 
 def execution_busy(account_id):
@@ -96,7 +97,7 @@ def verification_hold(account, row, now):
     if _host_unavailable(row.host, now):
         return ('Waiting for a connection', 'Verification is paused until the verification service reconnects.')
     if row.code in TRANSIENT:
-        if row.code == 'PORTABLE_DIRECTORY_UNAVAILABLE':
+        if row.code in DIRECTORY_ERRORS:
             title = 'Broker server lookup failed'
             issue = f'MT5 could not look up {account.server}.'
         else:

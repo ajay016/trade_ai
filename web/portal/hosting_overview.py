@@ -7,7 +7,7 @@ from django.contrib.auth import get_user_model
 from django.contrib import messages
 from django.db.models import Count, Exists, OuterRef, Q, Subquery
 from django.db.models.functions import Coalesce
-from django.http import HttpResponse, HttpResponseForbidden
+from django.http import HttpResponse, HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
@@ -214,13 +214,22 @@ def server_detail(request, machine_id):
         return response
     if request.method == 'POST':
         action = request.POST.get('action')
+        if action == 'update-command':
+            from operations.worker_release import setup_command
+            try:
+                command = setup_command(request.user, host)
+            except ValidationError as exc:
+                return JsonResponse({'error': ' '.join(exc.messages)}, status=409)
+            return JsonResponse({'command': command, 'message':
+                f'Run this command on {host.label} in administrator PowerShell within 10 minutes. Keep assignments paused until you confirm the running release.'})
         if action == 'check-worker':
             from operations.server_health import request_check
             try:
-                request_check(request.user, host.pk)
+                check = request_check(request.user, host.pk)
             except ValidationError as exc:
                 return HttpResponse(' '.join(exc.messages), status=400)
-            messages.success(request, 'Worker check requested. Refresh this page to see its response.')
+            if request.headers.get('Accept') == 'application/json':
+                return JsonResponse({'check': str(check.challenge)})
             return redirect('hosting-server', machine_id=host.pk)
         if action not in ('drain','resume-admission'):
             return HttpResponse('Unknown admission change.', status=400)
@@ -238,10 +247,39 @@ def server_detail(request, machine_id):
              'Approved terminal template required' if not host.accepts_bookings else
              'No free slots · awaiting cleanup' if counts['cleaning'] and not counts['available'] else
              'Ready for assignments')
+    report = ServerHealthCheck.objects.filter(host=host).first()
+    from operations.server_health import WINDOW
+    report_pending = report and not report.reported_at and report.requested_at > now-WINDOW
+    templates = list(BrokerTerminalTemplate.objects.filter(host=host).order_by('broker').values('broker','sha256'))
+    template_check = 'No template digest reported'
+    matched = False
+    if report and report.reported_at and report.facts.get('template_sha256'):
+        matched = any(item['sha256'] == report.facts['template_sha256'] for item in templates)
+        template_check = 'Matches approved template' if matched else 'Differs from approved templates'
+    health = dict(report=report, report_pending=report_pending, template_check=template_check, matched=matched)
+    from operations.models import WorkerReleaseReport
+    try:
+        published, _ = current_release()
+    except ValidationError:
+        published = ''
+    release = WorkerReleaseReport.objects.filter(host=host).first() if connection and connection.worker_id else None
+    if 'release' in request.GET:
+        if not connection or not enrolled:
+            return HttpResponse('Worker no longer enrolled.', status=409)
+        return render(request, 'portal/worker_release.html', dict(release=release, published=published))
+    if 'check' in request.GET:
+        if not (enrolled and connection and report and request.GET['check'] == str(report.challenge)):
+            return HttpResponse('The connection check changed. Start a new check.', status=409)
+        return render(request, 'portal/worker_check.html', dict(**health, published=published, release=release,
+            refreshed_host=host))
     search = request.GET.get('q','').strip()
     if len(search)>254:
         return HttpResponse('Invalid search.',status=400)
-    slots = inventory_slots().filter(host=host).select_related('assignment','terminalpreparation__account__accountworker')
+    slots = inventory_slots().filter(host=host).select_related(
+        'terminalpreparation__account__accountworker', 'terminalpreparation__account__brokerenrollment',
+        'assignment__account__accountworker', 'assignment__account__brokerenrollment').defer(
+        'terminalpreparation__account__brokerenrollment__protected_secret',
+        'assignment__account__brokerenrollment__protected_secret')
     if search:
         slots = slots.filter(Q(terminalcleanup__label__icontains=search) |
                              Q(terminalpreparation__account__label__icontains=search) |
@@ -252,14 +290,6 @@ def server_detail(request, machine_id):
         slots, page, _ = paginate(request,slots,{'slot':'name'},'slot')
     except ValueError:
         return HttpResponse('Invalid page.',status=400)
-    report = ServerHealthCheck.objects.filter(host=host).first()
-    from operations.server_health import WINDOW
-    report_pending = report and not report.reported_at and report.requested_at > now-WINDOW
-    templates = list(BrokerTerminalTemplate.objects.filter(host=host).order_by('broker').values('broker','sha256'))
-    template_check = 'No template digest reported'
-    if report and report.reported_at and report.facts.get('template_sha256'):
-        matches = [item['broker'] for item in templates if item['sha256'] == report.facts['template_sha256']]
-        template_check = 'Matches approved template' if matches else 'Differs from approved templates'
     rows = slot_inventory_rows(slots)
     for row in rows:
         if row['account'] and report and report.reported_at and report.facts.get('open_accounts') is not None:
@@ -269,12 +299,10 @@ def server_detail(request, machine_id):
         if worker:
             row['last_observed'] = worker.last_success_at
             row['worker_code'] = worker.code
-    from operations.models import WorkerReleaseReport
-    try:
-        published, _ = current_release()
-    except ValidationError:
-        published = ''
-    release = WorkerReleaseReport.objects.filter(host=host).first() if connection and connection.worker_id else None
+            enrollment = getattr(row['account'], 'brokerenrollment', None)
+            if enrollment and not enrollment.verified_at:
+                from operations.mt5_directory import DIRECTORY_ERRORS
+                row['worker_code'] = DIRECTORY_ERRORS.get(enrollment.code, enrollment.code)
     cleanup = TrialTerminalRelease.objects.filter(confirmed_at=None, account__terminalpreparation__slot__host=host,
         account__terminalpreparation__slot__parked__isnull=True)
     release_jobs = {j.pk:j for j in cleanup.filter(pk__in=[row['account'].pk for row in rows if row['account']])}
@@ -287,8 +315,8 @@ def server_detail(request, machine_id):
                 'Trial ended · awaiting cleanup' if job.reason == 'trial' else 'Downgrade · awaiting a verified flat account')
     return render(request, 'portal/hosting_server.html', dict(title=host.label, host=host, counts=counts,
         published=published, release=release, status=issue, age=heartbeat_age, search=search, rows=rows, paging=page,
-        report=report,report_pending=report_pending,remote=bool(connection and enrolled),
-        brokers=[item['broker'] for item in templates], template_check=template_check,
+        **health, remote=bool(connection and enrolled),
+        brokers=[item['broker'] for item in templates],
         cleanup=cleanup.filter(reason='trial').count(), downgrade_cleanup=cleanup.filter(reason='downgrade').count()))
 
 

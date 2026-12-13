@@ -942,7 +942,8 @@ def account_connection(request, account_id):
     check_scope = scope + (f" --worker {lease['worker']} --epoch {lease['epoch']}" if lease else '')
     access=entry_checks(account_id, **evidence)
     return render(request,'portal/account_steps.html' if inline else 'portal/account_connection.html',{'title':'MT5 connection','account':account,'saved_type_error':account.saved_type_error,'prepared':prepared,'connection':info,
-        'connection_stamp':snapshot['connection_stamp'], 'pending_setup':pending_setup,'resume_setup':resume_setup,'pending_message':SETUP_MESSAGES.get(pending_setup.state, '') if pending_setup else '',
+        'connection_stamp':snapshot['connection_stamp'], 'retrying_login':snapshot['retrying_login'],
+        'pending_setup':pending_setup,'resume_setup':resume_setup,'pending_message':SETUP_MESSAGES.get(pending_setup.state, '') if pending_setup else '',
         'result':result, 'error':error,
         'verification_blocked':info['code'] in PERMANENT,
         'access':access,'access_command':'.\\web\\.venv\\Scripts\\python.exe web/manage.py product_entry_access'+check_scope,
@@ -1064,7 +1065,7 @@ def host_setup(request, section='limits'):
     from django.core.exceptions import ImproperlyConfigured
     if request.method=='POST':
         actions = {'terminals': (), 'register': ('',), 'gateway': ('gateway_tls_init',),
-                   'pairing': ('approve_worker_pairing', 'worker_install_command', 'worker_apply_preset',
+                   'pairing': ('approve_worker_pairing', 'worker_install_command', 'worker_setup_command', 'worker_apply_preset',
                                'remote_invite', 'remote_revoke'),
                    'recovery': ('Install', 'Disable', 'Status', 'reload_services')}
         if section in actions and request.POST.get('action', '') not in actions[section]:
@@ -1077,6 +1078,13 @@ def host_setup(request, section='limits'):
             except ValidationError as exc:
                 return JsonResponse({'error':' '.join(exc.messages)},status=400)
             return JsonResponse({'message':f'{host.label} approved. The installer will continue on Windows. Check the machine heartbeat after installation.'})
+        if request.POST.get('action')=='worker_setup_command':
+            from operations.worker_release import setup_command
+            try:
+                return JsonResponse({'command': setup_command(request.user),
+                    'message':'Run the whole command once in administrator PowerShell on the new Windows server. Approve the displayed code below.'})
+            except ValidationError as exc:
+                return JsonResponse({'error':' '.join(exc.messages)},status=400)
         if request.POST.get('action')=='worker_install_command':
             from operations.worker_release import installation_command
             try:

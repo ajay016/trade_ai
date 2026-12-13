@@ -1,6 +1,6 @@
 #Requires -RunAsAdministrator
 [CmdletBinding()]
-param()
+param([switch]$ActivateIdle)
 $ErrorActionPreference = 'Stop'
 $env:PSModulePath = (Join-Path $PSHOME 'Modules') + [IO.Path]::PathSeparator + $env:PSModulePath
 $root = 'C:\ProgramData\TradeHum\worker'
@@ -32,7 +32,7 @@ try {
     $payload = "$PSScriptRoot\windows-worker.zip"
     if ($release.digest -notmatch '^[a-f0-9]{64}$' -or $release.payload -ne (Get-FileHash -LiteralPath $payload -Algorithm SHA256).Hash) { throw 'Worker archive checksum mismatch.' }
     $marker = Join-Path $old 'worker-release.txt'
-    if ((Test-Path -LiteralPath $marker) -and (Get-Content -LiteralPath $marker -Raw).Trim() -eq $release.digest) {
+    if (!$ActivateIdle -and (Test-Path -LiteralPath $marker) -and (Get-Content -LiteralPath $marker -Raw).Trim() -eq $release.digest) {
         Write-Host 'This version is already selected for the next worker start.'
         return
     }
@@ -44,6 +44,49 @@ try {
     Set-Content -LiteralPath "$folder\worker-release.txt" -Value $release.digest -Encoding Ascii
     @{host=([guid]$release.host).ToString(); previous=$previous} | ConvertTo-Json | Set-Content -LiteralPath "$folder\activation.json" -Encoding Ascii
     $next = New-ScheduledTaskAction -Execute $exe -Argument '-E -s worker_boot.py' -WorkingDirectory $folder
+    if ($ActivateIdle) {
+        $terminals = Join-Path (Split-Path -Parent $root) 'terminals'
+        if ((Test-Path -LiteralPath $terminals) -and (((Get-Item -LiteralPath $terminals).Attributes -band [IO.FileAttributes]::ReparsePoint) -or (Get-ChildItem -LiteralPath $terminals -Force))) {
+            throw 'A terminal directory still exists. Finish cleanup before updating.'
+        }
+        # The signed gateway grant permits downloading code only. Recheck the
+        # machine identity and empty server under its own Windows identity.
+        $id = ([guid]$release.host).ToString()
+        $checkName = 'TradeHum verify update ' + [guid]::NewGuid()
+        $probe = New-ScheduledTaskAction -Execute $exe -Argument "-E -s -m operations.remote_agent release-check --account $id --require-idle" -WorkingDirectory $folder
+        $identity = New-ScheduledTaskPrincipal -UserId 'NT AUTHORITY\LOCAL SERVICE' -LogonType ServiceAccount -RunLevel Limited
+        Register-ScheduledTask -TaskName $checkName -Action $probe -Principal $identity | Out-Null
+        try {
+            Start-ScheduledTask -TaskName $checkName
+            $until = (Get-Date).AddSeconds(45)
+            do {
+                Start-Sleep -Milliseconds 400
+                $info = Get-ScheduledTaskInfo -TaskName $checkName
+                $state = (Get-ScheduledTask -TaskName $checkName).State
+            } while (($info.LastRunTime.Year -lt 2000 -or $state -in @('Running','Queued')) -and (Get-Date) -lt $until)
+            if ($info.LastRunTime.Year -lt 2000 -or $info.LastTaskResult -ne 0 -or $state -ne 'Ready') {
+                throw 'Could not verify this machine, its release or its paused, empty status. The current worker was left in place.'
+            }
+        } finally { Unregister-ScheduledTask -TaskName $checkName -Confirm:$false }
+        Stop-ScheduledTask -TaskPath '\' -TaskName $name
+        $until = (Get-Date).AddSeconds(30)
+        while ((Get-ScheduledTask -TaskPath '\' -TaskName $name).State -ne 'Ready') {
+            if ((Get-Date) -ge $until) { throw 'Worker has not stopped. Check its task before retrying.' }
+            Start-Sleep -Milliseconds 400
+        }
+        try {
+            Set-ScheduledTask -TaskPath '\' -TaskName $name -Action $next | Out-Null
+            Start-ScheduledTask -TaskPath '\' -TaskName $name
+            Start-Sleep -Seconds 4
+            if ((Get-ScheduledTask -TaskPath '\' -TaskName $name).State -ne 'Running') { throw 'Worker startup failed.' }
+        } catch {
+            Set-ScheduledTask -TaskPath '\' -TaskName $name -Action $action | Out-Null
+            Start-ScheduledTask -TaskPath '\' -TaskName $name
+            throw
+        }
+        Write-Host 'Worker task restarted. Confirm the running release in Windows hosting before resuming assignments.'
+        return
+    }
     Set-ScheduledTask -TaskPath '\' -TaskName $name -Action $next | Out-Null
     Write-Host 'Release staged. It takes effect on the next worker PC restart. Check its reported release in Windows hosting.'
 } finally {

@@ -31,7 +31,7 @@
   <small class="card-serial">#{% row_number paging forloop.counter0 %}</small></header>
   <h3><a href="/accounts/{{ account.id }}/">{{ account.label }}</a></h3><p>{{ account.broker }} · MT5 login {{ account.masked_login }}</p>{% if account.server %}<small>MT5 server · {{ account.server }}</small>{% endif %}
   <p data-login-status role="status" class="card-state {% if account.login_verified %}is-verified{% endif %}">{{ account.connection_label }}</p>
-  {% if account.partner_status or account.access_notice.can_recheck_partner %}<p class="card-state is-verified" data-affiliation-verified {% if account.partner_status != 'verified' %}hidden{% endif %}>Exness partner verified</p>{% endif %}
+  {% if account.partner_feedback or account.access_notice.can_recheck_partner %}<p class="card-state is-verified" data-affiliation-verified {% if account.partner_feedback.state != 'verified' and account.partner_feedback.state != 'affiliated' %}hidden{% endif %}>{{ account.partner_feedback.title }}</p>{% endif %}
   {% if selected_customer %}</div>{% endif %}{% include 'portal/account_controls.html' %}
   <footer data-slot-actions {% if account.access_notice.card_locked %}inert{% endif %}><a class="button" data-connection-link href="/accounts/{{ account.id }}/connection/">{% if account.view_connection %}View connection{% else %}Connect account{% endif %}</a><a class="panel-action" href="/trades/?account={{ account.id }}{% if selected_customer %}&amp;customer={{ selected_customer.public_id }}{% endif %}">Reports →</a></footer>
   {% endif %}

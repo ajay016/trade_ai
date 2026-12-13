@@ -228,18 +228,30 @@ async def poll_setup(request:Request):
 
 @app.get('/v1/hosts/{host_id}/installer/{digest}/')
 async def worker_installer(host_id:UUID, digest:str, request:Request):
-    from starlette.responses import FileResponse
     from operations.remote_hosts import validate_invitation
-    from operations.worker_release import current_release
     from .models import HostConnection
+    def authorize(token):
+        row = HostConnection.objects.filter(host_id=host_id, host__enabled=True).first()
+        validate_invitation(row, token)
+    return await _worker_archive(request, digest, authorize)
+
+
+@app.get('/v1/hosts/{host_id}/update/{digest}/')
+async def worker_update(host_id:UUID, digest:str, request:Request):
+    from operations.worker_release import authorize_update
+    return await _worker_archive(request, digest, lambda token: authorize_update(host_id, token, digest))
+
+
+async def _worker_archive(request, digest, authorize):
+    from starlette.responses import FileResponse
+    from operations.worker_release import current_release
     if not settings.WORKER_GATEWAY_ENABLED or request.url.scheme != 'https' or request.url.hostname not in settings.WORKER_ALLOWED_HOSTS:
         return JSONResponse({'error':'PRIVATE_HTTPS_REQUIRED'},status_code=403)
     headers = request.headers.getlist('authorization')
     if len(headers) != 1 or not headers[0].startswith('Bearer '):
         return JSONResponse({'error':'INVITATION_REQUIRED'},status_code=401)
     def authorized_file():
-        row = HostConnection.objects.filter(host_id=host_id, host__enabled=True).first()
-        validate_invitation(row, headers[0][7:])
+        authorize(headers[0][7:])
         current, path = current_release()
         if digest != current:
             raise Rejected('RELEASE_CHANGED',409)
@@ -250,7 +262,8 @@ async def worker_installer(host_id:UUID, digest:str, request:Request):
         return JSONResponse({'error':error.code},status_code=error.status)
     except ValidationError:
         return JSONResponse({'error':'RELEASE_UNAVAILABLE'},status_code=503)
-    return FileResponse(path, media_type='application/zip', filename='TradeHum-Worker.zip')
+    return FileResponse(path, media_type='application/zip', filename='TradeHum-Worker.zip',
+                        headers={'Cache-Control':'private, no-store'})
 
 
 @app.post('/v1/hosts/{host_id}/enroll/')

@@ -4,14 +4,14 @@ import re
 
 from django.db.models import Case, When, Value
 from django.utils import timezone
-from operations.enrollment import connection_status, with_connection_status
+from operations.enrollment import connection_status, with_connection_status, TRANSIENT, PERMANENT
 from .templatetags.presentation import connection_label
 
 
 def status_accounts(accounts):
     # A verification result can arrive before the setup notification is processed.
     # Read both records together without loading either set of encrypted credentials.
-    return with_connection_status(accounts).select_related('pendingaccountsetup').defer(
+    return with_connection_status(accounts).select_related('pendingaccountsetup', 'partneradmission').defer(
         'pendingaccountsetup__protected_details').annotate(
             credentials_saved=Case(When(brokerenrollment__protected_secret__isnull=True, then=Value(False)),
                                    When(brokerenrollment__protected_secret=b'', then=Value(False)),
@@ -28,8 +28,16 @@ def login_snapshot(account, notice):
     verified = verified and not setup and not notice.get('server_type_conflict')
     checking = bool(row and row.lease_until and row.lease_until > timezone.now()) or code in (
         'REMOTE_VERIFICATION_PENDING', 'DEMO_LOGIN_CHECKING', 'LIVE_LOGIN_CHECKING')
+    retrying = bool(row and row.enabled and not checking and code in TRANSIENT and row.next_attempt_at
+                    and setup not in ('waiting', 'cancelled', 'attention'))
+    if setup == 'verifying' and code in PERMANENT:
+        # The notification job can lag behind a definitive broker rejection.
+        setup = ''
+    proof = account.partner_feedback
     if notice.get('server_type_conflict'):
         label = 'Unverified registration'
+    elif retrying:
+        label = 'MT5 connection retry scheduled'
     elif setup:
         label = job.display_state
     elif checking and not verified:
@@ -39,14 +47,15 @@ def login_snapshot(account, notice):
     else:
         label = connection_label(code) if code else 'Setup required'
     # Refresh the connection form only when its underlying result changes.
-    stamp = '|'.join((setup, code or '', str(checking), str(verified),
+    stamp = '|'.join((setup, code or '', str(checking), str(verified), proof['state'] if proof else '',
                       row.verified_at.isoformat() if row and row.verified_at else '',
                       row.next_attempt_at.isoformat() if row and row.next_attempt_at else ''))
     return dict(setup_state=job.display_state if setup else '', connection_label=label,
+                retrying_login=retrying, partner_feedback=proof,
                 login_verified=verified, connection_stamp=sha256(stamp.encode()).hexdigest()[:20],
                 view_connection=bool(verified or setup or account.environment == 'live'),
                 setup_pending=setup in ('waiting', 'verifying'),
-                checking_login=checking or setup == 'verifying')
+                checking_login=checking or (setup == 'verifying' and not retrying))
 
 
 def account_message(message):

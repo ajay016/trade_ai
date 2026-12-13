@@ -86,6 +86,12 @@ class TradingAccount(models.Model):
         state = self.effective_partner_status
         if not state:
             return None
+        # Admission is evidence of a report match only. Never promote it to
+        # ownership proof or use this presentation state to authorize trading.
+        if state == 'pending' and not self.identity_fingerprint and getattr(self, 'partneradmission', None):
+            return {'state': 'affiliated', 'title': 'Exness partner affiliation confirmed',
+                    'detail': 'Your account appeared in our Exness partner report when you added it. '
+                              'We still need to verify your MT5 login before you can activate trading.'}
         title, detail = MESSAGES.get(state, MESSAGES['unavailable'])
         return {'state': state, 'title': title, 'detail': detail}
 

@@ -20,8 +20,25 @@ document.querySelectorAll('[data-remote-host]').forEach(form => {
                 field.rows = 4;
                 field.setAttribute('aria-label', 'Windows installation command');
                 field.value = result.command;
-                notice.append(field);
+                field.style.width = '100%';
+                const copy = document.createElement('button');
+                copy.type = 'button';
+                copy.className = 'button';
+                copy.textContent = 'Copy command';
+                copy.addEventListener('click', async () => {
+                    field.select();
+                    try {
+                        await navigator.clipboard.writeText(field.value);
+                        copy.textContent = 'Command copied';
+                    } catch {
+                        copy.textContent = 'Press Ctrl+C to copy the selected command';
+                    }
+                });
+                notice.append(field, copy);
                 field.select();
+                if (data.get('action') === 'update-command') {
+                    form.dispatchEvent(new CustomEvent('worker-update-issued', {bubbles: true}));
+                }
             }
             if (result.invitation) {
                 const field = document.createElement('input');

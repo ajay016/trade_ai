@@ -1,0 +1,6 @@
+{% load presentation %}
+<div data-report-id="{{ release.reported_at|date:'U.u' }}" data-release-status="{% if release.outcome == 'rollback' and release.target == published %}rollback{% elif published and release.active == published %}ready{% else %}waiting{% endif %}">
+<p>Published release · <code title="{{ published }}">{{ published|truncatechars:15|default:"Unavailable" }}</code></p>
+<p>Running release · <code title="{{ release.active }}">{{ release.active|truncatechars:15|default:"Unreported" }}</code>
+{% if release %} · {{ release.reported_at|utcstamp }} UTC · <strong>{% if release.outcome == 'rollback' %}Rolled back from {{ release.target|truncatechars:15 }}{% elif release.active == published %}Up to date{% else %}Update available{% endif %}</strong>{% endif %}</p>
+</div>

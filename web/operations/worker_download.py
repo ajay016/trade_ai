@@ -54,16 +54,19 @@ def wait_for_approval(origin, ca):
     raise ValueError('Approval expired. Run the installer again to get a new code.')
 
 
-def download(origin, digest, ca, invitation, destination):
+def download(origin, digest, ca, invitation, destination, *, updating=False):
     url = urlsplit(origin)
     host, token = invitation.split('.', 1)
     context = ssl.create_default_context(cadata=ca or None)
     conn = HTTPSConnection(url.hostname, url.port, context=context, timeout=90)
     try:
-        conn.request('GET', f'/v1/hosts/{UUID(host)}/installer/{digest}/',
+        route = 'update' if updating else 'installer'
+        conn.request('GET', f'/v1/hosts/{UUID(host)}/{route}/{digest}/',
                      headers={'Authorization': 'Bearer ' + token})
         response = conn.getresponse()
         if response.status != 200:
+            if updating and response.status == 403:
+                raise ValueError('Update expired or server is no longer paused and empty. Get a new update command.')
             if response.status == 409:
                 raise ValueError('The published release changed. Download a fresh Windows installer and run setup again.')
             raise ValueError(f'Download refused (HTTP {response.status}). Check that approval is still valid.')
@@ -81,30 +84,40 @@ def download(origin, digest, ca, invitation, destination):
 def main():
     import ctypes
     pairing = len(sys.argv) == 1
+    updating = sys.argv[1:] == ['--update']
     if not ctypes.windll.shell32.IsUserAnAdmin():
         raise ValueError('Right-click Start TradeHum.cmd and choose Run as administrator.'
                          if pairing else 'Open PowerShell as administrator.')
     if sys.version_info[:2] != (3, 13) or struct.calcsize('P') != 8 or '\\users\\' in sys.executable.lower():
         raise ValueError('Install Python 3.13 x64 for all users.')
     config = (Path(__file__).with_name('deployment.json').read_text(encoding='utf-8')
-              if pairing else b64decode(sys.argv[1]))
+              if pairing or updating else b64decode(sys.argv[1]))
     origin, digest, encoded_ca = json.loads(config)
     ca = b64decode(encoded_ca).decode('ascii')
-    invitation = (wait_for_approval(origin, ca) if pairing else
+    invitation = (sys.stdin.readline().strip() if updating else
+                  wait_for_approval(origin, ca) if pairing else
                   getpass('Paste the one-time worker invitation and press Enter: ').strip())
     with TemporaryDirectory(prefix='TradeHum-') as staging:
         folder = Path(staging)
         archive = folder / 'worker.zip'
-        download(origin, digest, ca, invitation, archive)
+        download(origin, digest, ca, invitation, archive, updating=updating)
         with ZipFile(archive) as release:
             release.extractall(folder)
+        powershell = Path(os.environ['SystemRoot']) / 'System32/WindowsPowerShell/v1.0/powershell.exe'
+        if updating:
+            host = str(UUID(invitation.split('.', 1)[0]))
+            payload = sha256((folder / 'windows-worker.zip').read_bytes()).hexdigest()
+            (folder / 'update.json').write_text(json.dumps(dict(host=host, digest=digest, payload=payload)), encoding='ascii')
+            print('Verified release. Checking the installed worker before updating.', flush=True)
+            subprocess.run([str(powershell), '-NoProfile', '-ExecutionPolicy', 'RemoteSigned',
+                            '-File', str(folder / 'Update-Worker.ps1'), '-ActivateIdle'], check=True)
+            return
         (folder / 'worker-release.txt').write_text(digest, encoding='ascii')
         (folder / 'origin.txt').write_text(origin, encoding='ascii')
         if ca:
             (folder / 'gateway-ca.pem').write_text(ca, encoding='ascii')
         print('Worker release verified. Starting installation.', flush=True)
         # Pass the invitation only through an anonymous pipe, never the process command line.
-        powershell = Path(os.environ['SystemRoot']) / 'System32/WindowsPowerShell/v1.0/powershell.exe'
         subprocess.run([str(powershell), '-NoProfile', '-ExecutionPolicy', 'RemoteSigned',
                         '-File', str(folder / 'Install-Worker.ps1'), '-Python', sys.executable,
                         '-InvitationFromStdin'], input=invitation + '\n', text=True, check=True)

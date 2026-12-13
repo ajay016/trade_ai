@@ -58,6 +58,11 @@ def access_status(account, *, at=None, viewer=None):
                 result['unselected'] = True
             if enrollment.code == 'BROKER_LOGIN_REJECTED':
                 return notice(title, message, 'Correct MT5 login', f'/accounts/{account.pk}/connection/#mt5-credentials')
+            if not admin and enrollment.next_attempt_at and not enrollment.lease_until:
+                from .enrollment import TRANSIENT
+                if enrollment.enabled and enrollment.code in TRANSIENT:
+                    title = 'MT5 connection retry scheduled'
+                    message = 'We’ll retry the connection automatically. You don’t need to re-enter your details.'
             return notice(title, message, 'Review connection', f'/accounts/{account.pk}/connection/', tone='warning')
     if access['code'] == 'PACKAGE_ACCOUNT_NOT_SELECTED':
         remaining = access['remaining']
@@ -115,7 +120,8 @@ def access_status(account, *, at=None, viewer=None):
             if TerminalPreparation.objects.filter(pk=account.pk,code='PREPARED_AWAITING_VERIFIED_LOGIN').exists():
                 return notice('Finish MT5 sign-in', 'Save your MT5 login and trading password, then verify your connection. We’ll check your Exness partner link after sign-in.',
                               'Finish connection', f'/accounts/{account.pk}/connection/#mt5-credentials', tone='warning')
-        title, message = MESSAGES.get(partner_status, MESSAGES['unavailable'])
+        feedback = account.partner_feedback
+        title, message = feedback['title'], feedback['detail']
         enrollment = getattr(account, 'brokerenrollment', None)
         if (partner_status in ('pending', 'not_listed', 'unavailable') and account.identity_fingerprint
                 and enrollment and enrollment.enabled and enrollment.code == 'LIVE_LOGIN_VERIFIED' and enrollment.verified_at):
