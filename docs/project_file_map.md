@@ -1,3 +1,5 @@
+**Local startup** · [Startup commands](project_commands.md#13-december--start-the-main-site-or-the-docker-lab) cover the native `web/manage.py` site and the independent lab. Root `compose.yaml` includes the deployment files. `deploy/compose.yaml` sets the lab database and 18080 port, `deploy/compose.lan.yaml` provides the lab LAN gateway, and `deploy/Dockerfile` copies source into the shared image at build time.
+
 ## 13 December · Single-server assignment and reviewed distribution
 
 ### Local PC · FIX-4.1, FIX-4.2 and FIX-5

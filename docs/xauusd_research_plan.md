@@ -2,6 +2,8 @@
 
 ### Local PC · FIX-4.1a–c, FIX-4.2 and FIX-5.1–5.3
 
+At 12:15 Dhaka on 13 December the [main site and separate Docker lab](project_commands.md#13-december--start-the-main-site-or-the-docker-lab) both passed HTTP checks. Use the main site on port 8000 for the outstanding physical PC2 test.
+
 The [fleet register](windows_fleet_fix_register.md) records the plan and [operator instructions](project_commands.md) cover the two reviews and registration. Existing capacity is protected. New groups wait for a single eligible server in registration order. An owner may approve one specific multi-server layout when no single machine fits. Active installations stay in place until an authorized transfer. The 93-test local run passed, including the CLI, Chromium, a 26-machine synthetic trial and database contention. See the [handoff](current_project_handoff.md) for wider test and rollout status.
 
 ### Live server · Deployment Phases 3–5

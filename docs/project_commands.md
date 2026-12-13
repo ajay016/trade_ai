@@ -1,3 +1,25 @@
+## 13 December · Start the main site or the Docker lab
+
+On the main PC, open the `trade_ai` folder in VS Code and select **Terminal → New Terminal → PowerShell**. From the `web` subfolder, the main site uses the existing `web\.venv` and `web\.env`. Select `web\.venv\Scripts\python.exe` in **Python → Select Interpreter**. The command below uses it directly. If [the main login](http://127.0.0.1:8000/login/) already opens, skip startup.
+
+```powershell
+Set-Location 'E:\Work and Projects\NSU\freelancing_projects\trading_app\trade_ai\web'
+.\.venv\Scripts\python.exe manage.py runserver 127.0.0.1:8000
+```
+
+Leave that terminal open. Use **Ctrl+C** there to stop a foreground run. The [main owner panel](http://127.0.0.1:8000/controllers/hosting/) uses the Windows PostgreSQL database `product_platform` and the main PC2 gateway on 18445.
+
+For the [separate Docker lab](http://127.0.0.1:18080/login/), start Docker Desktop and use a second PowerShell tab in the same `web` folder. The parent `compose.yaml` publishes container port 8000 on host port 18080. The lab uses `tradehum_phase1_local` and its own LAN gateway on 18444. Use the following commands after source changes.
+
+```powershell
+docker compose build web
+docker compose up -d --no-build --wait --wait-timeout 120
+docker compose ps -a
+docker compose port web 8000
+```
+
+On later starts with unchanged code, use `docker compose up -d`. The lab image contains a copy of the source from build time. The web service should become healthy, and the one-time migration container should exit with code 0. Check failures with `docker compose logs --tail 50 migrate web`. For the lab's Django commands use `docker compose exec web python web/manage.py check`. To stop only this lab, run `docker compose stop`.
+
 ## 13 December · Assign all accounts together
 
 ### Local PC · FIX-4.1 and FIX-4.2

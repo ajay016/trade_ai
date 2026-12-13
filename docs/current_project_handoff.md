@@ -1,3 +1,7 @@
+## 13 December · Local startup at 12:15 Dhaka
+
+The old Docker image was built on 8 December. Its web process passed four health checks and shut down cleanly. The shutdown trigger was not established. Rebuilt the shared lab image, started Compose detached and verified lab migrations through operations 0044, five services running and a healthy web service. The main development database had no pending migrations. Started the main Django development server separately in the background. Both sites returned HTTP 200 for the homepage, login and health, and redirected signed-out hosting requests to login. The main PC2 panel is on 8000. The Docker lab is on 18080. See [startup commands](project_commands.md#13-december--start-the-main-site-or-the-docker-lab). Physical worker acceptance remains open.
+
 ## 13 December · Whole-package server assignment
 
 ### Local PC · FIX-4.1a–c, FIX-4.2, FIX-5.1–5.3
