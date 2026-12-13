@@ -1,3 +1,7 @@
+## 14 December · Customer access spacing
+
+In `web/billing/static/billing/customer-access.css` the divider now follows the email invitation only. Checked the rendered Customer access template with local Docker styles in Chromium at 1884 and 390 pixels. The tester list had no top border and the complimentary list retained its divider. No billing logic changed.
+
 ## 14 December · Registered testers, checkout progress and owner badges
 
 **Local PC.** The blocked checkout was created before tester enrollment. Its sandbox receipt reported zero received. The owner can now simulate an eligible unpaid sandbox checkout after adding the registered customer, regardless of enrollment time. The button and server check current membership and payment evidence. A confirmed owner action grants test access once. Automatic callbacks still need the original tester and verified funding. Migration 0040 binds tester records to customer IDs. Deleting a customer removes their tester memberships. No tester invitations before signup. Complimentary access is unchanged.

@@ -37,7 +37,8 @@
 .access-invite { margin: 1rem 0; }
 .access-invite summary { cursor: pointer; color: var(--desk-ink); text-decoration: underline; text-underline-offset: .22em; }
 .access-invite .access-form { margin-top: .8rem; }
-.access-members { border-top: 1px solid var(--desk-line); padding-top: 1rem; }
+.access-members { padding-top: 1rem; }
+.access-invite + .access-members { border-top: 1px solid var(--desk-line); }
 .access-members h3 { margin: 0; font-size: 1rem; }
 .access-members > p { margin: .5rem 0 0; }
 .access-member {
