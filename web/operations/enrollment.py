@@ -24,6 +24,7 @@ from .services import _root
 from .windows_secrets import seal, unseal, SecretUnavailable
 
 READY_PREPARATIONS = ('PREPARED_AWAITING_VERIFIED_LOGIN', 'EXISTING_OBSERVER_PREPARED')
+REFRESH_PENDING = 'INITIAL_CONNECTION_REFRESH'
 PERMANENT = {'IDENTITY_MISMATCH','NOT_REAL','NOT_DEMO','ACCOUNT_CHANGED','PORTABLE_PATH_MISMATCH',
              'BROKER_LOGIN_REJECTED','IDENTITY_ALREADY_VERIFIED','INVALID_RESULT','WINDOWS_SECRET_UNAVAILABLE',
              'TERMINAL_BUILD_CHANGED','UNTRUSTED_TERMINAL_SIGNATURE','REDIRECTED_TERMINAL_PATH',
@@ -155,24 +156,56 @@ def enroll(actor, account_id, login, password):
     if worker.slot_id not in (None, prep.slot_id):
         raise ValidationError('Your MT5 connection needs review. Please contact support.')
     previous = BrokerEnrollment.objects.select_for_update().filter(pk=account.pk).first()
+    if previous and previous.code == REFRESH_PENDING:
+        raise ValidationError('We’re preparing a fresh MT5 connection. Please wait for verification.')
     if previous and previous.lease_until and previous.lease_until > timezone.now():
         raise ValidationError('A connection check is running; retry after it finishes')
     version = uuid.uuid4()
     try:
         from worker_gateway.models import HostConnection
         protect = seal
-        if HostConnection.objects.filter(host_id=prep.slot.host_id).exists():
+        remote = HostConnection.objects.filter(host_id=prep.slot.host_id).exists()
+        if remote:
             from .remote_hosts import seal_remote
             protect = seal_remote
         protected = protect({'login':str(int(login)), 'password':password}, account.pk, prep.slot.host_id, version)
     except SecretUnavailable:
         raise ValidationError('We couldn’t save your MT5 login securely. Please contact support.') from None
+    refresh = (remote and previous and previous.code == 'BROKER_LOGIN_REJECTED'
+               and refresh_allowed(previous, worker, prep))
     row, _ = BrokerEnrollment.objects.update_or_create(account=account, defaults={
         'host_id':prep.slot.host_id,'version':version,'protected_secret':protected,'enabled':True,
         'code':'CREDENTIALS_ENROLLED','token':None,'lease_until':None,'next_attempt_at':None,
         'verified_at':None,'capabilities':{},'failures':0})
     EnrollmentEvent.objects.create(enrollment=row, actor=actor, code='CREDENTIALS_ENROLLED')
+    if refresh:
+        queue_refresh(row)
     return {'status':row.code, 'account':str(account.pk), 'orders_sent':0}
+
+
+def refresh_allowed(row, worker, prep):
+    """Never rebuild an imported, assigned, previously verified or trading terminal."""
+    from pathlib import PureWindowsPath
+    from .models import AccountRuntimeControl
+    slot = prep.slot
+    return (row.enabled and worker.enabled and worker.mode == 'mt5_readonly'
+            and prep.code == 'PREPARED_AWAITING_VERIFIED_LOGIN'
+            and not row.verified_at and not worker.account.identity_fingerprint
+            and not worker.slot_id and not slot.enabled and not hasattr(slot, 'assignment')
+            and not hasattr(slot, 'parked') and slot.host_id == row.host_id
+            and slot.fingerprint == worker.account.enrollment_fingerprint
+            and PureWindowsPath(slot.terminal_path) == account_path(row.host_id, row.pk)
+            and not row.events.filter(code__in=('LIVE_LOGIN_VERIFIED', 'DEMO_LOGIN_VERIFIED')).exists()
+            and not AccountRuntimeControl.objects.filter(account_id=row.pk).exists()
+            and not execution_busy(row.pk))
+
+
+def queue_refresh(row):
+    # The private installation can be replaced. Its slot, customer, partner
+    # proof and sealed enrollment stay bound until the owning agent confirms.
+    row.code = REFRESH_PENDING
+    row.save(update_fields=['code', 'updated_at'])
+    EnrollmentEvent.objects.create(enrollment=row, code=row.code)
 
 
 def status(actor, account_id):
@@ -204,6 +237,8 @@ def _claim_with_reason(actor, account_id, *, activation=False, remote=False):
     _root(actor)
     worker = AccountWorker.objects.select_for_update().select_related('account__owner').get(pk=account_id)
     row = BrokerEnrollment.objects.select_for_update().select_related('host').get(pk=account_id)
+    if row.code == REFRESH_PENDING:
+        return None, 'We’re preparing a fresh MT5 connection.'
     now = timezone.now()
     from billing.models import PackageAccountChoice
     if not row.verified_at and PackageAccountChoice.objects.filter(pk=account_id,hosting_retained=False).exists():
@@ -368,6 +403,14 @@ def finish(job, result):
     worker.token, worker.lease_until = None,None
     row.save(); worker.save()
     EnrollmentEvent.objects.create(enrollment=row,code=code)
+    # A failed broker lookup can leave a partial MT5 profile behind. Rebuild
+    # once before the already scheduled retry. Never auto-retry an auth denial.
+    if code in DIRECTORY_ERRORS and not row.events.filter(code=REFRESH_PENDING).exists():
+        from worker_gateway.models import HostConnection
+        if HostConnection.objects.filter(host_id=row.host_id).exists():
+            prep = TerminalPreparation.objects.select_related('slot').get(pk=row.pk)
+            if refresh_allowed(row, worker, prep):
+                queue_refresh(row)
     return True
 
 

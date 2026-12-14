@@ -17,6 +17,7 @@ def exness_partner_summary():
 ACCOUNT_ISSUES = {
     'CREDENTIALS_REQUIRED': 'Enter your MT5 login and trading password',
     'REMOTE_VERIFICATION_PENDING': 'Your MT5 login is queued for verification',
+    'INITIAL_CONNECTION_REFRESH': 'Preparing a fresh MT5 connection',
     'CREDENTIALS_ENROLLED': 'Credentials saved. Verify your MT5 login to check the connection.',
     'DEMO_LOGIN_CHECKING': 'Checking the MT5 login',
     'LIVE_LOGIN_CHECKING': 'Checking the real MT5 login',

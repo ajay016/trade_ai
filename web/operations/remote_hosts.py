@@ -287,7 +287,9 @@ def sync(host_id, worker_id, body, *, credential_id=None):
             outcome=data['outcome'],reported_at=now,transfer_protocol=data.get('transfer_protocol',0)))
         return {'status':'RECORDED'}
     from .deletion_check import pending as pending_deletions
-    rows = assigned(host).exclude(pk__in=pending_deletions().values('account_id'))
+    from .enrollment import REFRESH_PENDING
+    active = assigned(host).exclude(pk__in=pending_deletions().values('account_id'))
+    rows = active.exclude(code=REFRESH_PENDING)
     if data.get('action') == 'health_report' and set(data) == {'action','challenge','facts'}:
         from .server_health import record
         return record(host, data, now)
@@ -301,6 +303,11 @@ def sync(host_id, worker_id, body, *, credential_id=None):
         for pk, slot, runtime_only in cleanups.values_list('account_id','slot_id','runtime_only')[:100]:
             field = 'runtime_cleanups' if runtime_only else 'cleanups'
             result.setdefault(field, []).append(dict(account=str(pk), slot=str(slot)))
+        from django.db.models import Q
+        refreshes = active.filter(Q(lease_until=None) | Q(lease_until__lte=now),
+                                  code=REFRESH_PENDING).order_by('updated_at', 'pk')
+        for pk, slot in refreshes.values_list('pk','account__terminalpreparation__slot_id')[:100]:
+            result.setdefault('cleanups', []).append(dict(account=str(pk), slot=str(slot)))
         releases = [{'account': str(pk), 'revision': str(revision)} for pk, revision in
                     remote_jobs(host).values_list('pk','revision')[:100]]
         if releases:
@@ -338,7 +345,9 @@ def sync(host_id, worker_id, body, *, credential_id=None):
     except (ValueError, TypeError, AttributeError):
         raise Rejected('INVALID_ACCOUNT',400) from None
     if data.get('action') in ('claim_cleanup','confirm_cleanup','cleanup_failed'):
-        from .terminal_cleanup import remote_cleanup
+        from .terminal_cleanup import remote_cleanup, refresh_private_installation
+        if active.filter(pk=pk, code=REFRESH_PENDING).exists():
+            return refresh_private_installation(host, pk, data, now)
         return remote_cleanup(host, pk, data, now)
     if data.get('action') in ('claim_trial_release', 'confirm_trial_release','claim_downgrade_release','confirm_downgrade_release',
             'claim_trial_import','confirm_trial_import','claim_downgrade_import','confirm_downgrade_import'):

@@ -43,6 +43,19 @@ class ReservationTests(TransactionTestCase):
         inv = issue_invoice(self.sub.pk)
         return settle_verified_invoice(inv.pk, 'test-manual-reference', inv.amount, inv.currency, self.now)
 
+    def test_signup_alert_closes_for_fully_placed_customer_when_pool_fills(self):
+        self.host.draining = True
+        self.host.save(update_fields=['draining'])
+        check_signup(self.user)
+        check_signup(self.other)
+        self.pay()
+        self.host.draining = False
+        self.host.save(update_fields=['draining'])
+        reconcile()
+        self.assertEqual(occupied(self.host), self.host.capacity)
+        self.assertIsNotNone(CapacityNotice.objects.get(owner=self.user, stage='signup').resolved_at)
+        self.assertIsNone(CapacityNotice.objects.get(owner=self.other, stage='signup').resolved_at)
+
     def test_verified_payment_reserves_unused_seats_and_installation_converts_one(self):
         inv = self.pay()
         self.assertEqual(WindowsSeat.objects.filter(owner=self.user).count(), 2)

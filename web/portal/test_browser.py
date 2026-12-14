@@ -35,8 +35,21 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         self.go(f'/accounts/{self.account.pk}/connection/')
         self.page.get_by_text('Update MT5 credentials', exact=True).click()
         login = self.page.locator('.credential-editor [name=login]')
-        login.fill('123456')
+        expect(login).to_have_attribute('type', 'text')
+        password = self.page.locator('.credential-editor [name=password]')
+        expect(password).to_have_attribute('type', 'password')
+        password.fill('synthetic*')
+        self.page.get_by_role('button', name='Show MT5 password').click()
+        expect(password).to_have_attribute('type', 'text')
+        self.page.get_by_role('button', name='Hide MT5 password').blur()
         self.db(lambda: PendingAccountSetup.objects.filter(pk=self.account.pk).update(state='verifying'))
+        self.page.evaluate('refreshAutomationCards()')
+        expect(password).to_have_value('synthetic*')
+        self.page.get_by_role('button', name='Hide MT5 password').click()
+        expect(password).to_have_attribute('type', 'password')
+        password.fill('')
+        login.fill('123456')
+        login.blur()
         self.page.evaluate('refreshAutomationCards()')
         expect(login).to_have_value('123456')
         login.fill('')
@@ -191,7 +204,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
             TradingAccount.objects.filter(pk=self.account.pk).update(environment='live',broker='Exness',
                 server='Exness-MT5Real38',partner_status='pending',pending_fingerprint='a'*64)
             PartnerAdmission.objects.create(account=self.account,client_uid=uuid.uuid4(),checked_at=timezone.now())
-            PendingAccountSetup.objects.create(account=self.account,state='verifying',protected_details=b'',
+            PendingAccountSetup.objects.create(account=self.account,state='waiting',protected_details=b'fixture',
                 expires_at=timezone.now()+timedelta(days=1),retry_at=timezone.now())
             BrokerEnrollment.objects.create(account=self.account,host=h,protected_secret=b'fixture',
                 failures=2,next_attempt_at=timezone.now()+timedelta(minutes=1),code='DIRECTORY_WIZARD_TIMEOUT')
@@ -201,10 +214,24 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         expect(self.page.locator('[data-affiliation-verified]')).to_have_text('Exness partner affiliation confirmed')
         self.go(f'/accounts/{self.account.pk}/connection/')
         fields=self.page.locator('[data-account-fields]')
+        expect(fields.locator('.setup-milestones')).to_contain_text('Exness partner affiliation confirmed')
+        expect(fields).to_contain_text('MT5 login verification pending')
+        expect(fields).not_to_contain_text('Last verification failed')
+        self.db(lambda: PendingAccountSetup.objects.filter(pk=self.account.pk).update(state='verifying'))
+        self.page.evaluate('refreshAutomationCards()')
+        expect(fields.locator('.setup-milestones')).to_have_count(0, timeout=8000)
         expect(fields).to_contain_text('Exness partner affiliation confirmed')
         expect(fields).to_contain_text('MT5 connection retry scheduled')
         expect(fields).not_to_contain_text(re.compile('Pending partner verification|Last verification failed|DIRECTORY_|search window'))
         self.assertFalse(self.page.locator('#trading-controls').is_visible())
+        self.db(lambda:BrokerEnrollment.objects.filter(pk=self.account.pk).update(code='INITIAL_CONNECTION_REFRESH'))
+        self.page.evaluate('refreshAutomationCards()')
+        expect(fields).to_contain_text('Preparing a fresh MT5 connection')
+        expect(fields).not_to_contain_text('Verification failed')
+        self.db(lambda:BrokerEnrollment.objects.filter(pk=self.account.pk).update(code='REMOTE_VERIFICATION_PENDING'))
+        self.page.evaluate('refreshAutomationCards()')
+        expect(fields).to_contain_text('MT5 connection verification in progress')
+        expect(fields).not_to_contain_text('Last verification failed')
         self.db(lambda:BrokerEnrollment.objects.filter(pk=self.account.pk).update(
             code='LIVE_LOGIN_CHECKING',lease_until=timezone.now()+timedelta(minutes=1)))
         self.page.evaluate('refreshAutomationCards()')
@@ -3368,6 +3395,16 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
             add.click()
             modal = self.page.get_by_role('dialog',name='Add an MT5 account')
             expect(modal.get_by_label('MT5 login',exact=True)).to_be_visible()
+            expect(modal.get_by_label('MT5 login',exact=True)).to_have_attribute('type','text')
+            password=modal.get_by_label('MT5 password',exact=True)
+            expect(password).to_have_attribute('type','password')
+            password.fill('fixture*')
+            modal.get_by_role('button',name='Show MT5 password').click()
+            expect(password).to_have_attribute('type','text')
+            expect(password).to_have_value('fixture*')
+            modal.get_by_role('button',name='Hide MT5 password').click()
+            expect(password).to_have_attribute('type','password')
+            password.fill('')
             modal.get_by_text('Real',exact=True).click()
             expect(modal.locator('.real-note')).to_be_visible()
             self.assertEqual(self.page.url, url)
@@ -3972,7 +4009,8 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
 
     def test_identity_signup_verify_and_password_recovery(self):
         password='Strong-fixture-password-492!'
-        with override_settings(REQUIRE_VERIFIED_EMAIL=True,IDENTITY_EMAIL_ENABLED=True,PUBLIC_WEB_URL=self.live_server_url):
+        with override_settings(REQUIRE_VERIFIED_EMAIL=True,IDENTITY_EMAIL_ENABLED=True,
+                               IDENTITY_PUBLIC_URL=self.live_server_url,PUBLIC_WEB_URL=self.live_server_url):
             from accounts.models import Country
             self.db(lambda: Country.objects.get_or_create(code='BD', defaults={'name':'Bangladesh'}))
             self.go('/register/')

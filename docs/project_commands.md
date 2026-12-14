@@ -1,3 +1,46 @@
+## 14 December · PC2 repeatable customer test
+
+Use this procedure for the local project. The existing PC2 agent 1.2, Python 3.13.17 x64, approved MT5 template and pairing have been verified. Both test customers and the original sandbox customer are gone. The main machine holds three of three slots. PC2 is empty and paused. Leave it paused through step 5 to test a queue. The same test with an already connected, accepting PC2 starts at step 9.
+
+1. On Main PC open Docker Desktop. Open the `trade_ai` folder in VS Code. Use **Terminal → New Terminal → PowerShell** and run the following. If services are running, leave them running. If stopped, use `docker compose up -d`, wait for healthy services and run the status check again. The first command selects the project directory. The second checks the Linux stack.
+
+```powershell
+Set-Location -LiteralPath 'E:\Work and Projects\NSU\freelancing_projects\trading_app\trade_ai'
+docker compose ps
+```
+
+2. On Main PC in the normal browser [sign in as owner](http://127.0.0.1:8000/login/) with the usual authenticator. Open [Windows hosting → Windows terminal limits](http://127.0.0.1:8000/controllers/hosts/). Confirm 3/3 on Main PC, 0/1 on PC2, no reservations and no cleanup. In [Servers & waiting customers](http://127.0.0.1:8000/controllers/hosting/#servers), click PC2. A **Resume new assignments** button means paused. Leave it alone for now.
+3. In a Main PC private window open the configured HTTPS development site at `/register/` (the origin in `WEB_IDENTITY_PUBLIC_URL` in `web/.env`). Use this same origin throughout the customer session, enter the name, country, email and password twice, choose **Create an account**, open the email link in this same private window and confirm. Sign in if asked. Choose **Packages** in the sidebar, select Solo, pick an enabled sandbox network and open checkout. Leave the payment page without sending funds.
+4. In the owner window open [Customer management → Customer access](http://127.0.0.1:8000/billing/customer-access/). Under **Sandbox subscription testers**, select the exact registered email and choose **Add tester**. Find its Solo invoice under **Sandbox subscription controls**. Click **Simulate full payment** once. Confirm test settlement.
+5. In the customer window choose **Accounts** in the sidebar, click **Add account**, select **Real**, enter the label, Exness, the exact MT5 server, full numeric login and MT5 trading password. Use the eye to check the password privately. Choose **Connect account** once. Check **View connection** for **Waiting for setup**, the Exness affiliation match, saved details and pending login. The one-account allowance is now used. Confirm [Account setup requests](http://127.0.0.1:8000/controllers/hosting/requests/) contains the customer.
+6. For this paired PC2, keep the PC on and connected to the LAN. No installation or file copy is necessary. For a brand-new Windows machine use the installation instructions below at this point. On Main PC choose PC2 → **Check worker connection**. Verify a fresh response, matching template and current release. With the existing PC2, click **Resume new assignments** once.
+7. Watch the request and customer view. The broker check starts automatically. Confirm **Real MT5 login verified**, **Exness partner verified**, PC2 at 1/1 and no open request. Keep automation off. For a new rejected first login, compare the server and login against the broker. If correct, save the replacement details once. An unused private installation can now be rebuilt in place. A previously verified or imported installation stays protected.
+8. To repeat from a new customer, close the private window. In Main PC PowerShell at the same project root, replace `tester@example.invalid` with the exact sandbox tester email. This local-only command permanently removes one simulated tester, including its unactivated trading account, private terminal, sandbox billing records and unshared partner claim. Omit `--delete` for preview.
+
+```powershell
+docker compose exec -T web python web/manage.py reset_sandbox_customer tester@example.invalid --delete
+```
+
+Keep PowerShell open until **Test customer removed**. Windows may take several minutes to release a terminal. If the command times out after ten minutes the worker continues trying. Check its connection and repeat the command only for the same test profile. Confirm PC2 is 0/1, zero reserved, zero cleanup, one available. A customer deleting only a trading account keeps their subscription and may receive another reservation.
+9. Leave assignments enabled. Register again in a new private window, verify the email, create a Solo sandbox checkout and add the new registration as a tester. Simulate full payment again. With the other machine full, PC2 should show 0/1 used and one reserved before adding the trading account. Add the account again. Expect automatic assignment to PC2, 1/1 used, zero reserved and both verification results. Keep automation off. Repeat the reset command if another clean run is needed.
+
+### New Windows installation only
+
+On Main PC choose [Windows hosting → Register a Windows machine](http://127.0.0.1:8000/controllers/hosts/register/). Enter a unique identifier, a display name, one terminal slot and one concurrent check for this test. Click **Register machine**. Go to [Worker pairing](http://127.0.0.1:8000/controllers/hosts/pairing/) → **Get setup command → Copy command**. On the fresh Windows server open **Windows PowerShell → Run as administrator → Yes**, paste the complete single line and press Enter once. It installs the required all-users Python if absent. Keep the window open. Enter its code under the matching server on Main PC and click **Approve Windows worker** within ten minutes. Wait for the installer and first authenticated heartbeat. This local project inherits approved compatible settings from its reference host. Check the new machine's release and template. If assignments are already enabled, allocation can start immediately. An enrolled PC uses its existing pairing and rejects a second initial installation.
+
+### Reproduce the regression checks
+
+Use the Main PC VS Code terminal at the repository root with the existing isolated PostgreSQL test cluster on port 55438. Select `web\.venv\Scripts\python.exe` for the Windows tests. The opt-in test uses a disposable copy of a signed MT5 template. It opens no broker account. The cluster is separate from the local app.
+
+```powershell
+$base = Get-ChildItem -LiteralPath 'data\product_platform\terminal_provisioning\templates' -Recurse -Filter terminal64.exe | Sort-Object FullName | Select-Object -First 1
+if (-not $base -or (Get-AuthenticodeSignature -LiteralPath $base.FullName).Status -ne 'Valid') { throw 'Valid signed template required' }
+$env:SIGNALDESK_TEST_MT5_BASE = $base.FullName
+web\.venv\Scripts\python.exe web/scripts/test_product.py operations.test_remote_hosts operations.test_terminal_cleanup operations.test_setup_status operations.test_host_setup operations.test_group_placement operations.test_gateway_tls operations.test_existing_enrollment operations.test_enrollment operations.test_capacity_reservations operations.test_account_onboarding operations.test_worker_release trading.test_admission billing.test_customer_access_pilot portal.test_browser.TemplateBrowserTests.test_live_connection_check_preserves_unsaved_login portal.test_browser.TemplateBrowserTests.test_partner_admission_and_retry_are_distinct_from_login_proof portal.test_browser.TemplateBrowserTests.test_customer_register_account_and_capacity_failure portal.test_browser.TemplateBrowserTests.test_secure_demo_enrollment_customer_and_owner_flow portal.test_browser.TemplateBrowserTests.test_registration_modal_explains_missing_partner_on_submit portal.test_browser.TemplateBrowserTests.test_customer_connection_and_details_follow_login_without_reload portal.test_browser.TemplateBrowserTests.test_remote_lookup_failure_and_success_refresh_without_activation portal.test_browser.TemplateBrowserTests.test_customer_partner_check_unlocks_activation_on_same_page portal.test_browser.TemplateBrowserTests.test_windows_host_setup_browser_and_unchanged_limits portal.test_browser.TemplateBrowserTests.test_update_command_and_new_agent_are_confirmed_in_place portal.test_browser.TemplateBrowserTests.test_remote_worker_invitation_and_revocation_stay_in_machine_form portal.test_browser.TemplateBrowserTests.test_identity_signup_verify_and_password_recovery --keepdb
+```
+
+The suite exercises remote verification and cleanup, admission, reservations, sandbox payments, registration, connection updates and browser controls. Check for **OK** and check any reported skips separately.
+
 ## 14 December · PC2 sign-in check
 
 For an assigned account with **MT5 login rejected**, keep its existing PC2 installation. In the [Exness Personal Area](https://get.exness.help/hc/en-us/articles/360012578619-Trading-account-login-and-server-details), open Trading → Account and compare the exact MT5 account and server. If they match, try a fresh sign-in with the trading password in a separate MT5 app. Leave the managed terminal alone. A saved session does not test a password.

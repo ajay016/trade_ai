@@ -4,7 +4,7 @@ import re
 
 from django.db.models import Case, When, Value
 from django.utils import timezone
-from operations.enrollment import connection_status, with_connection_status, TRANSIENT, PERMANENT
+from operations.enrollment import connection_status, with_connection_status, TRANSIENT, PERMANENT, REFRESH_PENDING
 from .templatetags.presentation import connection_label
 
 
@@ -27,9 +27,10 @@ def login_snapshot(account, notice):
         setup = ''
     verified = verified and not setup and not notice.get('server_type_conflict')
     checking = bool(row and row.lease_until and row.lease_until > timezone.now()) or code in (
-        'REMOTE_VERIFICATION_PENDING', 'DEMO_LOGIN_CHECKING', 'LIVE_LOGIN_CHECKING')
+        'REMOTE_VERIFICATION_PENDING', 'DEMO_LOGIN_CHECKING', 'LIVE_LOGIN_CHECKING', REFRESH_PENDING)
     retrying = bool(row and row.enabled and not checking and code in TRANSIENT and row.next_attempt_at
-                    and setup not in ('waiting', 'cancelled', 'attention'))
+                    and setup not in ('waiting', 'cancelled', 'attention')
+                    and (setup == 'verifying' or getattr(row.host, 'hostconnection', None)))
     if setup == 'verifying' and code in PERMANENT:
         # The notification job can lag behind a definitive broker rejection.
         setup = ''

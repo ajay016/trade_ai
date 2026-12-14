@@ -1,6 +1,6 @@
-## 14 December · Deployment Phase 3 · PC2 verification still open
+## 14 December · Deployment Phase 3 · PC2 local verification
 
-**Local PC**. Agent 1.2 and queued assignment to PC2 are confirmed. The first MT5 sign-in returned an authentication error. [Verify the login separately](project_commands.md#14-december--pc2-sign-in-check). Keep the waiting verification panel and stale signup alert open for follow-up.
+**Local PC**. A fresh account-specific terminal accepted the same protected login. Both queued and available-capacity sandbox scenarios verified the Exness partner and read-only MT5 login on PC2. The recovery handshake retained its slot, and final deletion reached zero terminals, reservations and cleanup holds. The waiting panel and signup notification are fixed. The previous installation's internal MT5 failure remains undiagnosed. The next operator check is the [two-pass customer retest](project_commands.md#14-december--pc2-repeatable-customer-test). No trade or strategy experiment was run.
 
 **Live server**. No rollout. Test the target Windows task identity, network, gateway, matching template, new release, exact login and final partner decision separately. Keep trading disabled during connection tests.
 

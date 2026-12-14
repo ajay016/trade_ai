@@ -32,8 +32,8 @@
 <label>Account label<input name="label" maxlength="100" placeholder="Name for your dashboard" required></label>
 <label>Broker<input type="text" value="{{ form.brokers.0.name|default:'Unavailable' }}" readonly></label>
 <label class="registration-wide">MT5 server<input name="server" aria-label="MT5 server" data-typed-server="{{ form.typed_server_pattern }}" aria-describedby="server-hint server-type-error" maxlength="120" placeholder="Exact server provided for your account" required><small id="server-hint">Copy the server name from your broker's account details.</small><strong id="server-type-error" class="error" role="alert" hidden></strong></label>
-<label>MT5 login<input name="login" inputmode="numeric" pattern="[0-9]+" maxlength="20" autocomplete="off" placeholder="Your numeric MT5 account login" required></label>
-<label>MT5 password<input name="password" aria-label="MT5 password" type="password" maxlength="256" autocomplete="new-password" required><small>Use your trading password, not the read-only investor password.</small></label>
+<label>MT5 login<input type="text" name="login" inputmode="numeric" pattern="[0-9]+" maxlength="20" autocomplete="off" spellcheck="false" placeholder="Your numeric MT5 account login" required></label>
+{% include 'portal/mt5_password.html' with field_id='mt5-registration-password' field_label='MT5 password' registering=True only %}
 </div>
 <p class="mode-note demo-note">We’ll verify your MT5 login. Trading stays off until you activate the account.</p>
 {% if request.user.is_superuser %}<p class="mode-note real-note">Use the server and login issued by Exness. You can activate trading after verification.</p>{% endif %}

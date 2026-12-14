@@ -1,4 +1,21 @@
 (() => {
+  // The editor can be replaced by a status refresh or opened in a dialog.
+  function reveal(button, show) {
+    const input = button.closest('.mt5-password-input').querySelector('input[name=password]');
+    input.type = show ? 'text' : 'password';
+    button.title = show ? 'Hide MT5 password' : 'Show MT5 password';
+    button.setAttribute('aria-label', button.title);
+  }
+  document.addEventListener('click', event => {
+    const button = event.target.closest('[data-mt5-reveal]');
+    if (button) reveal(button, button.closest('.mt5-password-input').querySelector('input').type === 'password');
+  });
+  function maskPasswords(root) {
+    root.querySelectorAll('[data-mt5-reveal]').forEach(button => reveal(button, false));
+  }
+  document.addEventListener('reset', event => maskPasswords(event.target));
+  document.addEventListener('close', event => maskPasswords(event.target), true);
+  window.addEventListener('pagehide', () => maskPasswords(document));
   // Bookmarks from the previous directory pointed to an in-page registration form.
   if (location.pathname === '/accounts/' && location.hash === '#add-account') {
     queueMicrotask(() => document.querySelector('.account-add')?.click());
@@ -248,6 +265,7 @@
   async function request(root, form, refresh = false, trigger = null, checkOnly = false) {
     const registration = root.matches('[data-registration]');
     if (root.dataset.busy) return;
+    if (form) maskPasswords(form);
     const feedback = form?.closest('.panel-edit-dialog')?.querySelector('[data-edit-feedback]') ||
       root.querySelector('[data-registration-feedback], [data-setup-feedback]');
     const body = form && !checkOnly ? new FormData(form) : null;
@@ -510,7 +528,7 @@ async function refreshConnectionFields(data) {
   // A background status change must never discard an edit or overwrite a submitted form.
   const editing=() => root.dataset.busy || !fields.isConnected || document.querySelector('dialog[open]') ||
     fields.querySelector('[aria-busy="true"], .credential-editor:focus-within') ||
-    Array.from(fields.querySelectorAll('.credential-editor input[type=password]')).some(input=>input.value);
+    Array.from(fields.querySelectorAll('.credential-editor input[name=login], .credential-editor input[name=password]')).some(input=>input.value);
   if (editing()) return;
   const response=await fetch(location.pathname, {cache:'no-store', credentials:'same-origin',
     signal:AbortSignal.timeout(10000), headers:{'X-Requested-With':'XMLHttpRequest'}});

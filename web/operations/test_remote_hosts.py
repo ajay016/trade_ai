@@ -326,6 +326,75 @@ class RemoteHostTests(PreparationFixtures,TestCase):
         self.assertFalse(state()['login_verified'])
         self.assertEqual(activate().status_code,409)
 
+    def rejected_first_login(self, code='BROKER_LOGIN_REJECTED'):
+        from django.conf import settings
+        self.redeem()
+        raw = json.dumps([self.a.broker.lower(), self.a.server.lower(), '12345']).encode()
+        self.a.pending_fingerprint = hmac.new(settings.ACCOUNT_FINGERPRINT_KEY.encode(), raw, hashlib.sha256).hexdigest()
+        self.a.identity_fingerprint = None
+        self.a.save()
+        provisioning.prepare(self.root, self.a.pk, self.template.pk)
+        enrollment.enroll(self.user, self.a.pk, '12345', 'fixture-password')
+        key = str(self.a.pk)
+        job = self.post(action='credentials', account=key)
+        self.post(action='observation', account=key, version=job['version'], token=job['token'],
+                  result={'status':code, 'orders_sent':0})
+        return dict(account=key, slot=str(self.a.terminalpreparation.slot_id))
+
+    def test_replacement_refresh_keeps_private_slot_until_confirmed(self):
+        from django.core.exceptions import ValidationError
+        request = self.rejected_first_login()
+        account = request['account']
+        self.assertNotIn('cleanups', self.post(action='list'))
+        self.assertEqual(self.post(action='credentials', account=account)['status'], 'IDLE')
+        enrollment.enroll(self.user, self.a.pk, '12345', 'replacement')
+        self.assertEqual(self.post(action='list'), {'accounts':[], 'cleanups':[request]})
+        with self.assertRaises(Rejected):
+            self.post(action='credentials', account=account)
+        with self.assertRaises(Rejected):
+            self.post(action='claim_cleanup', account=account, slot=str(uuid4()))
+        proof = self.post(action='claim_cleanup', **request)
+        with self.assertRaises(ValidationError):
+            enrollment.enroll(self.user, self.a.pk, '12345', 'another')
+        with self.assertRaises(Rejected):
+            self.post(action='claim_cleanup', **request)
+        self.assertEqual(self.post(action='cleanup_failed', claim=proof['claim'], **request)['status'], 'RETRY')
+        self.assertEqual(self.post(action='list'), {'accounts':[]})
+        BrokerEnrollment.objects.filter(pk=account).update(lease_until=timezone.now()-timedelta(seconds=1))
+        current = self.post(action='claim_cleanup', **request)
+        with self.assertRaises(Rejected):
+            self.post(action='confirm_cleanup', claim=proof['claim'], **request)
+        self.post(action='confirm_cleanup', claim=current['claim'], **request)
+        self.assertEqual(self.post(action='list'), {'accounts':[account]})
+        job = self.post(action='credentials', account=account)
+        self.assertTrue(job['initial_login'])
+        self.assertEqual(job['credentials']['password'], 'replacement')
+        self.post(action='observation', account=account, version=job['version'], token=job['token'],
+                  result={'status':'DEMO_LOGIN_VERIFIED','orders_sent':0,'snapshot':{'positions':0,'pending':0}})
+        self.a.refresh_from_db()
+        self.assertEqual(str(self.a.accountworker.slot_id), request['slot'])
+        self.assertTrue(self.a.accountworker.slot.enabled)
+        self.assertFalse(AccountRuntimeControl.objects.filter(account=self.a).exists())
+        with self.assertRaises(Rejected):
+            self.post(action='claim_cleanup', **request)
+
+    def test_failed_directory_only_rebuilds_once(self):
+        request = self.rejected_first_login('DIRECTORY_WIZARD_TIMEOUT')
+        self.assertEqual(self.post(action='list')['cleanups'], [request])
+        proof = self.post(action='claim_cleanup', **request)
+        self.post(action='confirm_cleanup', claim=proof['claim'], **request)
+        BrokerEnrollment.objects.filter(pk=self.a.pk).update(next_attempt_at=None)
+        job = self.post(action='credentials', account=request['account'])
+        self.post(action='observation', account=request['account'], version=job['version'], token=job['token'],
+                  result={'status':'DIRECTORY_WIZARD_TIMEOUT', 'orders_sent':0})
+        self.assertNotIn('cleanups', self.post(action='list'))
+
+    def test_any_prior_verification_protects_terminal_from_refresh(self):
+        self.rejected_first_login()
+        self.a.brokerenrollment.events.create(code='DEMO_LOGIN_VERIFIED')
+        enrollment.enroll(self.user, self.a.pk, '12345', 'replacement')
+        self.assertNotIn('cleanups', self.post(action='list'))
+
     def test_first_login_is_account_bound_and_stays_stopped(self):
         from django.conf import settings
         self.redeem()

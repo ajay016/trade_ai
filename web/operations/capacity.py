@@ -132,6 +132,9 @@ def apply_plan(plan, now):
     for item in notices:
         if item.stage == 'payment':
             resolved = plan.coverage[item.owner_id] >= plan.targets.get(item.owner_id, 0)
+        elif item.stage == 'signup' and item.owner_id in plan.targets:
+            # A full pool can mean that this customer received the last place.
+            resolved = plan.coverage[item.owner_id] >= plan.targets[item.owner_id] or any(plan.free.values())
         elif item.stage == 'checkout':
             # Legacy checkout blockers no longer apply. Paid shortages have their own notices.
             resolved = True

@@ -176,8 +176,32 @@
 .app .connection-task .credential-editor p { grid-column:1/-1; margin:0; }
 .app .connection-task .credential-editor label { display:grid; gap:5px; min-width:0; }
 .app .connection-task .credential-editor input { width:100%; min-width:0; }
-.app .connection-task .credential-editor button { grid-column:1/-1; justify-self:start; }
+.app .connection-task .credential-editor > button { grid-column:1/-1; justify-self:start; }
+.app .mt5-password-field {display:grid;align-content:start;gap:5px;min-width:0}
+.app .mt5-password-input {position:relative;min-width:0}
+.app .mt5-password-field .mt5-password-input input {padding-inline-end:46px;display:block;width:100%;margin:0}
+.app .mt5-password-input input::-ms-reveal {display:none}
+.app .mt5-password-field .mt5-password-input .mt5-reveal {
+  position:absolute; inset-inline-end:3px; top:50%; transform:translateY(-50%); display:grid; place-items:center;
+  min-width:0; min-height:0; height:36px; width:38px; margin:0; padding:0; border:0; border-radius:8px;
+  background:transparent; box-shadow:none; color:inherit; cursor:pointer;
+}
+.app .mt5-password-field .mt5-reveal:hover {background:var(--desk-accent-soft);color:var(--desk-accent-ink)}
+.app .mt5-password-field .mt5-reveal:focus-visible {outline:2px solid currentColor;outline-offset:-3px}
+.mt5-password-input input[type=password] + button .eye-slash {display:none}
 .connection-controls { margin-top:14px; }
+.app .setup-milestones {
+  display:grid; grid-template-columns:minmax(0,1fr) minmax(260px,auto); align-items:center;
+  gap:16px 32px; margin-bottom:16px; padding:clamp(18px,3vw,30px);
+  border-inline-start:4px solid #ff632c; border-radius:16px; background:#1d2124; color:#f6f5ec;
+}
+.app .setup-milestones h2 {font-size:clamp(20px,2vw,25px);margin:0;color:inherit}
+.app .setup-milestones p {margin:8px 0 0; max-width:62ch;line-height:1.55;color:#d3d6d6}
+.app .setup-milestones ul {display:grid;gap:8px;list-style:none;padding:0;margin:0}
+.app .setup-milestones li {display:flex;gap:8px;align-items:center;font-weight:600}
+.app .setup-milestones li span {font-size:1.2rem;color:#ffc483}
+.app .setup-milestones .done span {color:#d3f54c}
+@media(max-width:850px) { .app .setup-milestones {grid-template-columns:minmax(0,1fr)} }
 @media(max-width:599px) {
   .connection-heading { flex-wrap:wrap; }
   .app .connection-task .credential-editor { grid-template-columns:1fr; }

@@ -87,6 +87,56 @@ class CustomerAccessPilotTests(TestCase):
         self.join()
         self.assertEqual(settle_test_checkout(item.pk, actor=self.admin).state, 'test_settled')
 
+    def test_sandbox_reset_requires_local_compose_simulation_and_explicit_delete(self):
+        from django.core.management import call_command, CommandError
+        from io import StringIO
+        from trading.models import ExnessClientClaim
+        from uuid import uuid4
+        item = self.open_checkout(choose_plan(self.user, self.plan.pk).invoices.get())
+        self.join()
+        email = self.user.email
+        def reset(**kwargs):
+            call_command('reset_sandbox_customer', email, stdout=StringIO(), **kwargs)
+        with self.assertRaises(CommandError):
+            reset(delete=True)
+        with patch('billing.management.commands.reset_sandbox_customer.require_local'):
+            with self.assertRaises(CommandError):
+                reset(delete=True)
+            settle_test_checkout(item.pk, actor=self.admin)
+            claim = ExnessClientClaim.objects.create(owner=self.user, client_uid=uuid4())
+            reset()
+            self.assertTrue(get_user_model().objects.filter(email=email).exists())
+            claim.conflicting_profiles.add(self.admin)
+            with self.assertRaises(CommandError):
+                reset(delete=True)
+            claim.conflicting_profiles.clear()
+            reset(delete=True)
+        self.assertFalse(get_user_model().objects.filter(email=email).exists())
+        self.assertFalse(CustomerAccessGrant.objects.filter(email=email).exists())
+        self.assertFalse(ExnessClientClaim.objects.filter(pk=claim.pk).exists())
+        self.assertTrue(get_user_model().objects.filter(pk=self.admin.pk).exists())
+
+    def test_sandbox_reset_timeout_preserves_customer_and_slot_for_retry(self):
+        from django.core.management import call_command, CommandError
+        from io import StringIO
+        from operations.models import TerminalCleanup, TerminalSlot, WorkerHost
+        from uuid import uuid4
+        self.join()
+        item = self.open_checkout(choose_plan(self.user, self.plan.pk).invoices.get())
+        settle_test_checkout(item.pk, actor=self.admin)
+        host = WorkerHost.objects.create(name='test-pc', capacity=1, concurrency=1)
+        slot = TerminalSlot.objects.create(host=host, terminal_path='private', enabled=False)
+        TerminalCleanup.objects.create(owner=self.user, slot=slot, account_id=uuid4(),
+                                       issue='files', retry_at=timezone.now())
+        out = StringIO()
+        module = 'billing.management.commands.reset_sandbox_customer.'
+        with patch(module+'require_local'), patch(module+'sleep'), patch(module+'monotonic', side_effect=[0,11,601]):
+            with self.assertRaisesMessage(CommandError, 'slot is protected'):
+                call_command('reset_sandbox_customer', self.user.email, delete=True, stdout=out)
+        self.assertIn('Retrying terminal or file removal on test-pc', out.getvalue())
+        self.assertTrue(get_user_model().objects.filter(pk=self.user.pk).exists())
+        self.assertTrue(TerminalCleanup.objects.filter(slot=slot).exists())
+
     def test_tester_selection_between_invoice_and_checkout(self):
         invoice = choose_plan(self.user, self.plan.pk).invoices.get()
         self.join()
