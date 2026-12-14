@@ -94,6 +94,58 @@ class TunnelRegistrationTests(TestCase):
             connect.assert_called_once()
         self.assertEqual(TradingAccount.objects.filter(owner=customer).count(), 1)
 
+    def test_recovered_receipt_tracks_remote_queue_and_retry_but_respects_rejection(self):
+        from datetime import timedelta
+        from uuid import uuid4
+        from django.utils import timezone
+        from operations.models import BrokerEnrollment, WorkerHost
+        from trading.models import TradingAccount
+        from worker_gateway.models import HostConnection, Worker
+
+        user = get_user_model().objects.create_user('remote', 'remote@example.test')
+        account = TradingAccount.objects.create(owner=user, label='Remote', masked_login='***1234',
+            environment='live', server='Exness-MT5Real29', broker='Exness', creation_request_id=uuid4())
+        machine = WorkerHost.objects.create(name='paired', heartbeat_at=timezone.now())
+        HostConnection.objects.create(host=machine, worker=Worker.objects.create(label=machine.name))
+        row = BrokerEnrollment.objects.create(account=account, host=machine, protected_secret=b'fixture')
+        self.client.force_login(user)
+        host = {'HTTP_HOST':'example.ngrok-free.dev', 'secure':True}
+        url = reverse('registration-status', args=[account.creation_request_id])
+        def receipt():
+            return self.client.get(url, **host).json()
+
+        queued = receipt()
+        self.assertTrue(queued['follow_verification'])
+        self.assertFalse(queued['verified'])
+        self.assertIn('MT5 login verification pending', queued['message'])
+        detail = self.client.get(reverse('account-connection', args=[account.pk]), **host)
+        self.assertContains(detail, 'MT5 login verification pending')
+        self.assertNotContains(detail, 'Enter your login for')
+        row.code = 'ENROLLMENT_CHECK_FAILED'
+        row.next_attempt_at = timezone.now() + timedelta(minutes=1)
+        row.save()
+        self.assertTrue(receipt()['follow_verification'])
+        self.assertIn('MT5 connection retry scheduled', receipt()['message'])
+        row.code = 'BROKER_LOGIN_REJECTED'
+        row.next_attempt_at = None
+        row.save()
+        rejected = receipt()
+        self.assertFalse(rejected['follow_verification'])
+        self.assertFalse(rejected['verified'])
+        row.code = 'LIVE_LOGIN_VERIFIED'
+        row.verified_at = timezone.now()
+        row.save()
+        pending = receipt()
+        self.assertTrue(pending['follow_verification'])
+        self.assertFalse(pending['verified'])
+        self.assertIn('MT5 login verified.', pending['message'])
+        self.assertEqual(pending['partner_title'], 'Pending partner verification')
+        account.partner_status = 'verified'
+        account.save(update_fields=['partner_status'])
+        complete = receipt()
+        self.assertTrue(complete['verified'])
+        self.assertFalse(complete['follow_verification'])
+
     def test_saved_registration_receipt_is_private_and_independent_of_subscription(self):
         from uuid import uuid4
         from django.utils import timezone

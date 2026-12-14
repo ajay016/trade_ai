@@ -1,3 +1,11 @@
+## 14 December · Phase 3 account registration display
+
+**Local PC** · Verify the open registration result, Accounts card and connection details against the same login evidence, including the interval before a remote check starts. Keep Exness affiliation and broker trading restrictions separate. See the [test commands](project_commands.md) and [handoff](current_project_handoff.md) for the results.
+
+**Live server** · At the next authorized deployment, check the updated assets and follow an existing or newly authorized registration. A green login result alone cannot establish permission to trade. No order is needed for this check.
+
+**Payment + email** · No change to checkout, notifications or paid access. This display fix does not change research, execution or approval gates.
+
 ## 14 December · Phase 3 connection evidence
 
 The owner connection guide now fills the available workspace and highlights the current section and step. The Phase 3 verification scope is unchanged.

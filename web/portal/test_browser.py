@@ -638,7 +638,11 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
             toggle = nav.locator('summary').filter(has_text='Windows hosting')
             toggle.focus()
             toggle.press('Enter')
-            expect(nav.locator('details[open] summary')).to_have_text('Windows hosting')
+            opened = nav.locator('details[open] summary')
+            expect(opened).to_have_text('Windows hosting', use_inner_text=True)
+            badge = opened.locator('[data-queue-count=hosting]')
+            expect(badge).to_have_count(1)
+            expect(badge).to_be_hidden()
             toggle.press('Enter')
             expect(nav.locator('details[open]')).to_have_count(0)
 
@@ -2329,6 +2333,75 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
             expect(modal.get_by_label('MT5 password',exact=True)).to_have_value('')
             expect(modal.get_by_role('link',name='Open connection details')).to_have_count(0)
             self.assertEqual(self.db(lambda: TradingAccount.objects.filter(owner=self.a).count()),1)
+
+    def test_remote_registration_follows_login_and_partner_until_closed(self):
+        from unittest.mock import patch
+        from operations.models import BrokerEnrollment, WorkerHost
+        from worker_gateway.models import HostConnection, Worker
+
+        def prepare():
+            Subscription.objects.filter(pk=self.sub.pk).update(slots=2,
+                paid_through=timezone.now()+timedelta(days=7), trial_end=None)
+            host = WorkerHost.objects.create(name='registration-pc2', mode='mt5_readonly', heartbeat_at=timezone.now())
+            HostConnection.objects.create(host=host, worker=Worker.objects.create(label=host.name))
+            return host
+        host = self.db(prepare)
+
+        def deferred(actor, account_id, login, password):
+            # Immediate assignment has no PendingAccountSetup. The remote check
+            # starts after the registration response and may need a retry.
+            BrokerEnrollment.objects.create(account_id=account_id, host=host, protected_secret=b'fixture')
+            return {'status':'REMOTE_VERIFICATION_PENDING'}
+
+        self.login()
+        self.go('/accounts/')
+        self.page.evaluate('window.accountMarker=42')
+        self.page.get_by_role('link', name='Add account').click()
+        modal = self.page.get_by_role('dialog', name='Add an MT5 account')
+        modal.get_by_text('Real', exact=True).click()
+        for label, value in [('Account label','Remote account'), ('MT5 server','Exness-Real'),
+                             ('MT5 login','223'), ('MT5 password','fixture')]:
+            modal.get_by_label(label, exact=True).fill(value)
+        with patch('trading.exness_report.lookup_fingerprint', return_value=uuid.uuid4()), \
+                patch('operations.account_onboarding.connect_registered', side_effect=deferred) as connect:
+            modal.get_by_role('button', name='Connect account').click()
+            receipt = modal.locator('[data-registration-feedback]')
+            card = self.page.locator('.broker-card').filter(has_text='Remote account')
+
+            def same_status(label):
+                expect(receipt.locator('h3')).to_have_text(label, timeout=10000)
+                expect(card.locator('[data-login-status]')).to_have_text(label, timeout=10000)
+                expect(receipt).not_to_contain_text('MT5 login unverified')
+
+            same_status('MT5 login verification pending')
+            pk = self.db(lambda: BrokerEnrollment.objects.get(host=host).pk)
+            self.db(lambda: BrokerEnrollment.objects.filter(pk=pk).update(code='LIVE_LOGIN_CHECKING',
+                token=uuid.uuid4(), lease_until=timezone.now()+timedelta(minutes=1)))
+            same_status('Verifying MT5 login')
+            self.db(lambda: BrokerEnrollment.objects.filter(pk=pk).update(code='ENROLLMENT_CHECK_FAILED',
+                token=None, lease_until=None, next_attempt_at=timezone.now()+timedelta(seconds=10)))
+            same_status('MT5 connection retry scheduled')
+
+            def verified():
+                account = TradingAccount.objects.get(pk=pk)
+                account.identity_fingerprint = account.pending_fingerprint
+                account.save(update_fields=['identity_fingerprint'])
+                BrokerEnrollment.objects.filter(pk=pk).update(code='LIVE_LOGIN_VERIFIED',
+                    verified_at=timezone.now(), next_attempt_at=None,
+                    capabilities={'broker_trading_allowed':False, 'trade_allowed':False, 'trade_expert':True})
+            self.db(verified)
+            same_status('Real MT5 login verified')
+            expect(receipt).to_contain_text('Pending partner verification')
+            self.db(lambda: TradingAccount.objects.filter(pk=pk).update(partner_status='verified',
+                partner_checked_at=timezone.now()))
+            expect(receipt).to_contain_text('Exness partner verified', timeout=10000)
+            expect(card).to_contain_text('Exness partner verified')
+            expect(receipt).to_contain_text('Account trading is disabled in MT5')
+            expect(card.locator('[data-account-automation] button')).to_be_hidden()
+            expect(receipt.get_by_role('link', name='View connected account')).to_be_visible()
+            same_status('Real MT5 login verified')
+            connect.assert_called_once()
+        self.assertEqual(self.page.evaluate('window.accountMarker'), 42)
 
     def test_registration_modal_explains_missing_partner_on_submit(self):
         from operations.models import BrokerEnrollment, WorkerHost

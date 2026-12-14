@@ -317,8 +317,8 @@
         filterAfterCreate?.();
         feedback.className = 'setup-feedback registration-result';
         const queued = ['SETUP_WAITING', 'SETUP_VERIFYING', 'REMOTE_VERIFICATION_PENDING',
-          'CREDENTIALS_ENROLLED', 'LIVE_LOGIN_CHECKING', 'DEMO_LOGIN_CHECKING'].includes(result.status);
-        feedback.setAttribute('role', result.verified || queued ? 'status' : 'alert');
+          'CREDENTIALS_ENROLLED', 'LIVE_LOGIN_CHECKING', 'DEMO_LOGIN_CHECKING', 'INITIAL_CONNECTION_REFRESH'].includes(result.status);
+        feedback.setAttribute('role', result.verified || queued || result.follow_verification ? 'status' : 'alert');
         const actions = document.createElement('div');
         actions.className = 'registration-result-actions';
         const detail = document.createElement('p');
@@ -343,10 +343,11 @@
         }
         actions.append(next);
         feedback.append(actions);
-        if (queued && !result.partner_title) {
+        if (queued || result.follow_verification) {
           const account = new URL(next.href).pathname.match(/^\/accounts\/([a-f0-9-]+)\/connection\/$/i);
           if (account) {
             feedback.dataset.registeredAccount = account[1];
+            feedback.dataset.fastUntil = String(performance.now()+120000);
             refreshAutomationCards();
           }
         }
@@ -553,35 +554,68 @@ async function refreshConnectionFields(data) {
 }
 
 function updateRegistration(feedback, data) {
-  if (!feedback?.isConnected || !data?.connection_label) return;
+  if (!feedback?.isConnected) return;
   const detail=feedback.querySelector('p');
-  if (!detail) return;
+  const link=feedback.querySelector('.registration-result-actions a:last-child');
+  if (!detail || !link) return;
+  if (!data || data.deleting) {
+    feedback.textContent=data ? 'This account is being deleted.' : 'This account is no longer available.';
+    feedback.removeAttribute('data-fast-refresh');
+    delete feedback.dataset.registeredAccount;
+    return;
+  }
+  if (!data.connection_label) return;
   // Keep the email instructions visible while a new account waits for setup.
   if (data.setup_pending && !data.checking_login && !data.retrying_login) {
     feedback.removeAttribute('data-fast-refresh');
     return;
   }
-  const text=[data.connection_label, data.login_verified && data.partner_feedback?.title].filter(Boolean).join(' · ');
-  if (detail.textContent!==text) detail.textContent=text;
-  feedback.toggleAttribute('data-fast-refresh', Boolean(data.checking_login));
-  if (data.login_verified || (!data.setup_pending && !data.checking_login)) {
-    delete feedback.dataset.registeredAccount;
+  const proof=data.partner_feedback;
+  const verified=data.login_verified;
+  const complete=verified && (!proof || proof.state==='verified');
+  const pending=data.checking_login || data.retrying_login || data.setup_pending ||
+    (verified && ['pending','affiliated'].includes(proof?.state));
+  const notice=data.access_notice;
+  let title=feedback.querySelector('h3');
+  if (!title) {
+    title=document.createElement('h3');
+    detail.before(title);
   }
+  const heading=verified || pending ? data.connection_label : notice?.title || data.connection_label;
+  const message=verified ? [proof?.title, notice?.permission_restricted && notice.title].filter(Boolean).join(' · ')
+    : data.retrying_login ? 'We’ll retry automatically. Your account is saved.'
+    : data.checking_login ? 'Account saved. This window will update automatically.'
+    : notice?.message || 'Open connection details to review this account.';
+  if (title.textContent!==heading) title.textContent=heading;
+  if (detail.textContent!==message) detail.textContent=message;
+  detail.hidden=!message;
+  const label=complete?'View connected account →':'Open connection details →';
+  if (link.textContent!==label) link.textContent=label;
+  feedback.dataset.result=complete?'verified':pending?'pending':'attention';
+  feedback.setAttribute('role',complete || pending?'status':'alert');
+  // Keep following this exact registration for as long as the result is open.
+  // Login, retries and the partner report can all finish on different polls.
+  feedback.toggleAttribute('data-fast-refresh', Boolean(pending && performance.now()<Number(feedback.dataset.fastUntil)));
 }
 
 async function readAutomationCards(fastOnly) {
   const full=!fastOnly || performance.now()-lastFullRead>=15000;
   if (full) lastFullRead=performance.now();
-  const cards=Array.from(document.querySelectorAll(full?'[data-account-heartbeat]':'[data-account-heartbeat][data-fast-refresh]'));
-  const registration=document.querySelector(full?'[data-registered-account]':'[data-registered-account][data-fast-refresh]');
-  if (!cards.length && !registration) return;
+  const registration=document.querySelector('[data-registered-account]');
+  const pollRegistration=registration && (full || registration.hasAttribute('data-fast-refresh'));
+  // A receipt can still be waiting for a partner check after the card has
+  // finished checking the login. Update both from the same response.
+  const cards=Array.from(document.querySelectorAll('[data-account-heartbeat]')).filter(card =>
+    full || card.hasAttribute('data-fast-refresh') ||
+    (pollRegistration && card.dataset.accountHeartbeat===registration.dataset.registeredAccount));
+  if (!cards.length && !pollRegistration) return;
   try {
     const versions=new Map(cards.map(card=>{
       const form=card.closest('.account-automation').querySelector('[data-account-resume]');
       return [card, form?.dataset.actionVersion || '0'];
     }));
     const ids=new Set(cards.map(card=>card.dataset.accountHeartbeat));
-    if (registration) ids.add(registration.dataset.registeredAccount);
+    if (pollRegistration) ids.add(registration.dataset.registeredAccount);
     const keys=Array.from(ids);
     const states={};
     for (let i=0; i<keys.length; i+=100) {
@@ -590,7 +624,9 @@ async function readAutomationCards(fastOnly) {
       if (!response.ok || response.redirected) throw new Error();
       Object.assign(states,await response.json());
     }
-    if (registration) updateRegistration(registration,states[registration.dataset.registeredAccount]);
+    if (registration && ids.has(registration.dataset.registeredAccount)) {
+      updateRegistration(registration,states[registration.dataset.registeredAccount]);
+    }
     for (const card of cards) {
       if (!card.isConnected) continue;
       const data=states[card.dataset.accountHeartbeat];
@@ -665,7 +701,8 @@ async function readAutomationCards(fastOnly) {
       }
       // A long wait (for example an account awaiting approval) must not keep a
       // directory polling at the short activation interval indefinitely.
-      const transition=data.checking_login || data.setup_pending || notice.pending_activation ||
+      const transition=data.checking_login || data.retrying_login || data.setup_pending || notice.pending_activation ||
+        (data.login_verified && data.partner_feedback?.state==='pending') ||
         starting || recovering || waitingForFeed || data.resume_pending;
       const phase=transition ? data.connection_label+'|'+data.state : '';
       if (phase!==card.dataset.refreshPhase) {

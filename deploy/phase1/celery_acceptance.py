@@ -110,11 +110,16 @@ def scenario(compose, db):
     # Use a private test SMTP server that accepts a connection and withholds its
     # greeting. While the sender is awaiting the provider, capacity must progress.
     from django.db import transaction
-    from operations.models import CapacityDelivery, CapacityNotice
+    from operations.models import CapacityDelivery, CapacityNotice, CapacitySettings
     notice = CapacityNotice.objects.create(owner=owner, stage="signup", required=1)
+    destinations = [f"slow-{n}@example.invalid" for n in range(4)]
     with transaction.atomic():
-        for n in range(4):
-            CapacityDelivery.objects.create(notice=notice, destination=f"slow-{n}@example.invalid",
+        # The sender drops queued destinations removed from notification settings.
+        # Enroll the fixture recipients in this disposable database before dispatch.
+        CapacitySettings.objects.update_or_create(pk=1, defaults={
+            "email_enabled": True, "extra_emails": "\n".join(destinations)})
+        for destination in destinations:
+            CapacityDelivery.objects.create(notice=notice, destination=destination,
                                            channel="email", retry_at=timezone.now())
         request_work("capacity_mail")
     deliveries = CapacityDelivery.objects.filter(notice=notice)
@@ -124,8 +129,9 @@ def scenario(compose, db):
     until(lambda: BackgroundJob.objects.filter(pk="capacity", succeeded_at__gte=start).exists(),
           "capacity during SMTP timeout")
     assert deliveries.filter(sent_at=None, issue="").exists()
-    until(lambda: deliveries.exclude(issue="").count() == 4, "all SMTP timeouts")
-    assert not deliveries.exclude(attempts=1).exists()
+    until(lambda: deliveries.filter(sent_at=None, delivery_started_at__isnull=False,
+          issue="Delivery unconfirmed. Review before retrying.", attempts=1).count() == len(destinations),
+          "all SMTP timeouts held for review without automatic retries")
     print("PASS slow SMTP and ambiguous delivery isolated from capacity", flush=True)
 
     # Block new invoices, but allow the package-change job on the same
@@ -189,6 +195,7 @@ def main():
                WEB_SECRET_KEY=secrets.token_hex(40), WEB_IDENTITY_EMAIL_ENABLED="0", WEB_BILLING_EMAIL_ENABLED="0",
                WEB_EMAIL_HOST="slow-smtp", WEB_EMAIL_PORT="2525", WEB_EMAIL_USE_TLS="0",
                WEB_EMAIL_USER="", WEB_EMAIL_PASSWORD="", WEB_LIVE_SIGNALS_ENABLED="0",
+               EXN_API_BASE_URL="", EXN_API_KEY="", EXN_PRIVATE_KEY="",
                WEB_SIGNAL_FALLBACK_MODE="off", WEB_CAPACITY_TELEGRAM_BOT_TOKEN="", WEB_NOWPAYMENTS_ENABLED="0")
     os.environ.update(env, WEB_DB_HOST=db["host"], DJANGO_SETTINGS_MODULE="config.settings")
     sys.path.insert(0, str(ROOT / "web"))

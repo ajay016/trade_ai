@@ -1,3 +1,55 @@
+## 14 December · Check a delayed Add account result
+
+Open the `trade_ai` repository in VS Code. On the main PC select `web\.venv\Scripts\python.exe` for Django. Open **Terminal → New Terminal** in PowerShell at the repository root. With the local Docker project running, open [Accounts](http://127.0.0.1:8000/accounts/) and reload once to pick up the updated assets. An existing verified customer does not need to submit credentials again.
+
+For a new authorized registration, leave **Add an account** open after **Connect account**. The first remote check can be queued or retrying. When MT5 accepts the login, the result and card should display the same verified label. Exness verification can finish later. A disabled trading permission stays visible and does not undo a successful login. A rejection still requires attention. If verification stays pending, check **View connection** for progress.
+
+### Isolated checks
+
+Use the project's test PostgreSQL cluster on port 55438 and the installed Chromium test browser. The focused checks use a test customer and simulated broker responses. They do not place orders. The second command runs all product apps against disposable databases.
+
+```powershell
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py portal.test_local_tunnel operations.test_account_access_status portal.test_browser.TemplateBrowserTests.test_remote_registration_follows_login_and_partner_until_closed portal.test_browser.TemplateBrowserTests.test_registration_recovers_saved_account_after_lost_response portal.test_browser.TemplateBrowserTests.test_registration_modal_explains_missing_partner_on_submit portal.test_browser.TemplateBrowserTests.test_verified_account_with_restriction_rechecks_without_activation portal.test_browser.TemplateBrowserTests.test_setup_to_listening_without_reloading_accounts portal.test_browser.TemplateBrowserTests.test_partner_admission_and_retry_are_distinct_from_login_proof portal.test_browser.TemplateBrowserTests.test_customer_connection_and_details_follow_login_without_reload --keepdb -v 2
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py accounts billing trading reporting operations portal worker_gateway tests --parallel 4 -v 2
+```
+
+These are the two serial retests from the 14–15 December runs. They keep the original timing limits. The first includes the sidebar label and badge checks. The second covers checkout, reporting, the simulated fleet, signal wake-up and account status.
+
+```powershell
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py portal.test_browser.TemplateBrowserTests.test_access_expiry_and_payment_cards_desktop_tablet_mobile portal.test_browser.TemplateBrowserTests.test_sidebar_reveals_current_submenu_without_scrolling_the_page portal.test_queue_badges --keepdb -v 2
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py portal.test_browser.TemplateBrowserTests.test_connection_guide_owner_lookup_and_mobile_navigation portal.test_browser.TemplateBrowserTests.test_resource_sample_owner_navigation_and_mobile_tablet_layout billing.test_crypto_browser.CryptoBrowserTests.test_customer_checkout_and_owner_processing_at_three_widths operations.test_fleet.FleetConcurrencyTests.test_100_200_300_customers_two_accounts_each billing.test_commercial_browser.BillingBrowserTests.test_fee_example_animates_in_both_directions billing.test_commercial_browser.BillingBrowserTests.test_prepaid_downgrade_in_browser_before_and_after_boundary portal.test_outcomes_browser.OutcomeBrowserTests.test_populated_owner_customer_outcomes_filters_pages_and_responsive_layout worker_gateway.test_live_signals.LiveSignalGatewayTests.test_committed_receipt_wakes_waiter_then_still_requires_a_signed_claim operations.test_fleet.FleetTests.test_disabled_stale_and_future_hosts_do_not_accept_new_accounts portal.test_browser.TemplateBrowserTests.test_remote_registration_follows_login_and_partner_until_closed portal.test_browser.TemplateBrowserTests.test_returning_to_account_recovers_from_temporary_status_failure --keepdb -v 2
+```
+
+Use the native interpreter for the trading engine. `PYTHONPATH` adds the local engine, tests and support scripts for this PowerShell session. Close the terminal afterwards to discard it.
+
+```powershell
+$env:PYTHONPATH = 'src;tests;web/scripts'
+.\venv\Scripts\python.exe -m unittest discover -s tests
+.\web\.venv\Scripts\python.exe -m unittest discover -s web/scripts -p test_product_task_hidden.py
+.\web\.venv\Scripts\python.exe -m unittest discover -s deploy/windows
+.\web\.venv\Scripts\python.exe -m unittest discover -s deploy/linux
+.\web\.venv\Scripts\python.exe -m pip check
+```
+
+In another PowerShell terminal at the same root with Docker Desktop running, use the isolated Linux checks. The project name keeps the test container separate from the local site.
+
+```powershell
+docker compose -p registration-checks -f deploy/compose.yaml --profile checks run --rm --build --no-deps tests
+.\web\.venv\Scripts\python.exe -u deploy/phase1/celery_acceptance.py
+docker run --rm --network none tradehum-celery:acceptance python -m pip check
+```
+
+The Celery acceptance runner creates a disposable database, RabbitMQ instance and slow SMTP server. Expect `PASS` for the job, outage and isolation checks. Run timing checks without competing builds. The final command checks the resulting image without network access.
+
+For the optional Windows cleanup check, use a known clean terminal template without saved logins. The path below is the local test machine’s base. Run in a fresh PowerShell terminal and close it after the test. The test starts a temporary copy and requires no customer credentials.
+
+```powershell
+$env:SIGNALDESK_TEST_MT5_BASE = 'E:/Software/MetaTrader5 Apps/MT5 Base/terminal64.exe'
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py operations.test_terminal_cleanup.TerminalCleanupTests.test_running_disposable_mt5 --parallel 1
+```
+
+Look for `OK` in each test runner and review skips. An unavailable test database or missing test browser means the affected checks still need to run. See the [handoff](current_project_handoff.md) for this run’s results.
+
 ## 14 December · Connection guide and trading permission checks
 
 For a quick guide check, open [Connection guide](http://127.0.0.1:8000/controllers/hosting/guide/) as owner. Scroll from Customer setup to Windows server and Final checks. The orange section and highlighted step should follow your position. In PowerShell at the repository root run `web\.venv\Scripts\python.exe web/scripts/test_product.py portal.test_hosting_guide portal.test_browser.TemplateBrowserTests.test_connection_guide_owner_lookup_and_mobile_navigation --keepdb` to check access, routing and responsive layout.

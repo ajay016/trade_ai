@@ -681,12 +681,17 @@ def registration_status(request, request_id):
     code = getattr(row,'code',None)
     verified = snapshot['login_verified']
     partner = account.effective_partner_status if verified else ''
-    message = (f'Account saved as {account.label} ({account.masked_login}). '
-               + ('MT5 login verified.' if verified else
-                  'MT5 verification has not been confirmed. Open connection details to check its status.'))
+    following = snapshot['retrying_login'] or snapshot['checking_login']
+    status_text = 'MT5 verification has not been confirmed. Open connection details to check its status.'
+    if verified:
+        status_text = 'MT5 login verified.'
+    elif following:
+        status_text = snapshot['connection_label'] + '. This page updates automatically.'
+    message = f'Account saved as {account.label} ({account.masked_login}). {status_text}'
     title, detail = MESSAGES.get(partner, ('', ''))
     return JsonResponse({'found':True, 'url':reverse('account-connection', args=[account.pk]),
                          'message':message, 'status':code, 'verified':verified and partner in ('','verified'),
+                         'follow_verification':following or partner == 'pending',
                          'partner_title':title, 'partner_detail':detail,
                          'partner_guide_url':reverse('website-exness-partner') if partner=='not_listed' else ''})
 
@@ -732,6 +737,7 @@ def account_register(request):
                 from operations.account_onboarding import connect_registered
                 from .templatetags.presentation import ACCOUNT_ISSUES
                 partner_title = partner_detail = partner_guide_url = ''
+                state = ''
                 try:
                     connection = connect_registered(request.user, account_id, payload['login'], password)
                     code = connection['status']
@@ -769,7 +775,9 @@ def account_register(request):
                         message = 'MT5 login verified. ' + ' '.join((partner_title, partner_detail))
                         verified = state == 'verified'
                 if inline:
+                    from operations.enrollment import TRANSIENT
                     return JsonResponse({'message': message, 'url': url, 'verified': verified, 'status': code,
+                                         'follow_verification':code in TRANSIENT or state == 'pending',
                                          'partner_guide_url': partner_guide_url, 'partner_title': partner_title, 'partner_detail': partner_detail})
                 (messages.info if verified or code == 'REMOTE_VERIFICATION_PENDING' else messages.error)(request, message)
                 return redirect(url)
@@ -943,6 +951,7 @@ def account_connection(request, account_id):
     access=entry_checks(account_id, **evidence)
     return render(request,'portal/account_steps.html' if inline else 'portal/account_connection.html',{'title':'MT5 connection','account':account,'saved_type_error':account.saved_type_error,'prepared':prepared,'connection':info,
         'connection_stamp':snapshot['connection_stamp'], 'retrying_login':snapshot['retrying_login'],
+        'queued_login':info['code'] == 'CREDENTIALS_ENROLLED' and snapshot['checking_login'] and not pending_setup,
         'pending_setup':pending_setup,'resume_setup':resume_setup,'pending_message':SETUP_MESSAGES.get(pending_setup.state, '') if pending_setup else '',
         'result':result, 'error':error,
         'verification_blocked':info['code'] in PERMANENT,

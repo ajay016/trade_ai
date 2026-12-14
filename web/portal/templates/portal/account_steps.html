@@ -46,6 +46,9 @@
         <p>We couldn’t complete the connection to your broker. We’ll retry automatically. You don’t need to re-enter your details.</p>
         <small>Next attempt from {{ connection.next_attempt_at|utcstamp }} UTC</small>
       </div>
+    {% elif queued_login %}
+      <div class="connection-progress" role="status"><strong>MT5 login verification pending</strong>
+        <p>Your details are saved. Verification will start automatically.</p></div>
     {% elif pending_setup.state == 'verifying' or connection.code == 'REMOTE_VERIFICATION_PENDING' %}
       <div class="connection-progress" role="status"><strong>MT5 connection verification in progress</strong>
         <p>We’re checking your MT5 login. You can leave this page.</p></div>
@@ -75,7 +78,7 @@
     {% elif pending_setup.state == 'cancelled' %}
       {% if resume_setup %}<h3>Resume account setup</h3><p>Your package covers this account again. Enter your MT5 credentials to restart setup.</p>{% include 'portal/account_credentials_form.html' %}{% endif %}
       <a class="panel-action" href="{% url 'account-removal' account.pk %}">Remove registration</a>
-    {% elif pending_setup.state == 'verifying' or retrying_login or connection.code == 'INITIAL_CONNECTION_REFRESH' or connection.code == 'REMOTE_VERIFICATION_PENDING' %}
+    {% elif queued_login or pending_setup.state == 'verifying' or retrying_login or connection.code == 'INITIAL_CONNECTION_REFRESH' or connection.code == 'REMOTE_VERIFICATION_PENDING' %}
       {% if pending_setup %}<p>We’ll email you when setup is complete or if we need your help.</p>{% endif %}
     {% elif not prepared %}
       <h2>Connect your MT5 account</h2><p>Enter your login for {{ account.server }}. We’ll verify your details and show your connection status here.</p>

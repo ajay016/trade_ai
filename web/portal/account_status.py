@@ -26,7 +26,11 @@ def login_snapshot(account, notice):
     if setup == 'connected' or (verified and setup in ('verifying', 'attention')):
         setup = ''
     verified = verified and not setup and not notice.get('server_type_conflict')
-    checking = bool(row and row.lease_until and row.lease_until > timezone.now()) or code in (
+    # A remote registration is saved before the first check is claimed. There
+    # need not be a PendingAccountSetup when a slot was immediately available.
+    queued = bool(not setup and code == 'CREDENTIALS_ENROLLED' and row.enabled and account.credentials_saved
+                  and getattr(row.host, 'hostconnection', None))
+    checking = queued or bool(row and row.lease_until and row.lease_until > timezone.now()) or code in (
         'REMOTE_VERIFICATION_PENDING', 'DEMO_LOGIN_CHECKING', 'LIVE_LOGIN_CHECKING', REFRESH_PENDING)
     retrying = bool(row and row.enabled and not checking and code in TRANSIENT and row.next_attempt_at
                     and setup not in ('waiting', 'cancelled', 'attention')
@@ -41,6 +45,8 @@ def login_snapshot(account, notice):
         label = 'MT5 connection retry scheduled'
     elif setup:
         label = job.display_state
+    elif queued:
+        label = 'MT5 login verification pending'
     elif checking and not verified:
         label = 'Verifying MT5 login'
     elif notice.get('verification_required'):

@@ -5,6 +5,7 @@ import hmac
 import json
 from math import ceil
 from time import monotonic
+from uuid import uuid4
 
 from cryptography.fernet import Fernet
 from django.conf import settings
@@ -16,7 +17,7 @@ from billing.background import control, execute
 from billing.models import BackgroundJob, Subscription
 from operations.fleet import register_host
 from operations.models import AccountWorker, BrokerEnrollment, BrokerTerminalTemplate, PendingAccountSetup, SetupPlacementEvent
-from trading.models import TradingAccount
+from trading.models import PartnerAdmission, TradingAccount
 from worker_gateway.models import HostConnection, Worker
 
 
@@ -40,6 +41,10 @@ def seed(plan, lower, upper):
         pending.append(PendingAccountSetup(account=account, protected_details=key.encrypt(json.dumps(details).encode()),
                                           retry_at=now, expires_at=now+timedelta(days=1)))
     TradingAccount.objects.bulk_create(accounts)
+    # Reproduce admitted registrations without contacting the partner API.
+    # MT5 login, final affiliation and trading permission remain unverified.
+    PartnerAdmission.objects.bulk_create([
+        PartnerAdmission(account=account, client_uid=uuid4(), checked_at=now) for account in accounts])
     AccountWorker.objects.bulk_create([AccountWorker(account=a) for a in accounts])
     PendingAccountSetup.objects.bulk_create(pending)
 
@@ -53,7 +58,7 @@ def exercise_load(owner, plan):
     HostConnection.objects.create(host=host, worker=Worker.objects.create(label="synthetic"))
     previous = placed = 0
     # Hold reporting at a database read while capacity handles real queued
-    # registrations. Only the remote enrollment is simulated; no MT5 runs here.
+    # registrations. Partner admission and remote MT5 are simulated.
     for count in (50, 500, 1000):
         with transaction.atomic():
             seed(plan, previous, count)
@@ -65,7 +70,7 @@ def exercise_load(owner, plan):
             execute("capacity", "legacy")
             legacy_duration = monotonic() - start
             expected = set(BrokerEnrollment.objects.values_list("pk", flat=True))
-            assert len(expected) == placed + 10
+            assert len(expected) == placed + 10, (count, placed, len(expected))
             transaction.set_rollback(True)
 
         with transaction.atomic():
