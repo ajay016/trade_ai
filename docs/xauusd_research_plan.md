@@ -1,5 +1,7 @@
 ## 14 December · Phase 3 connection evidence
 
+The owner connection guide now fills the available workspace and highlights the current section and step. The Phase 3 verification scope is unchanged.
+
 The Windows hosting guide now separates an unpaired server, a missing heartbeat, admission controls, placement, MT5 login, partner affiliation and trading access. The local test worker reported an open terminal, a verified login and a matching approved template. MT5 reported account trading disabled and Expert Advisor access enabled. Treat this as connection evidence only. Keep the unresolved intermittent verification failures and broker access reason open. No research, execution or risk gate was changed. See [operator steps](project_commands.md) and [handoff](current_project_handoff.md).
 
 ## 14 December · Deployment Phase 3 · PC2 local verification

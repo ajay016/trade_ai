@@ -1,6 +1,6 @@
 {% extends 'portal/panel_base.html' %}{% load static presentation %}
 {% block title %}Connection guide · Windows hosting · TradeHum{% endblock %}
-{% block page_styles %}{{ block.super }}<link rel="stylesheet" href="{% static 'portal/hosting_guide.css' %}">{% endblock %}
+{% block page_styles %}{{ block.super }}<link rel="stylesheet" href="{% static 'portal/hosting_guide.css' %}?v=2"><script defer src="{% static 'portal/hosting_guide.js' %}"></script>{% endblock %}
 {% block panel_body %}
 <main class="hosting-guide" id="content">
   <header class="guide-intro" id="start">

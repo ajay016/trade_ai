@@ -40,9 +40,16 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         self.page.locator('main').get_by_role('link', name='Connection guide').click()
         area = self.page.locator('main.hosting-guide')
         expect(area.locator('section')).to_have_count(10)
+        self.page.set_viewport_size({'width':1600,'height':900})
+        self.assertGreater(area.bounding_box()['width'], 1200)
+        active = area.locator('.guide-index strong.is-active')
+        expect(active).to_have_text('Customer setup')
+        self.assertNotEqual(active.evaluate('e=>getComputedStyle(e).backgroundColor'),'rgba(0, 0, 0, 0)')
         self.assertTrue(area.evaluate("e=>[...e.querySelectorAll('a[href^=\"#\"]')].every(a=>document.getElementById(a.hash.slice(1)))"))
         area.locator('a[href="#server-check"]').first.click()
         expect(area.locator('#server-check h2')).to_be_in_viewport()
+        expect(active).to_have_text('Windows server')
+        expect(area.locator('.guide-index [aria-current="step"]')).to_have_attribute('href','#server-check')
         area.get_by_label('Machine ID').fill('PC2')
         area.get_by_role('button', name='Check saved status').click()
         expect(area.locator('.guide-result')).to_contain_text('Online')
@@ -51,6 +58,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         folder.mkdir(parents=True,exist_ok=True)
         self.page.set_viewport_size({'width':1440,'height':900})
         self.page.evaluate("window.scrollTo({top:0,behavior:'instant'})")
+        expect(active).to_have_text('Customer setup')
         self.page.screenshot(path=str(folder/'guide-desktop.png'),animations='disabled')
         area.locator('details').last.locator('summary').click()
         for width in (1440, 1024, 390, 320):
@@ -61,6 +69,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
                 self.page.screenshot(path=str(folder/'guide-mobile.png'),animations='disabled')
         area.locator('.guide-result a[href="#verify"]').click()
         expect(area.locator('#verify h2')).to_be_in_viewport()
+        expect(active).to_have_text('Final checks')
 
     def test_verified_account_with_restriction_rechecks_without_activation(self):
         from operations.fleet import register_host

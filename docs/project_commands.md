@@ -1,5 +1,7 @@
 ## 14 December · Connection guide and trading permission checks
 
+For a quick guide check, open [Connection guide](http://127.0.0.1:8000/controllers/hosting/guide/) as owner. Scroll from Customer setup to Windows server and Final checks. The orange section and highlighted step should follow your position. In PowerShell at the repository root run `web\.venv\Scripts\python.exe web/scripts/test_product.py portal.test_hosting_guide portal.test_browser.TemplateBrowserTests.test_connection_guide_owner_lookup_and_mobile_navigation --keepdb` to check access, routing and responsive layout.
+
 Open the repository folder `trade_ai` in VS Code. Use **Terminal → New Terminal → PowerShell**. Check the local Linux stack with `docker compose ps`. If stopped, start Docker Desktop and run `docker compose up -d`, then check again. The site runs inside Docker. Leave the running worker in place.
 
 Sign in as owner on the Main PC. Open [Windows hosting → Connection guide](http://127.0.0.1:8000/controllers/hosting/guide/). Start at the first unfinished step. To inspect an existing machine, [look up PC2 directly](http://127.0.0.1:8000/controllers/hosting/guide/?machine=pc2#server-check) or enter another machine ID. This displays a snapshot. Choose **Open server details → Check worker connection** for a fresh process check. A healthy assigned machine needs no new installer. A brand-new one needs steps 5 and 6. Step 7 covers lost connectivity and step 8 covers paused assignments.

@@ -24,6 +24,10 @@ class ConnectionGuideTests(TestCase):
         self.assertEqual(self.client.get(self.url).status_code, 302)
         self.client.force_login(self.user)
         self.assertEqual(self.client.get(self.url).status_code, 403)
+        self.user.is_staff = True
+        self.user.save(update_fields=['is_staff'])
+        self.assertEqual(self.client.get(self.url, {'machine':'pc2'}).status_code, 403)
+        self.assertNotContains(self.client.get('/overview/'), self.url)
         self.client.force_login(self.owner)
         self.assertEqual(self.client.post(self.url).status_code, 405)
         page = self.client.get(self.url)
