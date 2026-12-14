@@ -1,3 +1,11 @@
+## 14 December · Deployment Phase 3 · PC2 assigned, sign-in unresolved
+
+PC2 reported agent 1.2 and a matching template. After assignments resumed, the queued Solo account took PC2's sole slot at 06:50:47 UTC. The recorded login check returned `BROKER_LOGIN_REJECTED` at 06:51:11 UTC. No automatic retry was scheduled. The partner report had matched the MT5 account number. It does not independently confirm the server or password. No PC2 journal or independent login was available to isolate the cause. [Next check](project_commands.md#14-december--pc2-sign-in-check).
+
+**Open customer UI** — Show a prominent verification section while waiting for setup. Keep the confirmed partner report match visible, show which checks remain and explain what happens next. Distinguish a rejected login from waiting for a place. Verify both the initial page and automatic updates.
+
+**Open hosting list** — The signup alert remained after the payment and account alerts closed. The owner list still included the customer while the account waiting badge correctly showed zero. Check resolution for a filled last slot without suppressing other customers' genuine shortages.
+
 ## 14 December · Deployment Phase 3 · install the idle worker update next
 
 Use the [PC2 connection check and sandbox retest](project_commands.md#14-december--pc2-connection-check) instead of the older reinstall notes below. Main PC is running the local Compose stack with three slots in use. PC2 answered an authenticated health check on 1.1 with a matching template and zero open managed terminals. It is paused for new assignments, with one unused slot. The local release is `f32743c5a88c…` (agent 1.2). Keep the existing pairing.

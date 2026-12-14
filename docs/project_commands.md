@@ -1,6 +1,12 @@
+## 14 December · PC2 sign-in check
+
+For an assigned account with **MT5 login rejected**, keep its existing PC2 installation. In the [Exness Personal Area](https://get.exness.help/hc/en-us/articles/360012578619-Trading-account-login-and-server-details), open Trading → Account and compare the exact MT5 account and server. If they match, try a fresh sign-in with the trading password in a separate MT5 app. Leave the managed terminal alone. A saved session does not test a password.
+
+If successful, open TradeHum → Accounts → View connection → Update MT5 credentials. Enter that same full login and trading password and select **Save replacement credentials** once. If only TradeHum fails, inspect the account-specific PC2 journal for the corresponding attempt before further changes. Never share passwords or full logs. If the server differs, this form cannot change it. Keep automation off.
+
 ## 14 December · PC2 connection check
 
-This replaces the old reinstall checklist. Keep the existing PC2 pairing. The old customer, its sandbox billing records and its private installation were removed locally. New assignments are paused on PC2. Do not clear the gateway, delete the scheduled task, reset Python or run a lab installer.
+This is the procedure for an empty PC2. The local update and assignment have since completed. Use the sign-in check above for the occupied PC2. Keep the existing pairing. Do not clear the gateway, delete the scheduled task, reset Python or run a lab installer.
 
 1. **Main PC**. Start Docker Desktop if stopped. In VS Code, open the `trade_ai` folder and a PowerShell terminal. Only if the stack is stopped, run `docker compose up -d`. Check `docker compose ps`. Open [owner sign-in](http://127.0.0.1:8000/login/) and sign in with the existing owner and authenticator.
 2. Open [Windows hosting → Servers & waiting customers](http://127.0.0.1:8000/controllers/hosting/#servers) → PC2. Confirm zero in use, reserved and awaiting cleanup. The button **Resume new assignments** means the server is paused. If it is already running the published build, skip to step 5.

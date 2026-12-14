@@ -1,10 +1,10 @@
 ## 14 December · Deployment Phase 3 · PC2 verification still open
 
-**Local PC**. Agent 1.2 is published locally. The former sandbox customer and its terminal are removed. PC2 is paused, still paired and running 1.1. The customer UI distinguishes report admission, MT5 connection, retries and final proof. The owner check updates in place. [Run the idle update and verify the queued customer journey](project_commands.md#14-december--pc2-connection-check). The disposable terminal search did not exercise a real login.
+**Local PC**. Agent 1.2 and queued assignment to PC2 are confirmed. The first MT5 sign-in returned an authentication error. [Verify the login separately](project_commands.md#14-december--pc2-sign-in-check). Keep the waiting verification panel and stale signup alert open for follow-up.
 
 **Live server**. No rollout. Test the target Windows task identity, network, gateway, matching template, new release, exact login and final partner decision separately. Keep trading disabled during connection tests.
 
-**Payment + email**. Re-register locally and verify the email, sandbox tester enrollment and simulated invoice before retesting placement. No real payment, notification delivery or strategy acceptance is implied.
+**Payment + email**. Registration, email verification, sandbox tester enrollment and simulated payment were observed. One administrator capacity notification was unconfirmed. No real payment or strategy acceptance is implied.
 
 ## 14 December · Sandbox retesting
 
