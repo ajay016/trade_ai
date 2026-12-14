@@ -1,5 +1,6 @@
 {% load presentation static %}
 <a class="button" href="{% url 'host-register' %}">Register a Windows machine</a>
+<a class="button" href="{% url 'hosting-guide' %}#server-check">Connection guide</a>
 <section class="panel" id="remote-workers"><h2>Remote Windows workers</h2>
 {% if reference_host %}<p>Approve each Windows server once. It inherits matching broker settings from <strong>{{ reference_host }}</strong>. Its first heartbeat makes its slots available to waiting customers.</p>{% endif %}
 {% if installer_url %}<p>For a new Windows server, run one command in administrator PowerShell. Setup installs Python 3.13 x64 for all users if missing. Approve the code under the matching machine below.</p>

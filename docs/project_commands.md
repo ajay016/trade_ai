@@ -1,6 +1,23 @@
+## 14 December · Connection guide and trading permission checks
+
+Open the repository folder `trade_ai` in VS Code. Use **Terminal → New Terminal → PowerShell**. Check the local Linux stack with `docker compose ps`. If stopped, start Docker Desktop and run `docker compose up -d`, then check again. The site runs inside Docker. Leave the running worker in place.
+
+Sign in as owner on the Main PC. Open [Windows hosting → Connection guide](http://127.0.0.1:8000/controllers/hosting/guide/). Start at the first unfinished step. To inspect an existing machine, [look up PC2 directly](http://127.0.0.1:8000/controllers/hosting/guide/?machine=pc2#server-check) or enter another machine ID. This displays a snapshot. Choose **Open server details → Check worker connection** for a fresh process check. A healthy assigned machine needs no new installer. A brand-new one needs steps 5 and 6. Step 7 covers lost connectivity and step 8 covers paused assignments.
+
+Stop at step 9 for the connection test. The account setup request, MT5 login, partner check, account trading permission, Expert Advisor permission and activation are separate results. On a restricted account open **Accounts → Review MT5 permissions**. Read the two flags and the verification time. After the restriction is resolved, **Check permissions again** requests a read-only check. A manual login alone is insufficient evidence of permission to trade. Avoid activating a real account for this test. Step 10 is for an explicitly disposable local sandbox tester only.
+
+### Automated checks
+
+For tests select `web\.venv\Scripts\python.exe` in VS Code. With the isolated product PostgreSQL test cluster running, use these two commands one at a time from the same repository root. The first checks the owner guide, access, enrollment, worker health, navigation, status updates and activation feedback. The second checks paid-package choices, restrictions and automatic retries. Browser cases use local fixtures. Each run should finish with `OK`.
+
+```powershell
+web\.venv\Scripts\python.exe web/scripts/test_product.py portal.test_hosting_guide portal.test_browser.TemplateBrowserTests.test_connection_guide_owner_lookup_and_mobile_navigation portal.test_browser.TemplateBrowserTests.test_verified_account_with_restriction_rechecks_without_activation portal.test_browser.TemplateBrowserTests.test_activation_readiness_failure_demo_real portal.test_browser.TemplateBrowserTests.test_real_account_activation_uses_same_customer_controls_without_orders portal.test_browser.TemplateBrowserTests.test_customer_connection_and_details_follow_login_without_reload portal.test_browser.TemplateBrowserTests.test_owner_hosting_shortcuts_on_desktop_and_mobile portal.test_browser.TemplateBrowserTests.test_worker_check_reports_in_place_and_handles_expiry operations.test_account_access_status operations.test_enrollment.EnrollmentTests portal.test_recovery_feedback operations.test_remote_hosts portal.test_browser.TemplateBrowserTests.test_stale_activate_click_defers_to_the_next_permission_result portal.test_browser.TemplateBrowserTests.test_update_command_and_new_agent_are_confirmed_in_place --keepdb
+web\.venv\Scripts\python.exe web/scripts/test_product.py undefined --keepdb
+```
+
 ## 14 December · PC2 repeatable customer test
 
-Use this procedure for the local project. The existing PC2 agent 1.2, Python 3.13.17 x64, approved MT5 template and pairing have been verified. Both test customers and the original sandbox customer are gone. The main machine holds three of three slots. PC2 is empty and paused. Leave it paused through step 5 to test a queue. The same test with an already connected, accepting PC2 starts at step 9.
+The steps below describe a repeat test with an **empty** PC2. They do not describe its current state. Check the Connection guide first. For a waiting-list test, start with the main machine full, PC2 empty and paused, and no other eligible servers. Leave PC2 paused through step 5. For the second test, start with PC2 empty, connected and accepting assignments.
 
 1. On Main PC open Docker Desktop. Open the `trade_ai` folder in VS Code. Use **Terminal → New Terminal → PowerShell** and run the following. If services are running, leave them running. If stopped, use `docker compose up -d`, wait for healthy services and run the status check again. The first command selects the project directory. The second checks the Linux stack.
 

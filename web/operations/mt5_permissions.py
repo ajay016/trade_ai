@@ -5,8 +5,8 @@ PERMISSION_MESSAGES = {
         'Broker trading permission required',
         'The previous MT5 check recorded only a combined permission result. Check the connection again for the individual permissions.'),
     'ACCOUNT_MT5_TRADE_DISABLED': (
-        'MT5 has disabled trading for this login.',
-        'Expert Advisor permission is on, but the account trading permission is off. Ask your broker why account trading is disabled for this login.'),
+        'Account trading is disabled in MT5',
+        'Expert Advisor permission is on. MT5 reports that this login cannot trade. Ask your broker to check account trading access.'),
     'ACCOUNT_MT5_EXPERT_DISABLED': (
         'MT5 has disabled automated trading for this login.',
         'Account trading is allowed. Ask your broker to enable Expert Advisor trading for this account.'),

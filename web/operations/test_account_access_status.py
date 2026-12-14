@@ -11,6 +11,31 @@ from .models import AccountRuntimeControl, AccountExecutionApproval
 
 class AccountAccessStatusTests(EntryAccessFixtures, TestCase):
     @override_settings(REQUIRE_ROOT_MFA=False, REQUIRE_VERIFIED_EMAIL=False)
+    def test_verified_login_with_disabled_trading_offers_only_read_only_check(self):
+        from .models import BrokerEnrollment
+        self.client.force_login(self.user)
+        root = f'/accounts/{self.a.pk}/'
+        row = BrokerEnrollment.objects.filter(pk=self.a.pk)
+        for allowed, expert in ((False, True), (True, False), (False, False), (None, True)):
+            with self.subTest(allowed=allowed, expert=expert):
+                row.update(capabilities=dict(trade_allowed=allowed, trade_expert=expert, broker_trading_allowed=False))
+                data = self.client.get(root+'activity/').json()
+                self.assertTrue(data['login_verified'])
+                self.assertFalse(data['activated'])
+                self.assertFalse(data['execution_connected'])
+                notice = data['access_notice']
+                self.assertTrue(notice['blocked'] and notice['permission_restricted'])
+                self.assertFalse(notice['can_resume'] or notice['can_select'])
+                self.assertEqual(notice['action_url'], root+'connection/#mt5-permissions')
+                self.assertContains(self.client.get(root+'connection/'), 'Check permissions again')
+                with patch('operations.account_access_status.subscription_access', return_value={
+                        'eligible':False, 'code':'PACKAGE_ACCOUNT_NOT_SELECTED', 'slots':1, 'remaining':1}):
+                    self.assertFalse(self.status()['can_select'])
+        row.update(capabilities=dict(trade_allowed=True, trade_expert=True, broker_trading_allowed=True))
+        self.assertFalse(self.status()['blocked'])
+        self.assertFalse(AccountRuntimeControl.objects.filter(account=self.a).exists())
+
+    @override_settings(REQUIRE_ROOT_MFA=False, REQUIRE_VERIFIED_EMAIL=False)
     def test_live_status_and_pages_use_current_proof_even_when_setup_notification_is_late(self):
         import uuid
         from .models import BrokerEnrollment, PendingAccountSetup

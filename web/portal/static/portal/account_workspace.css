@@ -148,6 +148,10 @@
 .connection-task,.connection-identity,.setup-reference { min-width:0; padding:20px; border:1px solid var(--desk-line); border-radius:var(--desk-radius); background:var(--desk-surface); overflow-wrap:anywhere; }
 .app .connection-task h2 { font-size:clamp(21px,2.1vw,28px); line-height:1.22; margin:0 0 8px; }
 .app .connection-task p { margin:6px 0 12px; }
+#mt5-permissions {scroll-margin-top:7rem}
+.app .connection-task .permission-report {margin:16px 0; padding:14px 16px; background:var(--desk-canvas); border-radius:12px; border-left:4px solid var(--desk-line)}
+.app .connection-task .permission-report[data-tone="warning"] {background:var(--desk-warning-bg); color:var(--desk-warning); border-left-color:currentColor}
+.app .connection-task .permission-report p {margin:6px 0 0; color:inherit}
 .app .connection-state.failed { display:inline-flex; gap:7px; align-items:center; background:var(--desk-danger-bg); color:var(--desk-danger); border-radius:8px; padding:4px 8px; font-weight:650; }
 .connection-state.failed::before { content:""; width:7px; height:7px; border-radius:50%; background:currentColor; }
 .connection-identity { display:flex; flex-direction:column; background:var(--desk-sidebar); color:var(--desk-on-sidebar); border-color:var(--desk-sidebar); }

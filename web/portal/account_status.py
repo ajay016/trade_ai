@@ -49,6 +49,7 @@ def login_snapshot(account, notice):
         label = connection_label(code) if code else 'Setup required'
     # Refresh the connection form only when its underlying result changes.
     stamp = '|'.join((setup, code or '', str(checking), str(verified), proof['state'] if proof else '',
+                      str(bool(notice.get('permission_restricted'))),
                       row.verified_at.isoformat() if row and row.verified_at else '',
                       row.next_attempt_at.isoformat() if row and row.next_attempt_at else ''))
     return dict(setup_state=job.display_state if setup else '', connection_label=label,

@@ -1,3 +1,7 @@
+## 14 December · Phase 3 connection evidence
+
+The Windows hosting guide now separates an unpaired server, a missing heartbeat, admission controls, placement, MT5 login, partner affiliation and trading access. The local test worker reported an open terminal, a verified login and a matching approved template. MT5 reported account trading disabled and Expert Advisor access enabled. Treat this as connection evidence only. Keep the unresolved intermittent verification failures and broker access reason open. No research, execution or risk gate was changed. See [operator steps](project_commands.md) and [handoff](current_project_handoff.md).
+
 ## 14 December · Deployment Phase 3 · PC2 local verification
 
 **Local PC**. A fresh account-specific terminal accepted the same protected login. Both queued and available-capacity sandbox scenarios verified the Exness partner and read-only MT5 login on PC2. The recovery handshake retained its slot, and final deletion reached zero terminals, reservations and cleanup holds. The waiting panel and signup notification are fixed. The previous installation's internal MT5 failure remains undiagnosed. The next operator check is the [two-pass customer retest](project_commands.md#14-december--pc2-repeatable-customer-test). No trade or strategy experiment was run.

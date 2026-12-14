@@ -301,6 +301,30 @@ class EnrollmentTests(PreparationFixtures,TestCase):
             self.assertEqual(probe.call_count,2)
             services.assert_called_once()
 
+    @override_settings(REQUIRE_ROOT_MFA=False, REQUIRE_VERIFIED_EMAIL=False)
+    def test_delayed_permission_probe_is_neither_activation_nor_rejection(self):
+        from .models import AccountRuntimeControl
+        from billing.models import PackageVersion, Subscription
+        package = PackageVersion.objects.create(name='Probe fixture',mode='per_account',price='25',currency='USDT')
+        Subscription.objects.create(owner=self.user, package=package, slots=1,
+            trial_start=timezone.now()-timedelta(hours=1), trial_end=timezone.now()+timedelta(hours=1))
+        self.save()
+        restricted={**READY,'capabilities':{'broker_trading_allowed':False,'trade_allowed':False,'trade_expert':True}}
+        connect_once(self.root,self.a.pk,runner=Mock(return_value=restricted))
+        self.client.force_login(self.user)
+        with patch('operations.automation.subscription_access',return_value={'eligible':True,'code':'OK'}), \
+             patch('operations.enrollment.connect_once',return_value={'status':'REMOTE_VERIFICATION_PENDING',
+                    'reason':'MT5 login verification is queued. Trading remains off.'}), \
+             patch('operations.automation.require_execution_services') as services:
+            response = self.client.post(f'/accounts/{self.a.pk}/automation/', {'action':'activate'},
+                                        HTTP_X_REQUESTED_WITH='XMLHttpRequest')
+            self.assertEqual(response.status_code, 202, response.get('Location') or response.content[:200])
+            self.assertTrue(response.json()['verification_pending'])
+            self.assertFalse(response.json()['activated'])
+            self.assertNotIn('error', response.json())
+            self.assertFalse(AccountRuntimeControl.objects.filter(account=self.a).exists())
+            services.assert_not_called()
+
     def test_recent_success_feedback_does_not_reverify_or_activate_demo_or_real(self):
         from .models import AccountRuntimeControl, AccountExecutionApproval
         self.client.force_login(self.root)

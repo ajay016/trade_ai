@@ -30,7 +30,7 @@
   </section>
   {% endif %}
   <div class="connection-layout">
-  <section class="connection-task">
+  <section class="connection-task" id="mt5-permissions">
     <header class="connection-task-heading"><h2>MT5 connection</h2></header>
   <div class="setup-feedback" data-setup-feedback tabindex="-1" aria-live="polite">
     {% if saved_type_error %}<p class="error" role="alert"><strong>Account type and MT5 server do not match.</strong> {{ saved_type_error }} This saved registration is unverified.</p>
@@ -84,7 +84,7 @@
       <h3>{% if connection.credentials_saved %}Update MT5 credentials{% else %}Save your MT5 credentials{% endif %}</h3>
       {% include 'portal/account_credentials_form.html' %}
     {% else %}
-      {% if connection.code == 'LIVE_LOGIN_VERIFIED' %}<h3 class="verified-heading">Real MT5 login verified</h3><p class="verified-date">Last verified {{ connection.verified_at|utcstamp }} UTC</p><p>Activating this account enables trading with real funds.</p>
+      {% if connection.code == 'LIVE_LOGIN_VERIFIED' %}<h3 class="verified-heading">Real MT5 login verified</h3><p class="verified-date">Last verified {{ connection.verified_at|utcstamp }} UTC</p>{% if not account.access_notice.permission_restricted %}<p>Activating this account enables trading with real funds.</p>{% endif %}
       {% elif connection.code == 'DEMO_LOGIN_VERIFIED' %}<h3 class="verified-heading">Demo login verified</h3><p class="verified-date">Last verified {{ connection.verified_at|utcstamp }} UTC</p>
       {% elif connection.failures and not connection.checking %}
         <p class="connection-state failed">Verification failed</p>
@@ -93,13 +93,23 @@
         {% if connection.code == 'MT5_SESSION_LOGIN_REQUIRED' %}<p>Contact support to review the MT5 connection before retrying verification.</p>{% endif %}
       {% else %}<h2>Verify the MT5 connection</h2>
       {% endif %}
+      {% if connection.code == 'LIVE_LOGIN_VERIFIED' or connection.code == 'DEMO_LOGIN_VERIFIED' %}
+      {% if account.access_notice.permission_restricted or 'trade_allowed' in connection.capabilities or 'trade_expert' in connection.capabilities %}
+        <div class="permission-report" {% if account.access_notice.permission_restricted %}data-tone="warning"{% endif %} role="status">
+          <strong>MT5 trading permissions</strong>
+          <p>Account trading · {% if 'trade_allowed' in connection.capabilities %}{{ connection.capabilities.trade_allowed|yesno:"Allowed,Disabled,Unknown" }}{% else %}Unknown{% endif %}<br>
+          Expert Advisors · {% if 'trade_expert' in connection.capabilities %}{{ connection.capabilities.trade_expert|yesno:"Allowed,Disabled,Unknown" }}{% else %}Unknown{% endif %}</p>
+          <p>Checking permissions does not place orders.</p>
+        </div>
+      {% endif %}
+      {% endif %}
       {% if connection.checking %}<p>You can leave this page while verification finishes.</p>
       {% elif verification_blocked %}<p>Verification is blocked. {{ connection.code|connection_label }}</p>{% if request.user.is_superuser %}<a class="button primary" href="/controllers/setup/">Review account setup</a>{% endif %}
       {% else %}
         {% if connection.next_attempt_at and connection.failures %}<p class="retry-time">Retry available from <strong>{{ connection.next_attempt_at|utcstamp }} UTC</strong></p>{% endif %}
 
         <div class="connection-actions">
-        <form method="post">{% csrf_token %}<input type="hidden" name="action" value="connect"><button type="submit" class="{% if connection.verified_at and not connection.failures %}button{% else %}primary{% endif %}">{% if connection.failures %}Retry verification{% elif connection.code == 'DEMO_LOGIN_VERIFIED' %}Verify again{% elif account.environment == 'live' %}Verify real account (no orders){% else %}Connect and verify demo account{% endif %}</button></form>
+        <form method="post">{% csrf_token %}<input type="hidden" name="action" value="connect"><button type="submit" class="{% if connection.verified_at and not connection.failures %}button{% else %}primary{% endif %}">{% if connection.failures %}Retry verification{% elif account.access_notice.permission_restricted %}Check permissions again{% elif connection.code == 'DEMO_LOGIN_VERIFIED' %}Verify again{% elif account.environment == 'live' %}Verify real account (no orders){% else %}Connect and verify demo account{% endif %}</button></form>
         <a href="" data-refresh-status class="refresh-link">Refresh connection status</a>
         {% if not connection.verified_at %}<small>The first verification can take up to two minutes.</small>{% endif %}</div>
       {% endif %}

@@ -22,6 +22,103 @@ from accounts.mfa import enroll_root
 @override_settings(DEBUG=True, REQUIRE_ROOT_MFA=False, REQUIRE_VERIFIED_EMAIL=False,
                    PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
 class TemplateBrowserTests(StaticLiveServerTestCase):
+    @override_settings(LOCAL_COMPOSE_CONTAINER=True, NOWPAYMENTS_ENABLED=True, NOWPAYMENTS_ENVIRONMENT='sandbox',
+                       REMOTE_WORKER_ORIGIN='https://gateway.example.test:18445')
+    def test_connection_guide_owner_lookup_and_mobile_navigation(self):
+        from operations.fleet import register_host
+        from worker_gateway.models import HostConnection, Worker
+        from operations.models import BrokerTerminalTemplate
+        def seed():
+            host = register_host('pc2', 'mt5_readonly', 1, 1)
+            host.heartbeat_at = timezone.now()
+            host.save(update_fields=['heartbeat_at'])
+            HostConnection.objects.create(host=host, worker=Worker.objects.create(label=host.name))
+            BrokerTerminalTemplate.objects.create(host=host, actor=self.owner, broker='*', size=10, sha256='a'*64)
+        self.db(seed)
+        self.login('owner')
+        self.go('/controllers/hosting/')
+        self.page.locator('main').get_by_role('link', name='Connection guide').click()
+        area = self.page.locator('main.hosting-guide')
+        expect(area.locator('section')).to_have_count(10)
+        self.assertTrue(area.evaluate("e=>[...e.querySelectorAll('a[href^=\"#\"]')].every(a=>document.getElementById(a.hash.slice(1)))"))
+        area.locator('a[href="#server-check"]').first.click()
+        expect(area.locator('#server-check h2')).to_be_in_viewport()
+        area.get_by_label('Machine ID').fill('PC2')
+        area.get_by_role('button', name='Check saved status').click()
+        expect(area.locator('.guide-result')).to_contain_text('Online')
+        expect(area.locator('.guide-result')).to_contain_text('0/1 in use')
+        folder=Path(__file__).resolve().parents[2]/'data/product_platform/browser'
+        folder.mkdir(parents=True,exist_ok=True)
+        self.page.set_viewport_size({'width':1440,'height':900})
+        self.page.evaluate("window.scrollTo({top:0,behavior:'instant'})")
+        self.page.screenshot(path=str(folder/'guide-desktop.png'),animations='disabled')
+        area.locator('details').last.locator('summary').click()
+        for width in (1440, 1024, 390, 320):
+            self.page.set_viewport_size({'width':width,'height':870})
+            self.assertTrue(area.evaluate("e=>e.scrollWidth<=e.clientWidth+1"), width)
+            if width==390:
+                area.locator('.guide-result').evaluate("e=>e.scrollIntoView({block:'center',behavior:'instant'})")
+                self.page.screenshot(path=str(folder/'guide-mobile.png'),animations='disabled')
+        area.locator('.guide-result a[href="#verify"]').click()
+        expect(area.locator('#verify h2')).to_be_in_viewport()
+
+    def test_verified_account_with_restriction_rechecks_without_activation(self):
+        from operations.fleet import register_host
+        from operations.models import BrokerEnrollment, AccountRuntimeControl
+        def seed():
+            host = register_host('login-check', 'mt5_readonly', 1, 1)
+            BrokerEnrollment.objects.create(account=self.account, host=host, protected_secret=b'fixture',
+                verified_at=timezone.now(), code='DEMO_LOGIN_VERIFIED', capabilities={
+                    'trade_allowed':False, 'trade_expert':True, 'broker_trading_allowed':False})
+        self.db(seed)
+        self.login()
+        self.go('/accounts/')
+        card = self.page.locator('.broker-card').filter(has_text='Alice account')
+        expect(card.locator('[data-login-status]')).to_contain_text('Demo login verified')
+        expect(card.locator('[data-account-health]')).to_be_hidden()
+        expect(card.locator('[data-account-automation] button')).to_be_hidden()
+        expect(card.locator('[data-account-automation] button')).to_be_disabled()
+        card.get_by_role('link',name='Review MT5 permissions').click()
+        expect(self.page.locator('#mt5-permissions')).to_contain_text('Account trading · Disabled')
+        expect(self.page.locator('#mt5-permissions')).to_contain_text('Expert Advisors · Allowed')
+        expect(self.page.get_by_role('button',name='Check permissions again')).to_be_visible()
+        self.page.evaluate('window.samePage=true')
+        self.db(lambda: BrokerEnrollment.objects.filter(pk=self.account.pk).update(verified_at=timezone.now(),
+            capabilities={'trade_allowed':True, 'trade_expert':True, 'broker_trading_allowed':True}))
+        self.page.evaluate('refreshAutomationCards()')
+        expect(self.page.get_by_role('button',name='Activate trading')).to_be_enabled()
+        expect(self.page.locator('[data-account-access]')).to_be_hidden()
+        expect(self.page.locator('main')).not_to_contain_text('Account trading · Disabled')
+        expect(self.page.locator('#mt5-permissions')).to_contain_text('Account trading · Allowed')
+        self.assertTrue(self.page.evaluate('window.samePage'))
+        self.assertFalse(self.db(lambda:AccountRuntimeControl.objects.filter(pk=self.account.pk).exists()))
+
+    def test_stale_activate_click_defers_to_the_next_permission_result(self):
+        from unittest.mock import patch
+        from django.core.exceptions import ValidationError
+        from operations.fleet import register_host
+        from operations.models import BrokerEnrollment
+        def seed():
+            host = register_host('delayed-check', 'mt5_readonly', 1, 1)
+            BrokerEnrollment.objects.create(account=self.account, host=host, protected_secret=b'fixture',
+                verified_at=timezone.now(), code='DEMO_LOGIN_VERIFIED', capabilities={
+                    'trade_allowed':True, 'trade_expert':True, 'broker_trading_allowed':True})
+        def pending(*args):
+            BrokerEnrollment.objects.filter(pk=self.account.pk).update(verified_at=timezone.now(),
+                capabilities={'trade_allowed':False, 'trade_expert':True, 'broker_trading_allowed':False})
+            raise ValidationError('MT5 login verification is queued. Trading remains off.', code='verification_pending')
+        self.db(seed)
+        self.login()
+        self.go('/accounts/')
+        card = self.page.locator('.broker-card').filter(has_text='Alice account')
+        with patch('operations.automation.set_automation',side_effect=pending):
+            card.get_by_role('button',name='Activate trading').click()
+            expect(card.locator('[data-account-access]')).to_contain_text('Account trading is disabled')
+            expect(card.locator('[data-account-automation]')).to_be_hidden()
+            expect(card.locator('[data-account-health]')).to_be_hidden()
+            expect(card.locator('.automation-feedback')).to_be_empty()
+            expect(card.locator('.automation-feedback.error')).to_have_count(0)
+
     def test_live_connection_check_preserves_unsaved_login(self):
         from operations.fleet import register_host
         from operations.models import BrokerEnrollment, PendingAccountSetup

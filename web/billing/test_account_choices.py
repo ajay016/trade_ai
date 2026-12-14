@@ -124,9 +124,14 @@ class PackageChoiceTests(TransactionTestCase):
         BrokerEnrollment.objects.filter(account=account).update(capabilities={
             'broker_trading_allowed':False, 'trade_allowed':False, 'trade_expert':True})
         notice = access_status(account)
-        self.assertTrue(notice['can_select'])
-        self.assertEqual(notice['title'], 'MT5 has disabled trading for this login.')
+        self.assertFalse(notice['can_select'])
+        self.assertTrue(notice['blocked'])
+        self.assertEqual(notice['title'], 'Account trading is disabled in MT5')
         self.assertIn('Expert Advisor permission is on',notice['message'])
+        self.assertNotIn('Activate trading',notice['message'])
+        BrokerEnrollment.objects.filter(account=account).update(capabilities={
+            'broker_trading_allowed':True, 'trade_allowed':True, 'trade_expert':True})
+        self.assertTrue(access_status(account)['can_select'])
 
     def test_switch_from_four_to_two_preserves_accounts_and_supersedes_pending_starts(self):
         from .transitions import request_change

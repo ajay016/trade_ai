@@ -121,6 +121,65 @@ FLEET_SORTS = dict(name='sort_label', order='registration_order', heartbeat='hea
                    limit='capacity', used='occupied', reserved='reserved', available='free', cleanup='cleaning', checks='concurrency')
 
 
+def _guide_route(host, counts):
+    """Choose a diagnostic step, never enroll, activate or change admission here."""
+    if not host:
+        return 'register-server', '5 · Check registration', 'No machine with this ID. Check the spelling before registering a new server.'
+    connection = getattr(host, 'hostconnection', None)
+    if not host.enabled:
+        return 'reconnect', '7 · Review server access', 'Server disabled. Check its status before attempting a reconnect.'
+    if not connection and host.name == settings.LOCAL_MT5_NODE:
+        if host.online:
+            return 'assign', '8 · Check assignments', 'Local installation. Skip remote pairing.'
+        return 'reconnect', '7 · Check local services', 'Local installation. Skip remote pairing.'
+    if not connection or not connection.worker_id:
+        if connection and connection.enrolled_at:
+            return 'reconnect', '7 · Review prior enrollment', 'Previously enrolled. Check the existing installation before pairing.'
+        return 'pair', '6 · Pair the worker', 'Registered without a paired worker. Check for an existing installation first.'
+    if not connection.worker.active:
+        return 'reconnect', '7 · Review worker access', 'Worker access is inactive. Check its registration before reinstalling.'
+    if not host.online:
+        return 'reconnect', '7 · Reconnect', 'Already paired. There is no current heartbeat.'
+    if host.draining:
+        return 'assign', '8 · Check assignments', 'Paired and online. New assignments are paused.'
+    if not counts['accepts_bookings']:
+        return 'assign', '8 · Check readiness', 'Paired and online. This machine cannot accept new bookings yet.'
+    if counts['cleaning']:
+        return 'assign', '8 · Check cleanup', 'Paired and online. Slots awaiting cleanup cannot be reassigned.'
+    return 'verify', '9 · Check the account', 'Paired and online. Skip installation. Confirm which account owns each slot.'
+
+
+@never_cache
+@require_GET
+def connection_guide(request):
+    import re
+    from billing.customer_access import sandbox_controls_enabled
+    from operations.remote_agent import trusted_origin
+    if not allowed(request):
+        return redirect('/login/')
+    if not request.user.is_superuser:
+        return HttpResponseForbidden('Owner access required.')
+    now = timezone.now()
+    machine = request.GET.get('machine', '').strip().lower()[:50]
+    context = dict(title='Connection guide', checked=now, machine=machine,
+                   local=settings.LOCAL_COMPOSE_CONTAINER, sandbox=sandbox_controls_enabled(),
+                   reference=settings.WORKER_REFERENCE_HOST, local_reset=settings.DEBUG and settings.LOCAL_COMPOSE_CONTAINER)
+    if machine:
+        host = fleet_rows(machines_with_counts(), now, '').select_related(
+            'hostconnection__worker').filter(name=machine).first()
+        counts = machine_counts(host) if host else {}
+        step, label, reason = _guide_route(host, counts)
+        context.update(host=host, counts=counts, step=step, label=label, reason=reason)
+    # A connectivity test needs only the configured HTTPS host and port.
+    try:
+        gateway = trusted_origin(settings.REMOTE_WORKER_ORIGIN)
+        if re.fullmatch(r'[a-zA-Z0-9.:\-]+', gateway.hostname):
+            context.update(gateway_host=gateway.hostname, gateway_port=gateway.port or 443)
+    except ValueError:
+        pass
+    return render(request, 'portal/hosting_guide.html', context)
+
+
 def waiting_customers():
     notices = CapacityNotice.objects.filter(owner_id=OuterRef('pk'), resolved_at=None)
     settlements = Invoice.objects.filter(

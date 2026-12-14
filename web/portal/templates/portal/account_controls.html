@@ -15,7 +15,7 @@
 </section>
 <div class="trading-action-row" role="group" aria-label="Trading controls">
 <form method="post" action="{% url 'account-automation' account.id %}" data-account-resume {% if not account.activated or account.access_notice.pending_activation or account.access_notice.blocked and not account.access_notice.can_resume %}hidden{% endif %}>{% csrf_token %}<input type="hidden" name="request_id" value="{% request_uuid %}"><button type="submit" class="button primary" name="action" value="resume" disabled>Checking status…</button><noscript><button type="submit" class="button primary" name="action" value="resume">{{ account.access_notice.resume_label|default:'Resume trading' }}</button></noscript></form>
-<form method="post" action="{% url 'account-automation' account.id %}" data-account-automation>{% csrf_token %}
+<form method="post" action="{% url 'account-automation' account.id %}" data-account-automation {% if account.access_notice.permission_restricted and not account.activated %}hidden{% endif %}>{% csrf_token %}
 <button class="{% if account.activated %}button{% else %}button primary{% endif %}" name="action" value="{% if account.activated %}disable{% else %}activate{% endif %}" {% if not account.activated and account.access_notice.blocked and not account.access_notice.can_resume and not account.access_notice.can_select %}disabled{% endif %}>{% if account.activated %}Disable automation{% else %}Activate trading{% endif %}</button></form>
 </div>
 <p class="automation-feedback" aria-live="polite"></p>

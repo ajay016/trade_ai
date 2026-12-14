@@ -295,6 +295,10 @@ def _set_automation(actor,account_id,enable, *, source='web', reason='Activated 
     if restricted and not AccountRuntimeControl.objects.filter(account=account,desired='running').exists():
         verifier = connection_template(account).actor
         result = enrollment.connect_once(verifier, account.pk, activation=True)
+        if result['status'] == 'REMOTE_VERIFICATION_PENDING':
+            # Preserve the failed-activation rollback while distinguishing a
+            # deferred read-only check from a rejection in the account UI.
+            raise ValidationError(result['reason'], code='verification_pending')
         if not result.get('accepted') or result['status'] != verified_code(account):
             raise ValidationError(result.get('reason') or 'MT5 could not verify the current account permissions. Check the connection and retry.')
         from .mt5_permissions import permission_error
@@ -311,6 +315,8 @@ def _set_automation(actor,account_id,enable, *, source='web', reason='Activated 
         raise ValidationError('Save the MT5 login and password in Connect account, then activate.')
     if not account.brokerenrollment.verified_at or account.brokerenrollment.code!=verified_code(account):
         result=enrollment.connect_once(preset.actor,account.pk)
+        if result['status']=='REMOTE_VERIFICATION_PENDING':
+            raise ValidationError(result['reason'], code='verification_pending')
         if result['status']!=verified_code(account):
             raise ValidationError(result.get('reason') or result['status'])
     from .remote_runtime import connection

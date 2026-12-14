@@ -1,0 +1,210 @@
+{% extends 'portal/panel_base.html' %}{% load static presentation %}
+{% block title %}Connection guide · Windows hosting · TradeHum{% endblock %}
+{% block page_styles %}{{ block.super }}<link rel="stylesheet" href="{% static 'portal/hosting_guide.css' %}">{% endblock %}
+{% block panel_body %}
+<main class="hosting-guide" id="content">
+  <header class="guide-intro" id="start">
+    <span>Windows hosting / Owner guide</span>
+    <h1>Connect a customer to MT5</h1>
+    <p>Start at the first unfinished step. Keep the owner panel and the customer’s account in separate browser windows.</p>
+    <nav aria-label="Choose a starting point">
+      <a href="#main-pc">Start from scratch <b>01 ↓</b></a>
+      <a href="#customer">Customer registered <b>02 ↓</b></a>
+      <a href="#account">Package active <b>03 ↓</b></a>
+      <a href="#server-check">Account added <b>04 ↓</b></a>
+      <a href="#register-server">New server <b>05 ↓</b></a>
+      <a href="#pair">Registered, never paired <b>06 ↓</b></a>
+      <a href="#reconnect">Paired but offline <b>07 ↓</b></a>
+      <a href="#assign">Server online <b>08 ↓</b></a>
+      <a href="#verify">Already connected <b>09 ↓</b></a>
+    </nav>
+  </header>
+  <div class="guide-layout">
+    <nav class="guide-index" aria-label="Connection steps">
+      <strong>Customer setup</strong>
+      <a href="#main-pc">01 &nbsp; Main PC</a><a href="#customer">02 &nbsp; Registration &amp; package</a>
+      <a href="#account">03 &nbsp; Add the MT5 account</a>
+      <strong>Windows server</strong>
+      <a href="#server-check">04 &nbsp; Find the server</a><a href="#register-server">05 &nbsp; Register a server</a>
+      <a href="#pair">06 &nbsp; Pair a new worker</a><a href="#reconnect">07 &nbsp; Reconnect</a>
+      <a href="#assign">08 &nbsp; Allow assignments</a>
+      <strong>Final checks</strong>
+      <a href="#verify">09 &nbsp; Verify the connection</a>
+      {% if sandbox and local_reset %}<a href="#repeat">10 &nbsp; Repeat the local test</a>{% endif %}
+      <a href="#start">↑ Back to start</a>
+    </nav>
+    <div class="guide-steps">
+      <section id="main-pc">
+        <header><span>01</span><h2>Open the owner workspace</h2></header>
+        <p class="guide-location">Main PC · Owner</p>
+        {% if local %}
+        <p>For a local test, the Linux containers on the Main PC run the website and gateway. The second PC runs the Windows worker and MT5.</p>
+        <ol>
+          <li>Start Docker Desktop. In VS Code open the <code>trade_ai</code> project folder containing the Compose file. Choose <b>Terminal → New Terminal → PowerShell</b>.</li>
+          <li>Run <code>docker compose ps</code>. If the services are already healthy, leave them running. If stopped, run <code>docker compose up -d</code> and check <code>docker compose ps</code> again.</li>
+          <li>Open <code>http://127.0.0.1:8000/login/</code> on the Main PC. Sign in as owner and enter your authenticator code. Keep this window open.</li>
+        </ol>
+        {% else %}
+        <p>Open the deployed TradeHum HTTPS site on your computer. Sign in as the owner with your authenticator. Keep the Linux services running. Run the Windows installation command only on the intended Windows server.</p>
+        {% endif %}
+        <p>Open <a href="{% url 'host-setup' %}">Windows hosting → Windows terminal limits</a>. Read <b>in use / limit</b>, <b>reserved</b>, <b>available</b> and <b>cleanup</b> separately. A slot awaiting cleanup cannot be assigned.</p>
+        {% if sandbox %}
+        <p class="guide-note"><b>Testing the waiting list?</b> Other eligible servers must be full or unavailable. For an empty, already paired PC2, open <a href="{% url 'hosting-overview' %}#servers">Windows servers</a> → PC2 → <b>Pause new assignments</b> before payment. If you see <b>Resume new assignments</b>, leave it paused until step 8. For a fresh server, leave it unpaired until step 6. Never remove an occupied slot for this test.</p>
+        {% endif %}
+        <a href="#customer">Continue to registration →</a>
+      </section>
+      <section id="customer">
+        <header><span>02</span><h2>Register the customer and confirm access</h2></header>
+        <p class="guide-location">Main PC · Private customer window</p>
+        <p>Already registered? Sign in with that customer and continue at item 3. <a href="#account">Package active? Go to step 3 →</a></p>
+        <ol>
+          <li>Open a private browser window with <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>N</kbd> in Chrome or Edge. Open {% if local %}<code>http://127.0.0.1:8000/register/</code>{% else %}the same TradeHum HTTPS site at <code>/register/</code>{% endif %}. Leave the owner signed in separately.</li>
+          <li>Enter name, country, email and password twice. Choose <b>Create an account</b>. Open the verification link from the email in this private window and confirm. Sign in if asked.</li>
+          <li>Open <b>Packages</b>. Choose the package {% if sandbox %}(<b>Solo</b> for one test account){% endif %} and an enabled network. Choose <b>Checkout</b> once. {% if sandbox %}Leave the payment page open. <b>Do not send funds in this sandbox.</b>{% else %}Wait for confirmed payment and an active subscription. A submitted trial request needs approval first.{% endif %}</li>
+        </ol>
+        {% if sandbox %}
+        <p class="guide-location">Main PC · Owner window · Sandbox only</p>
+        <ol start="4">
+          <li>Open <a href="{% url 'manage-customer-access' %}">Customer management → Customer access</a>. Under <b>Sandbox subscription testers</b>, select the exact registered email and choose <b>Add tester</b> if missing.</li>
+          <li>Under <b>Sandbox subscription controls</b>, match the email and invoice. Choose <b>Simulate full payment</b> once. Check for settlement. Skip payment if already settled.</li>
+        </ol>
+        {% endif %}
+        <p class="guide-note">Confirm the plan is active in the customer’s <b>Subscription</b> page. Registration alone reserves nothing. An active package can reserve its slots together on an eligible server. If none fits, look under <a href="{% url 'hosting-overview' %}#waiting-customers">Customers waiting for hosting</a>.</p>
+        <a href="#account">Continue to the trading account →</a>
+      </section>
+      <section id="account">
+        <header><span>03</span><h2>Add the MT5 account once</h2></header>
+        <p class="guide-location">Main PC · Customer window</p>
+        <p><a href="#server-check">Account already listed? Skip to step 4 →</a></p>
+        <ol>
+          <li>Open <b>Accounts → Add account</b>. For the paid Exness account, select <b>Real</b>. Enter a label, select Exness and enter the exact server supplied by Exness.</li>
+          <li>Enter the full numeric MT5 login and its trading password. Check the values privately. Choose <b>Connect account</b> once.</li>
+          <li>Open <b>View connection</b>. If affiliation is rejected, read the highlighted reason and resolve it before continuing. An affiliation match alone does not verify the MT5 login.</li>
+          <li>In the owner window open <a href="{% url 'host-setup-requests' %}">Windows hosting → Account setup requests</a>. Find the exact customer and account. Check the assigned machine, if shown.</li>
+        </ol>
+        <p class="guide-note"><b>Waiting for setup</b> means the details were received. A one-account package can show zero slots left while the physical terminal is still waiting. Leave the registration in place.</p>
+        <a href="#server-check">Waiting or assigned? Find the Windows server →</a> · <a href="#verify">Connected? Verify the result →</a>
+      </section>
+      <section id="server-check">
+        <header><span>04</span><h2>Check the server before installing anything</h2></header>
+        <p class="guide-location">Main PC · Owner window</p>
+        <p>Open <a href="{% url 'hosting-overview' %}#servers">Windows hosting → Servers &amp; waiting customers</a>. Match the machine ID below the display name. Check each server separately. Use the assigned server if the account already has one.</p>
+        <form method="get" action="{% url 'hosting-guide' %}#server-check" class="guide-check">
+          <label for="guide-id">Machine ID</label>
+          <input id="guide-id" type="search" name="machine" value="{{ machine }}" placeholder="e.g. pc2" required maxlength="50" pattern="[a-zA-Z0-9\-]+" autocapitalize="none">
+          <button class="button primary" type="submit">Check saved status</button>
+        </form>
+        {% if machine %}
+        <div class="guide-result" role="status">
+          <strong>{% if host %}{{ host.label }} · {% if host.online %}Online{% else %}Offline{% endif %}{% else %}{{ machine }} · Not found{% endif %}</strong>
+          <p>{{ reason }}</p>
+          {% if host %}
+          <p><b>{{ counts.in_use }}/{{ host.capacity }}</b> in use · {{ counts.reserved }} reserved · {{ counts.available }} available · {{ counts.cleaning }} awaiting cleanup</p>
+          <p>Heartbeat · {% if host.heartbeat_at %}{{ host.heartbeat_at|utcstamp }} UTC{% else %}None yet{% endif %}</p>
+          <a href="{% url 'hosting-server' host.pk %}">Open server details ↗</a> ·
+          {% endif %}
+          <a href="#{{ step }}">{{ label }} ↓</a>
+          <small>Snapshot at {{ checked|utcstamp }} UTC. Run the check again for newer records. This lookup sends no commands.</small>
+        </div>
+        {% endif %}
+        <ul>
+          <li><b>No record</b> → <a href="#register-server">5 · Register the server</a>.</li>
+          <li><b>Registered, never paired</b> → <a href="#pair">6 · Install and pair</a>.</li>
+          <li><b>Enrolled, offline or disconnected</b> → <a href="#reconnect">7 · Restore the existing connection</a>.</li>
+          <li><b>Online</b> → <a href="#assign">8 · Check readiness and assignments</a>. Skip installation even if assignments are paused.</li>
+        </ul>
+      </section>
+      <section id="register-server">
+        <header><span>05</span><h2>Register a new Windows server</h2></header>
+        <p class="guide-location">Main PC · Owner window · New server only</p>
+        <p>If this machine ID already exists, <a href="#server-check">check that record first</a>. Registration creates a database record. The next step installs the software on Windows.</p>
+        <ol>
+          <li>Open <a href="{% url 'host-register' %}">Windows hosting → Register a Windows machine</a>.</li>
+          <li>Enter a unique lowercase <b>Machine identifier</b> such as <code>windows-node-2</code> and a recognizable <b>Display name</b>. Use <b>1 terminal slot</b> and <b>1 concurrent connection check</b> for a first test. Use the measured capacity for a production machine.</li>
+          <li>Choose <b>Register machine</b>. Confirm the machine ID appears in <a href="{% url 'host-pairing' %}">Worker pairing</a>.</li>
+        </ol>
+        <a href="#pair">Continue to pairing →</a>
+      </section>
+      <section id="pair">
+        <header><span>06</span><h2>Install and approve the worker</h2></header>
+        <p class="guide-location">New, unpaired Windows server only</p>
+        <p>One installation connects the server for all its future accounts. If it already says <b>Enrolled</b>, <a href="#reconnect">check connectivity</a> or <a href="#assign">continue with the online server</a>.</p>
+        {% if not gateway_host %}<p class="guide-note"><b>Check gateway configuration first.</b> No usable HTTPS gateway is configured for this workspace. Do not pair against an unrelated installation.</p>{% endif %}
+        <ol>
+          <li><b>Main PC · Owner</b> — Open <a href="{% url 'host-pairing' %}#remote-workers">Windows hosting → Worker pairing</a>. Find the matching machine. Select <b>Get setup command → Copy command</b>. If prompted to copy manually, press <kbd>Ctrl</kbd> + <kbd>C</kbd>. If the button is missing, verify the HTTPS gateway and published Windows release before proceeding.</li>
+          <li><b>Windows server</b> — Sign in as an administrator. Using the remote desktop clipboard or a secure connection, transfer the complete command. Open Start, search for <b>Windows PowerShell</b>, choose <b>Run as administrator → Yes</b>. Paste the single line and press <kbd>Enter</kbd> once. Keep the window open. Setup installs 64-bit Python 3.13 for all users if needed.</li>
+          <li><b>Windows server</b> — Wait for the setup code. If Windows reports an existing installation, stop and <a href="#reconnect">check that installation</a>. Do not delete folders, revoke the worker or register a duplicate.</li>
+          <li><b>Main PC · Owner</b> — Under the exact machine on <b>Worker pairing</b>, enter the code displayed on that Windows server. Select <b>Approve Windows worker</b> within ten minutes. Use a fresh setup session if the code expires before approval.</li>
+          <li><b>Windows server</b> — Wait for successful enrollment and startup. A closing window alone proves nothing. On the Main PC, confirm <b>Enrolled</b> and a new heartbeat. A first heartbeat can start allocation immediately.</li>
+        </ol>
+        <p class="guide-note">Generate the command in the environment that will own the server. A local gateway address usually works only on its LAN. For a hosted Windows VPS, use the production owner panel and its reachable HTTPS gateway.</p>
+        <a href="#assign">Heartbeat current? Skip to step 8 →</a> · <a href="#reconnect">No heartbeat? Continue to step 7 →</a>
+      </section>
+      <section id="reconnect">
+        <header><span>07</span><h2>Restore an existing connection</h2></header>
+        <p class="guide-location">Already paired · Offline or no response</p>
+        <ol>
+          <li><b>Main PC</b> — Open <a href="{% url 'hosting-overview' %}#servers">Windows servers</a> and select the matching name. Check the heartbeat and worker access. For a local installation, check its local services. For disabled or revoked access, resolve the owner’s access decision before proceeding.</li>
+          <li><b>Remote Windows server</b> — Confirm it is awake and online. Open Start → <b>Task Scheduler → Task Scheduler Library → TradeHum Remote Worker</b>. If stopped and access is authorized, right-click → <b>Run</b>. Leave a running task alone.</li>
+          <li>Open <b>Windows PowerShell</b> on that Windows server. Test the gateway used by this workspace.
+          {% if gateway_host %}<pre><code>Test-NetConnection -ComputerName '{{ gateway_host }}' -Port {{ gateway_port }}</code></pre>
+          Expect <code>TcpTestSucceeded : True</code>. This checks network reachability only. If false, check the network, gateway service and routing before retrying.
+          {% else %}Confirm the gateway address with the owner first. A gateway test command will appear here when the HTTPS address is configured.{% endif %}</li>
+          <li><b>Main PC</b> — Open the server again and choose <b>Check worker connection</b>. Wait up to two minutes for a new <b>Worker responded</b> timestamp. An older result does not confirm recovery.</li>
+        </ol>
+        <p class="guide-note">If the task is missing, the check expires or the server was wiped, stop here. Verify that the machine record, enrollment and assigned accounts belong to this installation. An offline server can still hold customer terminals.</p>
+        <a href="#assign">Fresh response received? Continue to step 8 →</a>
+      </section>
+      <section id="assign">
+        <header><span>08</span><h2>Check readiness and allow assignments</h2></header>
+        <p class="guide-location">Main PC · Owner window</p>
+        <ol>
+          <li>Open <a href="{% url 'hosting-overview' %}#servers">Servers &amp; waiting customers</a> → the intended server. For a remote worker choose <b>Check worker connection</b>. Look for a fresh <b>Worker responded</b>, a matching approved MT5 template and the expected running release.</li>
+          <li>{% if reference %}This workspace inherits compatible presets from <b>{{ reference }}</b>. Check that the expected broker is listed. If the template is missing or mismatched, review the reference and worker release before assigning customers.{% else %}If a reviewed broker preset is needed, open <a href="{% url 'host-pairing' %}">Worker pairing</a>, locate this machine, choose the compatible approved broker preset and select <b>Apply broker preset</b>. Do not proceed on a template mismatch.{% endif %}</li>
+          <li>If an update is needed on an <b>empty, paused</b> server, use <b>Worker software → Get update command → Copy command</b>. Run it on that server in administrator PowerShell. Keep the pairing. Check for a fresh response and <b>Up to date</b>. Schedule maintenance separately for an occupied server.</li>
+          <li>If you see <b>Resume new assignments</b>, the server is paused. Choose it once when ready. If you see <b>Pause new assignments</b>, leave it alone. Bookings are already enabled by the owner.</li>
+          <li>Open <a href="{% url 'host-setup-requests' %}">Account setup requests</a>. Match the email and label. Check <b>Assigned server</b> and click the account name for assignment history. If still waiting, check the customer’s <a href="{% url 'hosting-overview' %}#waiting-customers">slot allocation</a>, reservations, cleanup and compatible capacity before using <b>Retry setup</b> if offered.</li>
+        </ol>
+        <p class="guide-note">A new package needs enough space on one eligible server. Existing reservations count. When several servers qualify, the earliest registered eligible server takes priority. If the package cannot fit, review allocation before deliberately splitting it.</p>
+        <a href="#verify">Continue to the final checks →</a>
+      </section>
+      <section id="verify">
+        <header><span>09</span><h2>Verify the account, then check trading access</h2></header>
+        <p class="guide-location">Owner and customer · Separate results</p>
+        <ol>
+          <li><b>Owner</b> — In <a href="{% url 'host-setup-requests' %}">Account setup requests</a>, choose <b>All statuses</b>. Verify <b>Connected</b> for the exact account. Open {% if host %}<a href="{% url 'hosting-server' host.pk %}">{{ host.label }}</a> if assigned here, or {% endif %}the assigned server in <a href="{% url 'hosting-overview' %}#servers">Windows servers</a>. Check <b>Terminals on this server</b>. Search by email and match the label.</li>
+          <li><b>Owner</b> — Run <b>Check worker connection</b> again. Check <b>Windows process</b> and the report time. <b>Open at … UTC</b> confirms a process at that check. A closed or missing report needs investigation if the terminal should be running. A past successful login alone cannot prove a process is running now.</li>
+          <li><b>Customer</b> — Open <b>Accounts → View connection</b>. Confirm the exact server and masked login. For a real Exness account look for both <b>Real MT5 login verified</b> and <b>Exness partner verified</b>. If sign-in failed, check the full login, exact server and trading password. Correct them once if necessary. A scheduled retry needs no duplicate registration.</li>
+          <li><b>Customer</b> — Read <b>Trading controls</b>. If account trading or Expert Advisor access is disabled, leave automation off. Check trading access with the broker. Use <b>Review MT5 permissions → Check permissions again</b> after resolving the restriction. Wait for the new verification time.</li>
+        </ol>
+        <details><summary>Why can MT5 be connected without a visible window?</summary>
+          <p>The worker can run MT5 in a background Windows session. To check locally, open administrator PowerShell on the assigned Windows server and run this read-only command.</p>
+          <pre><code>Get-CimInstance Win32_Process -Filter "Name = 'terminal64.exe'" | Select-Object ProcessId, SessionId, ExecutablePath | Format-List</code></pre>
+          <p>Match the executable path to the assigned terminal. An unrelated MT5 process proves nothing about this account. No rows means no matching process was observed at that instant.</p>
+        </details>
+        <p class="guide-note"><b>Stop the connection test here.</b> Setup, login, affiliation, trading permission and automation are separate checks. A verified login can still lack trading access. <b>Activate trading</b> can start real trading. Never use it to test connectivity.</p>
+        {% if sandbox and local_reset %}<a href="#repeat">Optional · Repeat on the paired server →</a>{% else %}<a href="#start">Back to start ↑</a>{% endif %}
+      </section>
+      {% if sandbox and local_reset %}
+      <section id="repeat">
+        <header><span>10</span><h2>Repeat with the same paired server</h2></header>
+        <p class="guide-location">Optional · Local Docker sandbox only</p>
+        <details><summary>Remove a disposable test profile and check automatic assignment</summary>
+          <p><b>Permanent deletion.</b> Use only for your own disposable tester with one simulated checkout, no real payment and no activation history. Close the customer’s private window. Keep PC2 online. Deleting a trading account alone can leave a package reservation.</p>
+          <ol>
+            <li>On Main PC open PowerShell in the project root used in step 1. Replace <code>tester@example.invalid</code> with the exact test address. Preview first.
+              <pre><code>docker compose exec -T web python web/manage.py reset_sandbox_customer tester@example.invalid</code></pre></li>
+            <li>Only if the preview identifies the intended customer and you want to erase it, use the same address with <code>--delete</code>.
+              <pre><code>docker compose exec -T web python web/manage.py reset_sandbox_customer tester@example.invalid --delete</code></pre></li>
+            <li>Wait for <b>Test customer removed</b>. If cleanup is pending, keep the worker online and check the server’s cleanup report. Stop on any eligibility error. Do not manually erase worker files.</li>
+            <li>Confirm <b>0/1</b> in use, zero reserved, zero cleanup and one available on the single-slot server. Leave assignments enabled. Keep other eligible servers full for this test.</li>
+            <li>Repeat <a href="#customer">step 2</a> with a new private window and add the new registration as a tester again. After settlement expect <b>0/1 in use · 1 reserved</b>. Complete <a href="#account">step 3</a>. Expect <b>1/1 in use · 0 reserved</b> after assignment. Go directly to <a href="#verify">step 9</a>. No new pairing command is needed.</li>
+          </ol>
+        </details>
+        <a href="#start">Back to start ↑</a>
+      </section>
+      {% endif %}
+    </div>
+  </div>
+</main>
+{% endblock %}

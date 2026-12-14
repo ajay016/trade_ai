@@ -4,6 +4,7 @@
 <header class="page-heading"><div><h1>Servers &amp; waiting customers</h1>
 <p>Workspace database <strong>{{ database_name }}</strong> · Checked {{ checked|date:"d M Y H:i:s T" }}</p></div>
 <div><a class="button" href="{{ request.get_full_path }}">Refresh status</a>
+<a class="button" href="{% url 'hosting-guide' %}">Connection guide</a>
 <a class="button primary" href="{% url 'host-pairing' %}">Connect a Windows server</a></div></header>
 {% for message in messages %}<p class="notice" role="status">{{ message }}</p>{% endfor %}
 <section class="capacity-summary" aria-label="Hosting totals"><div class="capacity-metrics">

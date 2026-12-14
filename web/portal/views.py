@@ -1576,6 +1576,12 @@ def account_automation(request,account_id):
             return JsonResponse({'message':account_message(message),'activated':action!='disable'})
         messages.success(request,account_message(message))
     except (ValidationError,ObjectDoesNotExist) as exc:
+        if action == 'activate' and getattr(exc, 'code', None) == 'verification_pending':
+            message = 'Trading was not activated. Check the latest MT5 verification status.'
+            if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+                return JsonResponse({'message':message, 'activated':False, 'verification_pending':True}, status=202)
+            messages.info(request, message)
+            return redirect('account-connection', account_id=account_id)
         message=' '.join(exc.messages) if isinstance(exc,ValidationError) else 'Account configuration unavailable.'
         if action in ('activate','resume') and re.fullmatch(r'[A-Z][A-Z0-9_]+',message):
             from .recovery_feedback import recovery_feedback

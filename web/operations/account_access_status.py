@@ -32,6 +32,16 @@ def access_status(account, *, at=None, viewer=None):
                       deadline=date_label(deadline), blocked=blocked, tone=tone, can_resume=not blocked)
         return result
 
+    def restricted(facts, *, pending=False):
+        title, detail = PERMISSION_MESSAGES[permission_error(facts)]
+        if pending:
+            detail += ' We’ll check again automatically before activation.'
+        else:
+            detail += ' Automation is off. You can check permissions again without starting trading.'
+        result.update(permission_restricted=True, pending_activation=pending, can_select=False)
+        return notice(title, detail, 'Review MT5 permissions',
+                      f'/accounts/{account.pk}/connection/#mt5-permissions', tone='warning')
+
     if access['code'] == 'ORIGINAL_PROFILE_RECOVERY':
         from trading.partner_verification import RECOVER_PROFILE
         return notice('Original profile recovery required', RECOVER_PROFILE)
@@ -70,9 +80,8 @@ def access_status(account, *, at=None, viewer=None):
             message = f"Choose which accounts will trade. Your package allows {access['slots']}. You can activate {remaining} more."
             facts = saved_permissions(account)
             if facts and facts.get('broker_trading_allowed') is False:
-                title, detail = PERMISSION_MESSAGES[permission_error(facts)]
-                notice(title, detail + ' Once access is enabled, choose Activate trading to check again.',
-                       'View connection', f'/accounts/{account.pk}/connection/', tone='warning')
+                result['unselected'] = True
+                return restricted(facts)
             else:
                 notice('Choose an account to activate', message, tone='warning')
         else:
@@ -156,13 +165,7 @@ def access_status(account, *, at=None, viewer=None):
         result.update(pending_activation=True, can_resume=False)
         return result
     if stopped and facts and facts.get('broker_trading_allowed') is False:
-        title, detail = PERMISSION_MESSAGES[permission_error(facts)]
-        retry = ('We’ll check your trading permissions again automatically.' if pending
-                 else 'Once access is enabled, choose Activate trading to check again.')
-        notice(title, f'{detail} {retry}', 'View connection', f'/accounts/{account.pk}/connection/',
-               blocked=bool(pending), tone='warning')
-        result.update(pending_activation=bool(pending), can_resume=False)
-        return result
+        return restricted(facts, pending=bool(pending))
     if stopped and pending:
         notice('Automatic activation pending', 'We’re checking your MT5 connection and trading permissions before activating your account.',
                'View connection', f'/accounts/{account.pk}/connection/', blocked=False, tone='warning')

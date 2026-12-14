@@ -1,3 +1,13 @@
+## 14 December · PC2 connected, account trading restricted
+
+This supersedes the earlier empty, paused PC2 snapshot. The owner can use [Windows hosting → Connection guide](http://127.0.0.1:8000/controllers/hosting/guide/?machine=pc2#server-check) in the local project. The page checks a single server ID and offers separate paths for registration, installation, reconnection, existing servers and verified accounts. Production has no local sandbox reset instructions. No new pairing is needed for this PC2.
+
+On 14 December, Dhaka time, the paired worker responded at 22:02:57 with an open process for the assigned account. Agent 1.2, the approved template and the published release matched. At 22:11:50 the main machine had 3/3 slots in use and PC2 had 1/1 with none reserved or cleaning. The setup request was connected and affiliation verified. The last successful login at 22:11:05 recorded account trading false and Expert Advisor permission true. No activation or execution command was recorded for this account. The read-only worker and login result cannot establish why MT5 withheld trading permission. Earlier intermittent ENROLLMENT_CHECK_FAILED results were followed by success. The worker currently returns this generic code for several possible exceptions. Investigation of those exceptions and confirmation of the broker restriction remain open.
+
+The previous card offered activation despite a saved restriction and retained a remote check as an error after completion. Restricted stopped accounts now offer a read-only permission review, with separate account and EA flags on the connection page. A deferred check does not confirm activation. The current customer list, connection and owner guide rendered successfully against local data. No real activation, customer deletion, credential change, new installation, live order or production deployment was performed.
+
+The initial deferred-check fixture lacked a package and the initial guide fixtures shared a blank email. Both were fixed and rerun. The final focused runs passed 72 Django and browser cases plus 13 paid-package and billing cases. Commands and the current manual steps are in [project commands](project_commands.md). No full product suite was run in this change.
+
 ## 14 December · Deployment Phase 3 · PC2 read-only retest passed
 
 Use the [current two-pass procedure](project_commands.md#14-december--pc2-repeatable-customer-test). Earlier installation and failure notes below describe previous states.

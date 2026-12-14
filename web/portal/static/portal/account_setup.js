@@ -463,7 +463,7 @@ document.addEventListener('submit', async event => {
       button.textContent='Recovery requested';
     }
     feedback.textContent=result.message;
-    if (action==='activate') feedback.dataset.activating='true';
+    if (action==='activate') feedback.dataset.activating=result.verification_pending?'checking':'true';
   } catch(error) {
     if(action==='resume') {
       delete form.dataset.followRecovery;
@@ -658,7 +658,8 @@ async function readAutomationCards(fastOnly) {
       const waitingForFeed=['Waiting for Telegram publisher','Waiting for signal feed'].includes(data.state);
       const ready=data.state==='Listening for signals';
       const feedback=scope.querySelector('.automation-feedback');
-      if (feedback.dataset.activating && (ready || (!starting && !notice.pending_activation && !recovering))) {
+      if (feedback.dataset.activating && (feedback.dataset.activating==='checking' ||
+          ready || (!starting && !notice.pending_activation && !recovering))) {
         feedback.textContent='';
         delete feedback.dataset.activating;
       }
@@ -734,6 +735,7 @@ async function readAutomationCards(fastOnly) {
       }
       const button=scope.querySelector('form[data-account-automation] button');
       if (button && button.form.dataset.busy!=='true') {
+        button.form.hidden=Boolean(!data.activated && notice.permission_restricted);
         button.disabled=!data.activated && notice.blocked && notice.can_resume===false && !notice.can_select;
         button.classList.toggle('primary',!data.activated);
         button.value=data.activated?'disable':'activate';

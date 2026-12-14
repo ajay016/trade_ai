@@ -1,0 +1,69 @@
+.app .workspace main.hosting-guide {
+  width:min(100%,72rem); margin-inline:auto; min-width:0; color:var(--desk-ink);
+  --guide-gap:clamp(1rem,2.2vw,1.75rem);
+}
+.hosting-guide :is(section,header)[id] {scroll-margin-top:7rem}
+.hosting-guide .guide-intro {
+  padding:var(--guide-gap); border-radius:18px; color:#f1eedb;
+  background:linear-gradient(112deg,#111315,#25282b);
+}
+.hosting-guide .guide-intro>span,.hosting-guide .guide-location,.hosting-guide .guide-index strong {
+  font-size:.74rem; letter-spacing:.075em; text-transform:uppercase; font-weight:750;
+}
+.hosting-guide .guide-intro>span,.hosting-guide .guide-intro a b {color:#cdf22b}
+.hosting-guide .guide-intro h1 {color:inherit; margin:.35rem 0; font-size:clamp(1.6rem,3vw,2.15rem); line-height:1.15}
+.hosting-guide .guide-intro p {margin:0; color:#dbddcf; line-height:1.55}
+.guide-intro nav {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.55rem; margin-top:1.3rem}
+.hosting-guide .guide-intro a {
+  display:flex; justify-content:space-between; align-items:center; gap:.5rem; color:#f6f6ec;
+  padding:.75rem .9rem; background:#ffffff0a; border:1px solid #ffffff36;
+  border-radius:10px; text-decoration:none; font-weight:600; font-size:.92rem;
+}
+.hosting-guide .guide-intro a b {white-space:nowrap}
+.hosting-guide .guide-intro a:hover {background:#ffffff20; border-color:#cdf22b}
+.guide-layout {display:grid; grid-template-columns:15rem minmax(0,1fr); gap:var(--guide-gap); margin-top:var(--guide-gap); align-items:start}
+.guide-index {position:sticky; top:6rem; max-height:calc(100dvh - 7rem); overflow:auto; display:grid; padding:.35rem}
+.guide-index strong {color:var(--desk-muted); padding:.45rem .6rem}
+.guide-index a+strong {margin-top:.8rem; border-top:1px solid var(--desk-line); padding-top:1.1rem}
+.hosting-guide .guide-index a {color:var(--desk-ink); font-size:.9rem; padding:.55rem .6rem; text-decoration:none; border-radius:8px}
+.hosting-guide .guide-index a:hover {background:var(--desk-control)}
+.guide-steps {min-width:0; display:grid; grid-template-columns:minmax(0,1fr); gap:1rem}
+.guide-steps section {
+  padding:var(--guide-gap); border-radius:16px; border:1px solid var(--desk-line); background:var(--desk-surface);
+  font-size:1rem; line-height:1.6; overflow-wrap:anywhere; min-width:0;
+}
+.guide-steps section:target {outline:2px solid var(--desk-accent);outline-offset:1px}
+.guide-steps header {display:flex; align-items:center; gap:.8rem}
+.guide-steps header span {display:grid; place-content:center; min-width:2.4rem; height:2.4rem; background:#181a1c; color:#cdf22b; border-radius:11px; font-weight:750}
+.hosting-guide .guide-steps h2 {margin:0; font-size:clamp(1.15rem,2vw,1.45rem); line-height:1.25; color:inherit}
+.hosting-guide .guide-steps .guide-location {color:var(--desk-accent-ink);margin:.8rem 0}
+.hosting-guide .guide-steps p {margin-block:.85rem}
+.guide-steps :is(ol,ul) {margin:1rem 0;padding-left:1.4rem}
+.guide-steps li {padding-left:.25rem; margin:.7rem 0}
+.guide-steps li::marker {font-weight:700; color:var(--desk-accent-ink)}
+.hosting-guide .guide-steps a {color:var(--desk-accent-ink); text-decoration:underline; text-underline-offset:3px; font-weight:650}
+.guide-steps .guide-note,.guide-steps .guide-result {
+  margin:1rem 0; padding:1rem; border-radius:10px; background:var(--desk-canvas);
+  border-left:4px solid var(--desk-accent);
+}
+.guide-steps .guide-result p {margin:.4rem 0}
+.guide-steps .guide-result small {display:block; color:var(--desk-muted); margin-top:.6rem}
+.guide-steps details {margin-block:1rem; padding:.9rem; border:1px solid var(--desk-line); border-radius:12px}
+.guide-steps summary {font-weight:650; cursor:pointer}
+.guide-steps pre {white-space:pre-wrap; overflow-wrap:anywhere; background:#1a1d1f; color:#f4f5e5; padding:1rem; border-radius:10px; font-size:.9rem}
+.guide-steps code {white-space:inherit; color:inherit; background:transparent}
+.guide-check {display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.5rem; align-items:end; margin:1rem 0}
+.guide-check label {grid-column:1/-1; font-weight:650}
+.guide-check input {width:100%; min-width:0; height:42px}
+@media (max-width:1120px) {
+  .guide-layout {grid-template-columns:minmax(0,1fr)}
+  .guide-index {position:static; display:flex; flex-wrap:wrap; max-height:none; padding:0}
+  .guide-index strong {display:none}
+  .guide-intro nav {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:640px) {
+  .guide-intro nav,.guide-check {grid-template-columns:minmax(0,1fr)}
+  .guide-index {display:none}
+  .hosting-guide .guide-steps section {font-size:.94rem}
+  .guide-steps :is(ol,ul) {padding-left:1.1rem}
+}

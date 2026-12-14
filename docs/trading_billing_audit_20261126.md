@@ -1,3 +1,9 @@
+## 14 December · Activation feedback for verified logins
+
+Reviewed the three customer surfaces that render trading controls (directory, detail and MT5 connection). Both available-package choices and already-covered stopped accounts must withhold activation when the recorded MT5 permission check is negative. The existing connection form performs a read-only recheck. An already-pending paid choice retains the ability to cancel. Eligibility checks, payment amounts, activation grants and scheduled jobs are unchanged.
+
+Reviewed the web action, billing activation, billing account-choice retry and account automation CLI. Only the web action translates the typed pending validation failure into a 202 response with activation false. A pending read cannot count as an activated account. The other callers retain exception handling and rollback. The scripted demo harness still uses the same API. Regression coverage is listed in [project commands](project_commands.md). A real trading authorization and order were outside this check.
+
 ## 13 December · Local development scheduler
 
 | Rule | Enforcement | Remaining acceptance |

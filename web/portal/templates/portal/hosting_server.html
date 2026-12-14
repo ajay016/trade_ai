@@ -2,7 +2,8 @@
 {% block page_styles %}{{ block.super }}<link rel="stylesheet" href="{% static 'portal/hosting_capacity.css' %}?v=checks3"><script defer src="{% static 'portal/worker_check.js' %}?v=3"></script><script defer src="{% static 'portal/remote_host.js' %}?v=2"></script>{% endblock %}
 {% block panel_body %}<main id="content" class="capacity-page">
 <header class="page-heading"><div><a href="{% url 'hosting-overview' %}#servers">Windows servers</a><h1>{{ host.label }}</h1><p>{{ host.name }} · {{ status }}</p></div>
-<a class="button" href="{% url 'host-setup' %}?machine={{ host.name|urlencode }}#section-machines">Edit terminal limit</a></header>
+<div><a class="button" href="{% url 'hosting-guide' %}?machine={{ host.name|urlencode }}#server-check">Connection guide</a>
+<a class="button" href="{% url 'host-setup' %}?machine={{ host.name|urlencode }}#section-machines">Edit terminal limit</a></div></header>
 {% for message in messages %}<p class="notice" role="status">{{ message }}</p>{% endfor %}
 <section class="capacity-summary"><div class="capacity-metrics">
 <div><span>In use</span><strong>{{ counts.in_use }}</strong></div><div><span>Reserved</span><strong>{{ counts.reserved }}</strong></div>

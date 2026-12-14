@@ -256,9 +256,11 @@ class BillingBrowserTests(StaticLiveServerTestCase):
             notice = page.locator('.broker-card [data-account-access]')
             for width in (390, 768, 1440):
                 page.set_viewport_size({'width':width, 'height':900})
-                expect(notice).to_contain_text('MT5 has disabled trading for this login.')
+                expect(notice).to_contain_text('Account trading is disabled in MT5')
                 expect(notice).to_contain_text('Expert Advisor permission is on')
-                expect(notice.get_by_role('link', name='View connection')).to_be_visible()
+                expect(notice.get_by_role('link', name='Review MT5 permissions')).to_be_visible()
+                expect(page.locator('.broker-card [data-account-health]')).to_be_hidden()
+                expect(page.get_by_role('button', name='Activate trading', exact=True)).to_have_count(0)
                 self.assertLessEqual(page.evaluate('document.documentElement.scrollWidth'), width+1)
             self.db(lambda: BrokerEnrollment.objects.filter(account=account).update(capabilities={'broker_trading_allowed':True}))
             page.reload()
