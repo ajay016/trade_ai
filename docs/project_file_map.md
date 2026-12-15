@@ -1,3 +1,10 @@
+## 16 December · Phase 3 and 8.6g · Follow-up checks on Windows
+
+- `web/operations/terminal_desktop.py` selects the private desktop for a managed terminal. A single-use helper launches on the matching desktop before importing MT5. It sends input and output over inherited pipes and limits child runtime. Existing terminals without a dedicated desktop retain their original behavior.
+- `web/operations/enrollment_probe.py` validates the requested account against the job and path. `web/operations/remote_agent.py` uses this helper for the three follow-up actions of verification, observation and report capture. An accepted heartbeat clears the previous observation error. The worker sends bounded diagnostic codes only when challenged.
+- `web/operations/server_health.py` validates optional diagnostics against assignments for this host. Older agent replies are accepted. This changes the signed worker endpoint. It adds no fields to customer responses or trading authorization. The owner server check, account connection and report pages still read the existing database records. No schema, fee, scheduling or order rules changed.
+- `web/operations/test_terminal_desktop.py` verifies real Windows desktop separation and private pipe handoff with synthetic input. `web/operations/test_remote_hosts.py` covers scoped diagnostics, rejection of arbitrary text and clearing after success. Production acceptance requires fresh observations and advancing reports from both authenticated demos.
+
 ## 16 December · Paired login retries and broker report collection
 
 - `web/operations/enrollment.py` owns the account-level pause and resume transition, worker lease invalidation, permission checks and enrollment audit events. `web/operations/management/commands/product_enrollment.py` and `web/portal/views.py` call the same service. Existing verified, transferred, deleting and active trading accounts cannot enter the new retry state.

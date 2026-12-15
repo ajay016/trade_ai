@@ -1,3 +1,19 @@
+## 16 December · Phase 3 and 8.6g · Check reporting after a Windows worker update
+
+1. Sign in as the owner. Open [Windows hosting → Account setup requests](https://tradehum.com/controllers/hosting/requests/) and check both saved demos. Keep trading off. For a paired host use the matching **update**, without repeating first-time pairing. Leave the two existing accounts and their passwords in place.
+2. For this read-only two-demo test use only the new handoff files. Copy `TradeHum-Worker-1.4.zip` onto the enrolled Windows server desktop. Keep the original name and leave it zipped. Open **Windows PowerShell → Run as administrator → Yes** on that VPS. Paste the complete contents of `TradeHum-Update-Worker-1.4.txt` once and press Enter. This checks the host, package digest and running task, stages the release for the enrolled machine and restarts that task. An error or rollback means stop and inspect the result before proceeding. Never use this machine-specific command for another server.
+3. Request a fresh worker check under Windows hosting. Expect **Agent 1.4**, the approved build, the running release matching the published release and **two** distinct open terminals. Check [Accounts](https://tradehum.com/accounts/) for both login results. If a retry was already scheduled, allow the displayed retry time to pass. Keep the same credentials unless the broker actually rejects them.
+4. For each demo, open **Reports**. Confirm a new timestamp after restart, followed by another independent observation and advancing coverage through the next periodic login check. Flat positions or no new deals can be valid. A stale timestamp with an open terminal needs investigation. A worker heartbeat alone is insufficient. Verify unique deal IDs, continuous windows, cash flows and net totals. Keep capacity at two until both pass.
+5. Developer verification from the repository root in VS Code, with the disposable project PostgreSQL cluster running on port 55438 and the project Python environments installed. The first run checks worker and host behavior. The second adds reporting, lifecycle, gateway and selected browser tests. The shell variable points to the signed credential-free MT5 test template. Only run this second command with that file present.
+
+```powershell
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py operations.test_remote_hosts operations.test_worker_release operations.test_terminal_desktop --parallel 1 -v 1
+$env:SIGNALDESK_TEST_MT5_BASE = (Resolve-Path 'data/product_platform/capacity-test/build/runtime/base/terminal64.exe').Path
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py operations.test_enrollment operations.test_remote_hosts operations.test_provisioning portal.test_local_tunnel worker_gateway reporting portal.test_browser.TemplateBrowserTests.test_customer_account_cards_lot_rules_and_delete portal.test_browser.TemplateBrowserTests.test_delete_confirmation_and_validation_use_translucent_scarlet portal.test_browser.TemplateBrowserTests.test_remote_lookup_failure_and_success_refresh_without_activation portal.test_browser.TemplateBrowserTests.test_remote_registration_follows_login_and_partner_until_closed portal.test_browser.TemplateBrowserTests.test_owner_retry_can_be_paused_edited_resumed_and_removed operations.test_terminal_desktop operations.test_existing_enrollment operations.test_terminal_activation operations.test_terminal_cleanup operations.test_terminal_profile operations.test_terminal_update_recovery operations.test_host_transfer operations.test_worker_release --parallel 1 -v 1
+```
+
+Expect `OK` and disposal of the isolated test database. These tests cannot confirm a broker session on the VPS.
+
 ## 16 December · Phase 3 and 8.6g · Retry controls and paired reporting
 
 ### Check an existing account
