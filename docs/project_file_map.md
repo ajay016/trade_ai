@@ -1,3 +1,7 @@
+## 16 December · Phase 3 and 8.6g · Two-demo production verification
+
+The signed worker channel in `web/operations/remote_hosts.py`, periodic login checks in `web/operations/enrollment.py`, import in `web/reporting/remote.py` and accounting audit in `web/reporting/reconciliation.py` passed the two-demo read-only test. Verified the owner Accounts view and both filtered report views in Chrome. `web/operations/capacity.py` denied overflow and selected the expected machine in a rollback-only test. `web/operations/host_setup.py` raised the actual limit to three for the next demo. No application code or schema changes in this verification step.
+
 ## 16 December · Phase 3 and 8.6g · Follow-up checks on Windows
 
 - `web/operations/terminal_desktop.py` selects the private desktop for a managed terminal. A single-use helper launches on the matching desktop before importing MT5. It sends input and output over inherited pipes and limits child runtime. Existing terminals without a dedicated desktop retain their original behavior.

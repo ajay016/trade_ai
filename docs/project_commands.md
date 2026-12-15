@@ -1,3 +1,25 @@
+## 16 December · Phase 3 and 8.6g · Third demo on an already paired host
+
+**Current state** · Worker 1.4 and the two-demo recovery check passed. The limit is already three. Skip the installation, update and resize commands for this test.
+
+1. Open [Windows terminal limits](https://tradehum.com/controllers/hosts/). Expect **2/3 in use**, one available and no cleanup. If the host is offline or already full, check [Account setup requests](https://tradehum.com/controllers/hosting/requests/) before adding another demo.
+2. Under the owner login open [Accounts](https://tradehum.com/accounts/) → **Add account**. Use a different Exness MT5 demo with its own login and assigned demo server. Enter its password only in TradeHum. Save once. Keep **Activate trading** off.
+3. Verify automatic placement on the existing server and **3/3 in use**. Confirm all three cards reach **Demo login verified**. Use each **Reports** link to verify the filter and broker rows. Check repeated captures, daily coverage and two scheduled rechecks per demo. For a recovery test confirm fresh observation and reporting timestamps after restart.
+4. Reserve cleanup testing for a demo specifically designated for deletion. Confirm its process and managed files disappear, the slot returns and the other reports continue. Do not delete either baseline demo.
+
+Optional Linux equivalents from `/opt/tradehum/web` follow. Replace OWNER, HOST_NAME and ACCOUNT_UUID with the operator, paired host name and TradeHum account UUID. Replace the dates with ISO timestamps including UTC offset inside the collected interval.
+
+```sh
+cd /opt/tradehum/web
+source /opt/tradehum/.venv/bin/activate
+python manage.py product_host_setup list --owner OWNER
+python manage.py product_host_setup check-worker --owner OWNER --name HOST_NAME
+python manage.py product_enrollment status --user OWNER --account ACCOUNT_UUID
+python manage.py product_report_audit --account ACCOUNT_UUID --start START_ISO --end END_ISO
+```
+
+A worker check queues a signed response. Verify it in Windows hosting. Expect `COVERED_ACCOUNTING_MATCHED` and no gaps for the audited period. A cash flow is separate from a trade.
+
 ## 16 December · Phase 3 and 8.6g · Check reporting after a Windows worker update
 
 1. Sign in as the owner. Open [Windows hosting → Account setup requests](https://tradehum.com/controllers/hosting/requests/) and check both saved demos. Keep trading off. For a paired host use the matching **update**, without repeating first-time pairing. Leave the two existing accounts and their passwords in place.

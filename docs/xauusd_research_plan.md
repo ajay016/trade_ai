@@ -3,8 +3,9 @@
 - [x] Confirm the paired Windows host ran 1.3. Preserve both demo identities. Check pause and resume on the failed attempt, rebuild the previously unverified partial installation, and distinguish first login from continued observations.
 - [x] Reconcile the first demo's read-only snapshots against stored deals, sums and coverage. The second demo verified once on unchanged credentials but subsequent checks failed. Treat both open processes as inventory evidence only.
 - [x] Deploy Linux support for bounded health diagnostics and publish 1.4. Verify the host-specific update archive and prove desktop handoff on Windows in isolation.
-- [ ] Confirm the enrolled host is running 1.4. Require new observations, at least two successful report captures on each demo, and continued reporting through the next periodic login check. Check recovery again and verify a separately designated disposable account can be removed cleanly.
-- [ ] Expand connected-account load only after this gate. Database concurrency and unauthenticated terminal tests give no production MT5 capacity estimate. Leave the host at two slots and trading disabled.
+- [x] Confirm the running 1.4 release, both signed observations, two scheduled logins per demo, continuing report coverage and recovery after restarting the gateway. Verify both filtered histories in Chrome.
+- [x] Reject overflow at two and roll back a successful third reservation. Increase the actual test limit to three with one concurrent check and trading disabled.
+- [ ] Add a third distinct owner demo, verify automatic placement, resource use, recovery and continued reports for all three. Test cleanup only with a designated disposable demo. Higher connected loads and a safe production ceiling remain unverified.
 
 ## 16 December · Phase 3 / 8.6g two-demo acceptance
 
