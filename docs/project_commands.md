@@ -1,3 +1,50 @@
+## 16 December · Phase 3 and 8.6g · Retry controls and paired reporting
+
+### Check an existing account
+
+1. Open **Accounts → Review connection** for the demo with a scheduled retry. **Stop automatic checks** prevents new checks. A check already in progress may finish on Windows, but Linux rejects its late result. Pausing retains the reservation and stops neither the shared Windows agent nor another account.
+2. Use **Resume verification** to keep the existing credentials. If you actually need to correct the saved password, open **Update MT5 credentials**, confirm the full numeric login and save the new trading password. This replaces TradeHum's saved credential and resumes verification. It does not change the password at the broker.
+3. For an account you intend to remove, choose **Delete account**, enter the exact displayed account name and select **Permanently delete account**. Login verification is not required. Watch the account disappear and confirm Windows acknowledges cleanup before counting the slot as free. Leave the two test demos intact for the next acceptance check.
+
+On the Linux host in `/opt/tradehum/web` use the TradeHum virtual environment. The UUID is the TradeHum account identifier from the connection URL. Use the authorized operator username. Choose just the action you need.
+
+```sh
+cd /opt/tradehum/web
+source /opt/tradehum/.venv/bin/activate
+python manage.py product_enrollment status --user OWNER --account ACCOUNT_UUID
+python manage.py product_enrollment pause-verification --user OWNER --account ACCOUNT_UUID
+python manage.py product_enrollment resume-verification --user OWNER --account ACCOUNT_UUID
+python manage.py product_enrollment enroll --user OWNER --account ACCOUNT_UUID
+```
+
+Pausing returns `VERIFICATION_PAUSED`. Resuming returns `REMOTE_VERIFICATION_PENDING`. The enroll action prompts privately. An ineligible or already verified account rejects the pause. These actions never request an order.
+
+### Update the already paired read-only demo host
+
+1. Confirm that only the two designated demo accounts are assigned, trading is off, and no deployment, deletion, transfer or active trading session is underway. Use the existing pairing. Do not generate a new enrollment code.
+2. Copy the **host-specific** verified update kit to that Windows VPS desktop. The kit and its checksum must correspond to the approved release. The one-off update block supplied with the kit checks the VPS name, administrator rights, archive digest, host identifier and staged generation before restarting the existing task. It cannot be reused for a different host.
+3. On that VPS open Windows PowerShell as Administrator. Paste the entire supplied update block once. The ordinary `Update-Worker.ps1` stage alone takes effect on the next worker start. The supplied block also restarts **TradeHum Remote Worker** for this read-only two-demo test. Do not use the empty-host activation switch here.
+4. In **Windows hosting**, request a fresh worker check. Confirm agent 1.3, running release matching the published digest and two distinct open account terminals. A running scheduled task by itself cannot prove which generation passed its startup check. An old reported version or rollback means the update has not been verified.
+5. Confirm both **Demo login verified** badges, advancing read-only observations and per-account report snapshots with advancing coverage. A recent heartbeat by itself does not establish reporting. If checks were paused, resume only the pending demo. If startup fails again, record the new result and inspect the assigned journal. Keep capacity at two. Do not infer the safe terminal limit from queue tests.
+
+### Reproduce the local regression checks
+
+Open `trade_ai` in VS Code, select `web\.venv\Scripts\python.exe` and open PowerShell in the repository root. Use the existing isolated test database configuration. These commands do not require changes to production settings. The optional terminal cleanup test needs the existing credential-free capacity-test base.
+
+```powershell
+.\web\.venv\Scripts\python.exe web/scripts/local_postgres.py start --bin 'E:\Software\PostgreSQL18\bin'
+$env:SIGNALDESK_TEST_MT5_BASE = (Resolve-Path 'data/product_platform/capacity-test/build/runtime/base/terminal64.exe').Path
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py operations.test_enrollment operations.test_remote_hosts operations.test_provisioning portal.test_local_tunnel worker_gateway reporting portal.test_browser.TemplateBrowserTests.test_customer_account_cards_lot_rules_and_delete portal.test_browser.TemplateBrowserTests.test_delete_confirmation_and_validation_use_translucent_scarlet portal.test_browser.TemplateBrowserTests.test_remote_lookup_failure_and_success_refresh_without_activation portal.test_browser.TemplateBrowserTests.test_remote_registration_follows_login_and_partner_until_closed portal.test_browser.TemplateBrowserTests.test_owner_retry_can_be_paused_edited_resumed_and_removed operations.test_terminal_desktop operations.test_existing_enrollment operations.test_terminal_activation operations.test_terminal_cleanup operations.test_terminal_profile operations.test_terminal_update_recovery operations.test_host_transfer operations.test_worker_release --parallel 1 -v 1
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py reporting.test_broker_import reporting.test_history_clock --parallel 1 -v 1
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py operations.test_remote_hosts operations.test_enrollment --parallel 1 -v 1
+```
+
+The temporary environment variable points at the test executable for the process cleanup check. Expect Django to print `OK` and destroy the temporary database. The first run covers Chromium, Windows desktops, cleanup, the gateway and reporting. The focused runs cover command fixtures, the new CLI and account isolation. Stop the local cluster only if you started it and nobody else needs it.
+
+```powershell
+.\web\.venv\Scripts\python.exe web/scripts/local_postgres.py stop --bin 'E:\Software\PostgreSQL18\bin'
+```
+
 ## 15 December · Phase 3 and 8.6g Windows VPS capacity check
 
 ### Standalone Windows test

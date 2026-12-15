@@ -1,3 +1,7 @@
+## 16 December · Phase 3 / 8.6g two-demo acceptance
+
+Keep the production Windows host at two slots with one simultaneous verification. The first demo has fresh read-only observations. The second previously stopped at terminal startup. Confirm separate running terminals and broker snapshots on the updated worker before testing a restart, isolated test-account removal or additional load. Keep order execution, payments and customer messages out of the test. Allocation contention measurements exercise PostgreSQL capacity only. This work supplies no strategy or trading performance evidence.
+
 ## 16 December · Phase 3 / 8.6g production preparation
 
 **Local PC** · Tested Windows bootstrap and recovery with fixtures and a disposable portable MT5 terminal. The authenticated production worker is a separate acceptance check.
