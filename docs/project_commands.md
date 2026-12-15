@@ -27,9 +27,14 @@ In the detailed `samples.csv`, `mt5_pct` and `worker_pct` use elapsed CPU time f
 
 The tool stops the ramp on process failure, sustained CPU above 90% for eight samples, free RAM below the larger of 2 GiB and 20%, or less than 8 GiB free disk. Stage limits are p95 CPU above 80%, free RAM below 25%, or a burst above 3 seconds. These are protective limits for the experiment. Do not use the last row as the production slot limit.
 
-### Deployment checks still required after the standalone run
+### Deployment checks after the standalone run
 
-**15 December preflight** · The website and scheduler are available. The gateway is disabled. There is no installed gateway service or published server release yet. The Windows capacity test runs independently of pairing. Open the [owner connection guide](https://tradehum.com/controllers/hosting/guide/) after signing in. Until an approved gateway and release exist, leave production assignments off.
+**16 December, Dhaka time** · The production gateway and release are installed. The first Windows server is registered and paused at one slot. Never run the initial publication again to fix a missing heartbeat. The standalone Windows measurement kit is independent of pairing.
+
+1. Open [Windows servers](https://tradehum.com/controllers/hosting/#servers) as owner. Select the machine name. If already enrolled, check its heartbeat and choose **Check worker connection**. For an existing offline installation check the scheduled task and the restricted gateway route before considering reinstallation.
+2. For the registered but unenrolled VPS, open [Worker pairing](https://tradehum.com/controllers/hosts/pairing/#remote-workers) on the main PC. Use **Get setup command → Copy command**. Inside that VPS run the complete command once in administrator Windows PowerShell. Enter its current code under the correct server and choose **Approve Windows worker** within ten minutes.
+3. Check for a new authenticated heartbeat and the running release. On the first server verify the approved MetaQuotes signature, executable hash and size against the reviewed archive. See [operator commands](remote_windows_phase2.md) for the initial template approval. Require a fresh **Worker responded** result, **Matches approved template** and **Up to date**. Keep admission paused until the test queue is isolated. Pairing requires no customer, broker login or payment.
+4. For another VPS, restrict both the Linux firewall and the worker Nginx listener to include that server's verified source IP before pairing. Use a new machine identifier. Retain the existing gateway key and never copy worker state between servers.
 
 For a read-only verification in PuTTY on Linux, use the root prompt and run these commands. The first displays the deployed revision and the installed services. The two checks run under the existing service account, using the confirmed production settings link and a read-only database session. They must exit successfully. The last command shows the application queue consumers and counts.
 
@@ -38,6 +43,8 @@ cd /opt/tradehum/web
 git rev-parse --short HEAD
 systemctl list-unit-files 'tradehum*' --no-pager
 systemctl list-units --type=service --state=running 'tradehum*' --no-pager
+systemctl is-active tradehum_worker_gateway
+curl -q --noproxy '*' --resolve tradehum.com:18445:127.0.0.1 -fsS -o /dev/null -w 'Installer HTTP %{http_code}\n' https://tradehum.com:18445/setup/windows/
 runuser -u tradehum -- env PGOPTIONS='-c default_transaction_read_only=on' /opt/tradehum/.venv/bin/python -B manage.py migrate --check && echo 'Migrations current'
 runuser -u tradehum -- env PGOPTIONS='-c default_transaction_read_only=on' /opt/tradehum/.venv/bin/python -B manage.py check --deploy
 rabbitmqctl -q list_queues -p tradehum name consumers messages_ready messages_unacknowledged

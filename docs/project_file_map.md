@@ -1,3 +1,9 @@
+## 16 December · Phase 3 production pairing
+
+- [Deployment and owner actions](project_commands.md#deployment-checks-after-the-standalone-run). The production service definition comes from `deploy/linux/tradehum_worker_gateway.service`. It runs `deploy/central.py gateway` on loopback. Nginx terminates TLS on the restricted listener and forwards the original hostname and HTTPS scheme. The firewall, certificate, runtime configuration, keys and published release remain outside Git.
+- `web/operations/worker_release.py` builds the verified installer. `web/operations/Setup.ps1` and `worker_download.py` run the Windows bootstrap. `web/operations/remote_hosts.py` handles approval and authenticated sync. `web/operations/server_health.py` records the fresh challenge result. A configured release and an empty host record alone cannot establish a worker heartbeat or MT5 capacity.
+- [Verification status](current_project_handoff.md). No changes to application behavior, database schema or broker execution policy.
+
 ## 15 December · Windows sizing experiment
 
 - The two local result folders under ignored `data/product_platform/capacity-test/vps-evidence-20261215` contain CSV evidence and standalone reports. The detailed report is `Results-20261215-181430/report.html`. The short-lived test fixture is recreated on each burst. CPU outside the monitored child processes is an aggregate. [Preflight and test interpretation](current_project_handoff.md).

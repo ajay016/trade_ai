@@ -1,3 +1,11 @@
+## 16 December · Phase 3 / 8.6g production preparation
+
+**Local PC** · Tested Windows bootstrap and recovery with fixtures and a disposable portable MT5 terminal. The authenticated production worker is a separate acceptance check.
+
+**Live server** · The production gateway is deployed. A one-slot server record is paused pending controlled admission. Keep real execution and live signals off. [Current evidence](current_project_handoff.md) separates gateway throughput, synthetic PostgreSQL queue tests and sustained authenticated MT5 capacity. The latter still needs connected accounts and Windows resource measurements.
+
+**Payment + email** · Verified the existing partner and sandbox configuration through read-only provider requests. No charge, order or customer communication is needed for pairing.
+
 ## 15 December · Phase 3 / 8.6g capacity evidence
 
 **Local PC** · The portable [Windows measurement kit](project_commands.md) separates simultaneous synthetic XAUUSD entry handling from the cost of opening MT5 terminals. No account is authenticated by this kit.
