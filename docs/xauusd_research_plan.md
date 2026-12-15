@@ -1,3 +1,9 @@
+## 16 December · Phase 3 and 8.6g · Three-terminal acceptance
+
+- [x] Confirm three distinct read-only Exness demos on worker 1.4 with two successful scheduled rechecks each and subsequent snapshots. Match coverage, cash flows, individual and combined reports, and in-memory CSV output. Actual trade history remains untested.
+- [x] Verify automatic recovery across a controlled gateway restart. Check bounded parallel reads, Windows process count, resource samples, full-capacity refusal and rollback of a fourth reservation. Raise the actual test limit to four while retaining one concurrent check.
+- [ ] Add a fourth distinct owner demo and repeat these checks. Establish sustained production capacity with connected accounts in increments. Do not extrapolate a maximum from three quiet terminals. Test cleanup separately with a designated disposable demo. Keep trading disabled.
+
 ## 16 December · Phase 3 and 8.6g · Two-terminal acceptance
 
 - [x] Confirm the paired Windows host ran 1.3. Preserve both demo identities. Check pause and resume on the failed attempt, rebuild the previously unverified partial installation, and distinguish first login from continued observations.

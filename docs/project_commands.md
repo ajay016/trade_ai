@@ -1,3 +1,25 @@
+## 16 December · Phase 3 and 8.6g · Fourth owner demo on the paired server
+
+The Windows server is paired and runs worker 1.4. The production terminal limit was raised to four with one concurrent check. Skip pairing, installation, restart and resize if the conditions below still hold.
+
+1. **Owner on TradeHum** · Open [Windows terminal limits](https://tradehum.com/controllers/hosts/). Check for **3/4 in use**, one available, no reservation or cleanup, and a recent heartbeat. If capacity is unavailable, review [Account setup requests](https://tradehum.com/controllers/hosting/requests/) and the latest worker response first.
+2. **Owner on TradeHum** · In [Accounts](https://tradehum.com/accounts/) select **Add account** once. Enter a fourth distinct Exness MT5 **demo** login, the exact demo server and the password in the form. Leave **Activate trading** off. Keep the existing three demos.
+3. **Check placement** · Expect **4/4 in use**, four distinct active slots on the existing host, and four cards marked **Demo login verified** with automation off. Open each **Reports** link. Check the selected label and balance history. A funding entry is a cash flow. An empty Trades filter is expected when there are no trades.
+4. **Verify sustained collection** · Check fresh snapshots after two scheduled login rechecks per demo. Compare totals, timestamps and gaps. Sample Windows CPU and memory during checks. If verification stalls, inspect the failed check and newest report before retrying. Hold at four until these checks pass. Preserve all four accounts unless the owner designates one for removal.
+
+Optional operator checks on Linux follow. Substitute the actual owner username, worker name, TradeHum account UUID and two UTC timestamps within the captured history. Run the last two commands for each demo.
+
+```sh
+cd /opt/tradehum/web
+source /opt/tradehum/.venv/bin/activate
+python manage.py product_host_setup list --owner OWNER
+python manage.py product_host_setup check-worker --owner OWNER --name HOST_NAME
+python manage.py product_enrollment status --user OWNER --account ACCOUNT_UUID
+python manage.py product_report_audit --account ACCOUNT_UUID --start START_ISO --end END_ISO
+```
+
+Look for an up-to-date worker response matching the approved template, successful login checks, and `COVERED_ACCOUNTING_MATCHED` with zero coverage gaps. The enrollment event `CREDENTIALS_ENROLLED` records initial setup and is expected once on a new account. Count failed checks using failure fields and actual error codes.
+
 ## 16 December · Phase 3 and 8.6g · Third demo on an already paired host
 
 **Current state** · Worker 1.4 and the two-demo recovery check passed. The limit is already three. Skip the installation, update and resize commands for this test.

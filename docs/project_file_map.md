@@ -1,3 +1,9 @@
+## 16 December · Phase 3 and 8.6g · Three connected demos
+
+- `web/operations/enrollment.py` and `web/operations/remote_hosts.py` provide scheduled login checks and signed worker health. Rechecked owner cards and distinct terminal assignments across a controlled gateway restart. Windows Task Manager showed three MetaTrader 5 background processes.
+- `web/reporting/remote.py` advances each account's collection window. Checked every stored window against the accounting data and used `web/reporting/reconciliation.py` for coverage. In `web/reporting/views.py`, exercised `scope`, `deal_query` and `deal_data` under simultaneous read-only requests. Compared rendered reports, broker snapshots and CSV contents for each demo, a pair, and the whole owner portfolio. Those in-process checks cover output formatting. Each owner Reports link was also checked separately in Chrome.
+- `web/operations/capacity.py` rejected overflow at three. A temporary reservation after increasing the limit picked the same host and was rolled back. `web/operations/host_setup.py` then raised the persisted test limit from three to four. No schema, application code, account binding or automation changes.
+
 ## 16 December · Phase 3 and 8.6g · Two-demo production verification
 
 The signed worker channel in `web/operations/remote_hosts.py`, periodic login checks in `web/operations/enrollment.py`, import in `web/reporting/remote.py` and accounting audit in `web/reporting/reconciliation.py` passed the two-demo read-only test. Verified the owner Accounts view and both filtered report views in Chrome. `web/operations/capacity.py` denied overflow and selected the expected machine in a rollback-only test. `web/operations/host_setup.py` raised the actual limit to three for the next demo. No application code or schema changes in this verification step.
