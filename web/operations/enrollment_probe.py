@@ -262,7 +262,20 @@ def start_terminal(path, job):
 def main():
     from operations.windows_secrets import unseal, SecretUnavailable
     try:
+        target = None
+        if '--account' in sys.argv:
+            from operations.remote_agent import TERMINALS, assigned_path
+            from operations.terminal_desktop import start_probe
+            from uuid import UUID
+            account = UUID(sys.argv[sys.argv.index('--account') + 1])
+            target = assigned_path(str(account), str(TERMINALS / account.hex / 'terminal64.exe'))
+            try:
+                start_probe(target, 'verify', child='--desktop-child' in sys.argv)
+            except OSError:
+                raise SystemExit(51) from None
         job = json.loads(sys.stdin.read(16384))
+        if target and (target != Path(job['terminal_path']) or UUID(job['account']) != account):
+            raise ValueError('Terminal mismatch')
         from operations.provisioning_files import verify_managed_release
         from reporting.mt5_source import running_terminal
         from operations.terminal_desktop import join

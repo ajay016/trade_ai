@@ -610,6 +610,52 @@ class RemoteHostTests(PreparationFixtures,TestCase):
         replacement=create(self.root,self.a.pk)
         self.assertNotEqual(replacement['key_id'],str(key.pk))
 
+    def test_diagnostics_accept_only_the_assigned_account_and_known_error_codes(self):
+        from django.conf import settings
+        from .server_health import request_check
+        self.redeem()
+        raw = json.dumps([self.a.broker.lower(), self.a.server.lower(), '12345']).encode()
+        self.a.identity_fingerprint = hmac.new(settings.ACCOUNT_FINGERPRINT_KEY.encode(), raw, hashlib.sha256).hexdigest()
+        self.a.save()
+        provisioning.prepare(self.root, self.a.pk, self.template.pk)
+        enrollment.enroll(self.user,self.a.pk,'12345','test-only-password')
+        account = str(self.a.pk)
+        item = request_check(self.root, self.h.pk)
+        facts = dict(agent='1.4',python='3.13.17',open_accounts=[account],template_sha256=None)
+        for invalid in ({str(uuid4()):'desktop'},{account:'private text'},{account:[]},[]):
+            with self.assertRaises(Rejected):
+                self.post(action='health_report',challenge=str(item.challenge),
+                          facts=dict(facts,observation_issues=invalid))
+        facts['observation_issues'] = {account:'timeout'}
+        self.post(action='health_report', challenge=str(item.challenge), facts=facts)
+        item.refresh_from_db()
+        self.assertEqual(item.facts, facts)
+
+    def test_observation_issues_clear_only_after_successful_heartbeat(self):
+        from pathlib import Path
+        from unittest.mock import Mock, patch
+        from .remote_agent import Agent
+        agent = object.__new__(Agent)
+        agent.observation_issues = {}
+        account = str(self.a.pk)
+        target = Path(self.a.pk.hex) / 'terminal64.exe'
+        agent.post = Mock(side_effect=OSError('gateway unavailable'))
+        with patch('operations.remote_agent.subprocess.CREATE_NO_WINDOW', 0, create=True), \
+                patch('operations.remote_agent.subprocess.run') as run:
+            run.return_value = Mock(returncode=54,stderr='private message')
+            agent.observe(account, target)
+            self.assertEqual(agent.observation_issues,{account:'timeout'})
+            agent.post.assert_not_called()
+            run.return_value = Mock(returncode=0,stdout='{"pending":0}')
+            with self.assertRaises(OSError):
+                agent.observe(account, target)
+            self.assertEqual(agent.observation_issues,{account:'gateway'})
+            agent.post.side_effect = None
+            agent.post.return_value = {}
+            agent.observe(account, target)
+            self.assertEqual(agent.observation_issues,{})
+            agent.post.assert_called_with('heartbeat',account=account,observation={'pending':0},reporting=1)
+
     def test_authenticated_worker_health_check_is_scoped_fresh_and_read_only(self):
         from .server_health import request_check
         from .models import ServerHealthCheck

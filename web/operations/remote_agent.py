@@ -46,7 +46,7 @@ def health_snapshot(template):
         opened = sorted(found) if complete and len(found)<=300 else None
     except (OSError, ValueError, CaptureError):
         pass
-    return {'agent':'1.3', 'python':platform.python_version(), 'template_sha256':digest, 'open_accounts':opened}
+    return {'agent':'1.4', 'python':platform.python_version(), 'template_sha256':digest, 'open_accounts':opened}
 
 
 def trusted_origin(origin):
@@ -130,40 +130,52 @@ def probe(job,template):
         job['update_reference'] = str(template)
     credentials=job.pop('credentials')
     job['protected_secret']=base64.b64encode(seal(credentials,job['account'],job['host'],job['version'])).decode()
-    result=subprocess.run([sys.executable,script],input=json.dumps(job),text=True,capture_output=True,
+    result=subprocess.run([sys.executable,script,'--account',job['account']],input=json.dumps(job),text=True,capture_output=True,
                           timeout=115,creationflags=subprocess.CREATE_NO_WINDOW)
     if result.returncode:
         raise ValueError('Broker verification failed')
     return json.loads(result.stdout)
 
 
-def native_snapshot(target):
+def native_snapshot(target, *, detailed=False):
+    def unavailable(code):
+        if detailed:
+            raise SystemExit(code)
+        return None
     import MetaTrader5 as mt5
     from reporting.mt5_source import running_terminal
     if not running_terminal(target):
-        return None
+        return unavailable(52)
     try:
-        if not mt5.initialize(str(target),portable=True,timeout=2000):
-            return None
+        if not mt5.initialize(str(target),portable=True,timeout=10000):
+            error = mt5.last_error()
+            return unavailable(54 if error and error[0] == -10005 else 53)
         info=mt5.terminal_info()
         account=mt5.account_info()
-        if (not info or not info.connected or Path(info.path)!=target.parent or not account):
-            return None
+        if not info or not info.connected or not account:
+            return unavailable(55)
+        if Path(info.path)!=target.parent or Path(info.data_path)!=target.parent:
+            return unavailable(56)
         positions=mt5.positions_get()
         orders=mt5.orders_get()
         again=mt5.account_info()
         if positions is None or orders is None or not again or (again.login,again.server)!=(account.login,account.server):
-            return None
+            return unavailable(57)
         return dict(login=str(account.login),server=account.server,mode=account.trade_mode,
                     terminal=str(target).casefold(),positions=len(positions),pending=len(orders))
     finally:
         mt5.shutdown()
 
 
-def snapshot(target):
+def snapshot(target, *, diagnostics=None):
     # The MT5 Python module owns one IPC session per process.
     proc=subprocess.run([sys.executable,'-m','operations.remote_agent','observe','--account',target.parent.name],
-        capture_output=True,text=True,timeout=15,creationflags=subprocess.CREATE_NO_WINDOW)
+        stdin=subprocess.DEVNULL,capture_output=True,text=True,timeout=21,creationflags=subprocess.CREATE_NO_WINDOW)
+    if proc.returncode and diagnostics is not None:
+        diagnostics[str(UUID(target.parent.name))] = {
+            51:'desktop', 52:'process', 53:'attach', 54:'timeout', 55:'connection',
+            56:'path', 57:'account', 58:'access', 59:'busy'
+        }.get(proc.returncode, 'probe')
     return json.loads(proc.stdout) if proc.returncode==0 else None
 
 
@@ -201,6 +213,7 @@ class Agent:
         self.next_start={}
         self.next_observe={}
         self.checks={}
+        self.observation_issues = {}
         self.pool=ThreadPoolExecutor(max_workers=4)
         self.health_task = None
         self.releases = {}
@@ -307,13 +320,21 @@ class Agent:
                 else:
                     self.release_reported = True
         accounts = listing['accounts']
+        for previous in list(getattr(self, 'observation_issues', {})):
+            if previous not in accounts:
+                self.observation_issues.pop(previous, None)
         challenge = listing.get('health_check')
         if self.health_task and self.health_task[1].done():
             original, future = self.health_task
             self.health_task = None
             if challenge == original:
                 try:
-                    self.post('health_report', challenge=challenge, facts=future.result())
+                    facts = future.result()
+                    issues = getattr(self, 'observation_issues', {}).copy()
+                    failed = {key: issues[key] for key in accounts[:300] if key in issues}
+                    if failed:
+                        facts['observation_issues'] = failed
+                    self.post('health_report', challenge=challenge, facts=facts)
                     challenge = None
                 except Exception as exc:
                     logging.warning('Server health report deferred: %s', type(exc).__name__)
@@ -457,10 +478,22 @@ class Agent:
         self.checks.pop(account, None)
 
     def observe(self, account, target):
-        facts = snapshot(target)
+        try:
+            facts = snapshot(target, diagnostics=self.observation_issues)
+        except subprocess.TimeoutExpired:
+            self.observation_issues[account] = 'timeout'
+            return
+        except (OSError,ValueError):
+            self.observation_issues[account] = 'probe'
+            return
         if not facts:
             return
-        reply = self.post('heartbeat', account=account, observation=facts, reporting=1)
+        try:
+            reply = self.post('heartbeat', account=account, observation=facts, reporting=1)
+        except Exception:
+            self.observation_issues[account] = 'gateway'
+            raise
+        self.observation_issues.pop(account, None)
         job = reply.get('report')
         if not job:
             return
@@ -468,7 +501,7 @@ class Agent:
         data = 'CAPTURE_UNAVAILABLE'
         try:
             proc = subprocess.run([sys.executable, '-m', 'operations.remote_agent', 'report', '--account', account],
-                input=json.dumps(job), capture_output=True, text=True, timeout=23,
+                input=json.dumps(job), capture_output=True, text=True, timeout=28,
                 creationflags=subprocess.CREATE_NO_WINDOW)
             if not proc.returncode:
                 data = json.loads(proc.stdout)
@@ -513,14 +546,19 @@ def main():
     p.add_argument('action',choices=['enroll','bootstrap','serve','once','observe','report','release-check'])
     p.add_argument('--state',type=Path,default=ROOT/'state'/'host.dpapi')
     p.add_argument('--account')
+    p.add_argument('--desktop-child',action='store_true',help=argparse.SUPPRESS)
     p.add_argument('--require-idle', action='store_true')
     p.add_argument('--origin')
     p.add_argument('--ca')
     p.add_argument('--template',type=Path)
     args=p.parse_args()
     if args.action in ('observe','report'):
-        from operations.terminal_desktop import join
-        join(assigned_path(args.account, str(TERMINALS / UUID(args.account).hex / 'terminal64.exe')))
+        from operations.terminal_desktop import start_probe
+        target=assigned_path(args.account, str(TERMINALS / UUID(args.account).hex / 'terminal64.exe'))
+        try:
+            start_probe(target, args.action, child=args.desktop_child)
+        except OSError as exc:
+            raise SystemExit({5:58, 170:59}.get(getattr(exc,'winerror',0),51)) from None
     if args.action == 'report':
         import MetaTrader5 as mt5
         target = TERMINALS / UUID(args.account).hex / 'terminal64.exe'
@@ -529,7 +567,7 @@ def main():
         return
     if args.action=='observe':
         target=TERMINALS/UUID(args.account).hex/'terminal64.exe'
-        print(json.dumps(native_snapshot(assigned_path(args.account,str(target)))))
+        print(json.dumps(native_snapshot(assigned_path(args.account,str(target)), detailed=True)))
         return
     path=args.state.with_name('enrollment.json')
     if args.action=='bootstrap' or (args.action=='serve' and path.exists()):

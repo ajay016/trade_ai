@@ -41,8 +41,17 @@ def record(host, data, now):
     if not row or data.get('challenge') != str(row.challenge):
         raise Rejected('STALE_HEALTH_CHECK',409)
     facts = data.get('facts')
-    if not isinstance(facts, dict) or set(facts) != {'agent','python','template_sha256','open_accounts'}:
+    if not isinstance(facts, dict) or set(facts) - {'observation_issues'} != {'agent','python','template_sha256','open_accounts'}:
         raise Rejected('INVALID_HEALTH_REPORT',400)
+    issues = facts.get('observation_issues', {})
+    if not isinstance(issues, dict) or len(issues)>300:
+        raise Rejected('INVALID_HEALTH_REPORT',400)
+    if issues:
+        from .remote_hosts import assigned
+        known = {str(pk) for pk in assigned(host).values_list('account_id',flat=True)}
+        allowed = {'desktop','process','attach','timeout','connection','path','account','access','busy','probe','gateway'}
+        if any(k not in known or not isinstance(v,str) or v not in allowed for k,v in issues.items()):
+            raise Rejected('INVALID_HEALTH_REPORT',400)
     for name in ('agent','python'):
         if not isinstance(facts[name],str) or not re.fullmatch(r'[0-9]+(?:\.[0-9]+){1,3}',facts[name]) or len(facts[name])>32:
             raise Rejected('INVALID_HEALTH_REPORT',400)

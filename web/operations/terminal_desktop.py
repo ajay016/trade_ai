@@ -4,6 +4,7 @@ from ctypes import wintypes as w
 import os
 from pathlib import Path
 import subprocess
+import sys
 from uuid import UUID
 import weakref
 
@@ -20,17 +21,39 @@ def name_for(path):
     return 'TradeHum-' + key.hex
 
 
+def _user():
+    user = c.WinDLL('user32', use_last_error=True)
+    user.OpenDesktopW.restype = user.CreateDesktopExW.restype = user.GetThreadDesktop.restype = w.HANDLE
+    user.SetThreadDesktop.argtypes = user.CloseDesktop.argtypes = [w.HANDLE]
+    user.GetUserObjectInformationW.argtypes = [w.HANDLE, w.INT, w.LPVOID, w.DWORD, c.POINTER(w.DWORD)]
+    return user
+
+
+def current_name():
+    user = _user()
+    desk = user.GetThreadDesktop(c.windll.kernel32.GetCurrentThreadId())
+    name, size = c.create_unicode_buffer(256), w.DWORD()
+    if not desk or not user.GetUserObjectInformationW(desk, 2, name, c.sizeof(name), c.byref(size)):
+        raise c.WinError(c.get_last_error())
+    return name.value
+
+
+# A read-only helper needs window access on its own desktop. Reopening it
+# should not require switching the visible desktop or installing hooks.
+ACCESS = 0x0001 | 0x0002 | 0x0004 | 0x0040 | 0x0080
+
+
 def join(path, *, create=False):
     """Called only in a short-lived child, never from the agent's polling thread."""
     name = name_for(path)
     if not name:
         return None
-    user = c.WinDLL('user32', use_last_error=True)
-    user.OpenDesktopW.restype = user.CreateDesktopExW.restype = w.HANDLE
-    user.SetThreadDesktop.argtypes = user.CloseDesktop.argtypes = [w.HANDLE]
+    if current_name() == name:
+        return name
+    user = _user()
     # 4 MiB per desktop avoids competing for the small service desktop heap.
     # No registry edit, interactive desktop switch or change to the service user.
-    desk = user.OpenDesktopW(name, 0, False, 0x01ff)
+    desk = user.OpenDesktopW(name, 0, False, ACCESS)
     if not desk:
         if c.get_last_error() != 2:
             raise c.WinError(c.get_last_error())
@@ -85,7 +108,7 @@ def start(args):
     return child
 
 
-def _launch(path, args, name):
+def _launch(path, args, name, *, pipes=None, cwd=None):
     kernel = c.WinDLL('kernel32', use_last_error=True)
     kernel.CreateProcessW.argtypes = [w.LPCWSTR, w.LPWSTR, c.c_void_p, c.c_void_p, w.BOOL,
         w.DWORD, c.c_void_p, w.LPCWSTR, c.POINTER(Startup), c.POINTER(ProcessInfo)]
@@ -93,9 +116,68 @@ def _launch(path, args, name):
     kernel.WaitForSingleObject.restype = w.DWORD
     kernel.CloseHandle.argtypes = [w.HANDLE]
     startup = Startup(cb=c.sizeof(Startup), desktop=name, flags=1, show=0)
+    if pipes:
+        startup.flags |= 0x100  # STARTF_USESTDHANDLES
+        startup.stdin, startup.stdout, startup.stderr = pipes
     command = c.create_unicode_buffer(subprocess.list2cmdline(args))
     info = ProcessInfo()
-    if not kernel.CreateProcessW(str(path), command, None, None, False, subprocess.CREATE_NO_WINDOW,
-                                 None, str(path.parent), c.byref(startup), c.byref(info)):
+    if not kernel.CreateProcessW(str(path), command, None, None, bool(pipes), subprocess.CREATE_NO_WINDOW,
+                                 None, str(cwd or path.parent), c.byref(startup), c.byref(info)):
         raise c.WinError(c.get_last_error())
     return Child(kernel, info)
+
+
+def start_probe(path, action, *, child=False):
+    """Select the terminal desktop before MT5 or any of its IPC threads load.
+
+    Only called inside the dedicated, single-use helper before reading stdin.
+    Keep its existing private pipe, never put job contents in a command line.
+    """
+    name = name_for(path)
+    if not name:
+        return
+    if action not in ('observe', 'report', 'verify'):
+        raise ValueError('Invalid probe')
+    if current_name() == name:
+        return
+    if child:
+        # A Python venv launcher may have started its interpreter on the
+        # original desktop. Do not recurse or attach to a different terminal.
+        if join(path) != name:
+            raise OSError('Desktop unavailable')
+        return
+    user = _user()
+    desk = user.OpenDesktopW(name, 0, False, 1)
+    if not desk and c.get_last_error() == 2:
+        # A pre-upgrade process is still on the service default desktop, or
+        # the first login has not yet created a dedicated desktop.
+        return
+    try:
+        import msvcrt
+        base = [sys.executable, '-E', '-s', '-m']
+        args = base + (['operations.enrollment_probe'] if action == 'verify'
+                       else ['operations.remote_agent', action])
+        args += ['--account', Path(path).parent.name, '--desktop-child']
+        pipes = [msvcrt.get_osfhandle(s.fileno()) for s in (sys.stdin, sys.stdout, sys.stderr)]
+        original = [os.get_handle_inheritable(h) for h in pipes]
+        try:
+            for h in pipes:
+                os.set_handle_inheritable(h, True)
+            proc = _launch(Path(sys.executable), args, name, pipes=pipes, cwd=Path(__file__).resolve().parents[1])
+        finally:
+            for h, flag in zip(pipes, original):
+                os.set_handle_inheritable(h, flag)
+        kernel = proc.kernel
+        limit = {'verify': 106, 'observe': 17, 'report': 23}[action]
+        if kernel.WaitForSingleObject(proc.handle, limit * 1000) != 0:
+            kernel.TerminateProcess.argtypes = [w.HANDLE, w.UINT]
+            kernel.TerminateProcess(proc.handle, 54)
+            raise SystemExit(54)
+        result = w.DWORD()
+        kernel.GetExitCodeProcess.argtypes = [w.HANDLE, c.POINTER(w.DWORD)]
+        if not kernel.GetExitCodeProcess(proc.handle, c.byref(result)):
+            raise c.WinError(c.get_last_error())
+        raise SystemExit(result.value)
+    finally:
+        if desk:
+            user.CloseDesktop(desk)
