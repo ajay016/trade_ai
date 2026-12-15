@@ -2,7 +2,7 @@
 
 **Local PC** · Tested Windows bootstrap and recovery with fixtures and a disposable portable MT5 terminal. The authenticated production worker is a separate acceptance check.
 
-**Live server** · Phase 3 enrollment, signed health, release and template checks passed. The idle worker reconnected after a gateway restart and confirmed cleanup of an absent installation. One read-only slot is open for the [owner demo](project_commands.md#first-connected-demo). Keep execution and live signals off. Phase 8.6g still needs actual connected accounts, sustained Windows resource measurements, recovery with an active terminal and proof that deletion clears both the portable and roaming files. [Current evidence](current_project_handoff.md) includes rollback-only placement results. Keep the limit at one until the connected test passes.
+**Live server** · Phase 3 enrollment and first owner demo verification passed. The connected terminal kept its assignment through a Linux gateway restart. Phase 8.6g has two slots configured for the [second connected demo](project_commands.md#second-connected-demo), with one concurrent check. Keep execution and live signals off. Next verify two independent terminals, deletion of an isolated running test terminal, removal of its private files and continuity of the first terminal. Remote broker report collection is open. Verify capture and import before sizing for production workloads. [Current evidence](current_project_handoff.md) covers only one connected idle demo and cannot establish a 10–12 slot limit.
 
 **Payment + email** · Verified the existing partner and sandbox configuration through read-only provider requests. No charge, order or customer communication is needed for pairing.
 

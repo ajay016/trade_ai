@@ -29,7 +29,7 @@ The tool stops the ramp on process failure, sustained CPU above 90% for eight sa
 
 ### Deployment checks after the standalone run
 
-**16 December, Dhaka time** · The gateway and release are installed. EU Windows 01 is enrolled, the template is approved and one slot is open for the [first connected demo](#first-connected-demo). Skip installation and pairing for this host. Never run initial publication again to fix a missing heartbeat. The standalone Windows measurement kit is independent of pairing.
+**16 December, Dhaka time** · The gateway and release are installed. EU Windows 01 passed the first connected check and has one additional slot for the [second connected demo](#second-connected-demo). Skip installation and pairing for this host. Never run initial publication again to fix a missing heartbeat. The standalone Windows measurement kit is independent of pairing.
 
 1. Open [Windows servers](https://tradehum.com/controllers/hosting/#servers) as owner. Select the machine name. If already enrolled, check its heartbeat and choose **Check worker connection**. For an existing offline installation check the scheduled task and the restricted gateway route before considering reinstallation.
 2. For the registered but unenrolled VPS, open [Worker pairing](https://tradehum.com/controllers/hosts/pairing/#remote-workers) on the main PC. Use **Get setup command → Copy command**. Inside that VPS run the complete command once in administrator Windows PowerShell. Enter its current code under the correct server and choose **Approve Windows worker** within ten minutes.
@@ -65,6 +65,21 @@ python manage.py product_host_setup list --owner ajay
 python manage.py product_host_setup check-worker --owner ajay --name eu-win-01
 python manage.py shell -c "from operations.host_setup import machines_with_counts, machine_counts; print(machine_counts(machines_with_counts().get(name='eu-win-01')))"
 ```
+
+### Second connected demo
+
+1. Keep the existing owner demo. At the start of this stage **EU Windows 01** has two slots, one concurrent check, one installed account and no waiting customers. Confirm the counts at [Windows terminal limits](https://tradehum.com/controllers/hosts/). If two accounts are already present, skip registration. If the counts differ, inspect the existing assignments first.
+2. Under [Accounts](https://tradehum.com/accounts/) choose **Add account → Demo** for one distinct Exness demo. Use its own server, numeric login and trading password. Click **Connect account** once. Leave automation off. No additional installation or pairing is needed.
+3. Repeat the checks above. Verify **2/2** in use, zero reserved, zero cleanup, both logins verified and two independent observations that advance over several cycles. A short automatic recheck can change the login label while the terminal remains open. Watch for stale observations or failures. On the Windows VPS right-click the taskbar, open **Task Manager → Details** and check the `terminal64.exe` processes under LOCAL SERVICE. Use **Performance** for CPU, memory and disk spot checks.
+4. Under the production Linux root prompt the following optional diagnostic counts verified demos, fresh read-only workers and broker report rows separately. It prints no identifiers or credentials. A verified login can coexist with absent report history.
+
+```bash
+cd /opt/tradehum/web
+source /opt/tradehum/.venv/bin/activate
+python manage.py shell -c "from datetime import timedelta; from django.utils import timezone; from operations.models import AccountWorker, BrokerEnrollment; from reporting.models import BrokerSnapshot, CollectionProgress; from trading.models import TradingAccount; demos=TradingAccount.objects.filter(owner__username='ajay',environment='demo',accountworker__slot__host__name='eu-win-01'); print('Demos',demos.count(),'verified',BrokerEnrollment.objects.filter(account__in=demos,enabled=True,verified_at__isnull=False,code='DEMO_LOGIN_VERIFIED').count(),'fresh',AccountWorker.objects.filter(account__in=demos,code='READ_ONLY_READY',last_success_at__gte=timezone.now()-timedelta(seconds=90)).count(),'report cursors',CollectionProgress.objects.filter(account__in=demos).count(),'snapshots',BrokerSnapshot.objects.filter(account__in=demos).count())"
+```
+
+The current Linux fleet collector expects a local terminal. It cannot collect from a remote Windows path. Keep broker reporting open until the remote capture and import path is tested. Do not increase the limit from memory estimates alone. Preserve the original account during cleanup tests.
 
 ### Separate customer and scaling tests
 
