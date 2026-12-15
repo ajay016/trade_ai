@@ -284,6 +284,14 @@ With 50, 500 and 1,000 simulated waiting accounts and ten available places per b
 
 Final release results on 12 December: 3,566 native tests passed. The 1,418-test Django suite finished with 1,416 passes and two platform-specific skips. The Linux-only collector test passed in the isolated Linux image. The opt-in Windows lifecycle test passed with a disposable MT5 terminal and no broker login, including slot release and terminal cleanup from a fresh process. An earlier attempt at that test timed out during the cleanup subprocess. Both systemd configuration tests passed. Browser checks covered the owner scheduler switch and billing at 390, 768 and 1,440 pixels. See the [commands and expected results](celery_operations.md#local-pc).
 
+## 13 December · P1 Box Theory audio correction
+
+The [IG-02 notebook](p1_instagram_strategy_ideas.md) now distinguishes the
+owner-supplied MP4's Hindi explanation and M15 examples (previous-day edge
+rejection toward the midpoint) from the breakout caption and timed BOX PDF.
+All available MP4 audio was reviewed; the other six reels lack verified audio.
+No experiment, sealed data access, runtime or P2 change.
+
 ## 11 December · P1 five-PDF strategy review (no trading changes)
 
 Read all 52 pages and visually inspected rendered diagrams in the owner's BOX,

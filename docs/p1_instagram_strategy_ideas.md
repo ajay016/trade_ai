@@ -1,6 +1,6 @@
 # P1 saved-reel strategy notebook
 
-Review date: 11 December 2026 (Asia/Dhaka).
+Initial review: 11 December 2026. IG-02 audio review: 13 December 2026 (Asia/Dhaka).
 
 ## Scope and evidence limits
 
@@ -15,11 +15,11 @@ in Hindi. This is an **idea catalogue, not a strategy validation or implementati
 Only public source links are recorded here; the owner's private collection URL and
 account details are intentionally omitted.
 
-All seven source pages were opened. Written captions and selected visible video
-frames were inspected. **The complete spoken narration and complete videos were
-not reviewed.** The first reel exposed no text tracks, and its video export failed.
-No video files or full audio transcripts were obtained. Do not infer spoken rules
-from introductory frames, hashtags, keywords or promotional performance claims.
+All seven source pages were opened on 11 December for captions and selected
+frames. On 13 December the owner's 57.4-second Box Theory MP4 allowed review
+of the entire available Hindi soundtrack and chart frames across the clip.
+Only IG-02 has this audio evidence. The other six remain caption/visual samples;
+direct Instagram playback could not be verified. No media is stored here.
 
 The rules below are paraphrases of accessible source material. Missing definitions
 must be resolved before an experiment can faithfully represent a creator's setup.
@@ -40,18 +40,31 @@ Source: [thetrademasala](https://www.instagram.com/thetrademasala/reel/Dgu_5zAip
 - P1 relationship: repeated levels and failed-break/reclaim components exist.
   Do not call this creator's method implemented or tested on that basis.
 
-## IG-02 — Box / range breakout and possible retest
+## IG-02 — Previous-day range rejection toward the midpoint
 
 Source: [trading.playbook.official](https://www.instagram.com/trading.playbook.official/reel/DgNK9vQgBqu/).
 
-- Caption rules: mark an important high and low; observe consolidation inside the
-  box; watch a break above or below; look for a possible retest; wait for
-  confirmation before entry. The caption warns that breakouts can fail.
-- Observed frame: a candle chart with both BUY? and SELL? arrows.
-- Still needed: objective box boundaries, timeframe/window, breakout close versus
-  wick, whether a retest is mandatory, confirmation, expiry, stop and target.
-- P1 relationship: range and breakout/retest components already exist. A faithful
-  conditional box strategy still needs the above definitions and a separate test.
+**Correction:** the caption discusses breakout/retest. The supplied MP4 by the
+same creator illustrates the opposite forecast at the boundary: rejection back
+into yesterday's range. Treat the MP4, caption and the other creator's timed
+BOX PDF as distinct evidence. The local copy was not matched byte-for-byte to
+the online reel.
+
+- 00:00–00:17: examples pose sell, buy and neither as three different decisions.
+- 00:18–00:24: mark the previous day's high and low, then their midpoint.
+- 00:24–00:32: at the upper edge, look for a sell on a long upper wick.
+  At 00:29–00:31 the wick pokes above the high and the body is back inside.
+- 00:32–00:40: at the lower edge, look for a buy on a long lower wick.
+  At 00:37–00:39 the wick pierces the low and the body is back inside.
+- 00:40–00:47: skip the middle. The claim about false signals is not evidence.
+  The remaining seconds promote further material rather than adding rules.
+- Visual details: today's examples use 15-minute candles. Both diagrams label
+  the middle as target and draw risk beyond the wick. The narration does not
+  specify a numerical stop buffer, wick ratio, required breach, exact entry
+  timing, zone widths, session cutoff or expiry. Do not import PIN's 3x rule.
+- P1 hypothesis only: compare subsequent moves toward the midpoint after edge
+  rejection with other visits to the same edges. Use a completed prior session,
+  distinguish the two sides and count moves only after confirmation. No test run.
 
 ## IG-03 — EMA 9/21 crossover with four unspecified filters
 
