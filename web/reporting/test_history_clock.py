@@ -101,6 +101,7 @@ class ClockImportTests(broker_tests.BrokerImportTests):
         self.assertEqual(before,list(Deal.objects.order_by('source_id').values('id','occurred_at','digest')))
 
     def test_collect_uses_account_manifest_clock(self):
+        self.standalone_fixture()
         module='reporting.management.commands.product_report_collect.'
         from django.core.management import call_command, CommandError
         config=SimpleNamespace(manifest={'source_clock':'icmarkets-server'})
@@ -111,6 +112,7 @@ class ClockImportTests(broker_tests.BrokerImportTests):
             argv=run.call_args.args[0];self.assertEqual(argv[argv.index('--source-clock')+1],'icmarkets-server')
 
     def test_collect_portable_flag_comes_from_bound_terminal_preparation(self):
+        self.standalone_fixture()
         from django.core.management import call_command,CommandError
         for portable in (True,False):
             with patch('operations.models.TerminalPreparation.objects') as prep, \

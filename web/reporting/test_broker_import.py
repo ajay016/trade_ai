@@ -185,7 +185,24 @@ class BrokerImportTests(TestCase):
                 call_command('product_report_import',file='report.json',account=str(self.account.pk),stdout=output)
             self.assertEqual(json.loads(output.getvalue())['new_deals'],2)
 
+    def standalone_fixture(self):
+        # These command tests intercept subprocess.run. Resolve the Windows
+        # prerequisite in the fixture, independent of the developer's venv.
+        root = Path(self.enterContext(TemporaryDirectory()))
+        python = root / 'venv/Scripts/python.exe'
+        python.parent.mkdir(parents=True)
+        python.touch()
+        self.enterContext(override_settings(BASE_DIR=root / 'web'))
+
+    def test_collect_without_windows_interpreter_stops_before_launch(self):
+        with TemporaryDirectory() as root, override_settings(BASE_DIR=Path(root)/'web'), \
+             patch('reporting.management.commands.product_report_collect.subprocess.run') as run:
+            with self.assertRaisesMessage(CommandError, 'standalone capture is Windows-only'):
+                call_command('product_report_collect', terminal_path='fixture', account=str(self.account.pk))
+            run.assert_not_called()
+
     def test_collect_waiting_does_not_import_or_change_controller(self):
+        self.standalone_fixture()
         module='reporting.management.commands.product_report_collect.'
         with patch(module+'subprocess.run',return_value=NS(returncode=2,stdout='{"status":"WAITING_FOR_MT5"}')) as run, patch(module+'call_command') as imported:
             with self.assertRaisesMessage(CommandError,'WAITING_FOR_MT5'):
@@ -195,6 +212,7 @@ class BrokerImportTests(TestCase):
             self.assertEqual(run.call_args.args[0][-2:],['--days','1'])
 
     def test_collect_success_uses_only_expected_private_capture_path(self):
+        self.standalone_fixture()
         from django.conf import settings
         module='reporting.management.commands.product_report_collect.'
         path=settings.BASE_DIR.parent/'data/product_platform/broker_reports/fixture.json'
@@ -209,6 +227,7 @@ class BrokerImportTests(TestCase):
             imported.assert_not_called()
 
     def test_collect_timeout_and_malformed_reply_do_not_import(self):
+        self.standalone_fixture()
         import subprocess
         module='reporting.management.commands.product_report_collect.'
         for output in [NS(returncode=0,stdout='not-json'),NS(returncode=0,stdout='[]'),NS(returncode=2,stdout='{"status":"secret-raw-trace"}')]:
