@@ -1,3 +1,11 @@
+## 15 December · Phase 3 terminal storage
+
+**Local PC** · The Windows cleanup job also removes the verified private roaming profile when a managed terminal is removed. Disposable MT5 and remote protocol checks passed. No research data or old profiles were purged.
+
+**Live server** · Use the updated worker release for the next Windows VPS test. Verify the worker identity creates and removes its own MT5 profile and that capacity returns after confirmation. This server test is open.
+
+**Payment + email** · Unchanged. No effect on signal, research or execution rules.
+
 ## 14 December · Phase 3 account registration display
 
 **Local PC** · Verify the open registration result, Accounts card and connection details against the same login evidence, including the interval before a remote check starts. Keep Exness affiliation and broker trading restrictions separate. See the [test commands](project_commands.md) and [handoff](current_project_handoff.md) for the results.

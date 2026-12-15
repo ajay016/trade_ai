@@ -1,3 +1,15 @@
+## 15 December · Phase 3 Windows terminal cleanup
+
+**Local PC** · MT5 can put LiveUpdate downloads in `%APPDATA%\MetaQuotes\Terminal` even for portable terminals. The local inspection found 144 origin files, 118 pointing at missing installations. Of those, 59 had about 8.28 GiB of updates. A missing path alone cannot establish TradeHum ownership. The profile locator matched all 144 records before and after testing. No old profile was deleted. [Cleanup impact](project_file_map.md) covers the private terminal, remote worker and disposable paid check.
+
+**Verification** · The sandbox restricted hard link and junction fixtures. The native Windows run passed. The initially stopped test PostgreSQL cluster recovered after its startup wrapper timed out. The final serial run passed all 165 focused checks without skips, including account deletion, the server cleanup hold in Chromium, host transfer, imported terminals, worker release and a signed disposable MT5 instance with no credentials. MT5 created the expected profile. A fresh host process finished cleanup after an installation file lock cleared. The standalone filesystem suite passed all 12 checks, including a real locked profile file. The isolated cluster was stopped after confirming zero other connections. [Exact commands](project_commands.md).
+
+**Worker package** · Local installer SHA-256 `7042bc521877b71aec6a4c2939074fc9801155c2473dbdee16eee3f2729ce5b8`. Built from the previous verified release's broker executable and server directory with the same six wheels. Verified both ZIPs and exercised cleanup by importing the packaged worker in isolation. Only the cleanup code and the previously committed MT5 permissions wording changed in the inner payload. The local release manifest points at this build. Previous release `f32743c5a88c621d6c95f87001f8736013cf4ecf15b4571f39ceea38287c6b41` retained. Release archives are outside Git.
+
+**Live server** · No production promotion, remote install, PC2 update or running host restart. The gateway test used a simulated remote host on the main PC. Next verify the release hash, service account's own profile and slot return with a disposable account on the Windows VPS.
+
+**Payment + email** · No real payments, customer messages or trades.
+
 ## 14–15 December · PC2 registration result and account card
 
 **Local PC** · A new registration with an immediately free remote slot can have saved credentials and no setup queue row. The dialog used to stop following that ID on the first response before the worker claimed verification. Its card continued polling. Both now consume the same live result for the same ID, through retries and subsequent partner confirmation. A delayed check also shows as pending on the connection page. The fast polling interval is bounded, and closing the dialog removes its subscription to updates. Broker permission remains independent.

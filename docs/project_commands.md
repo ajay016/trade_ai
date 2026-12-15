@@ -1,3 +1,28 @@
+## 15 December · Verify Windows terminal removal
+
+The existing **Accounts → Delete account** action includes the matching MT5 roaming data when Windows removes a private installation. No extra cleanup command is needed. Avoid using a real account as a test. Use [Windows hosting → Servers & waiting customers](http://127.0.0.1:8000/controllers/hosting/#servers) to open the assigned machine and review **Awaiting cleanup**. The slot becomes reusable after the host confirms removal. An existing reservation can then take it.
+
+For an enrolled, empty Windows server, pause new assignments and open **Worker software → Get update command → Copy command**. Run it once on that server in administrator PowerShell. Check **Up to date** and a fresh **Check worker connection** reply before resuming assignments. An occupied server needs separate maintenance. A new server takes the release offered by its own gateway. Each gateway needs the updated archive. A native local host loads the updated source on its next start.
+
+For a filesystem-only test on Windows, open the repository in VS Code, select `web\.venv\Scripts\python.exe` and use a PowerShell terminal at the repository root. These tests create temporary folders and cover locked files, junctions, retries and ownership. Expect `OK`.
+
+```powershell
+Push-Location web
+.\.venv\Scripts\python.exe -m unittest operations.test_terminal_profile
+Pop-Location
+```
+
+The expanded test uses the isolated development PostgreSQL cluster on port 55438, Chromium and an account-free copy of a signed MT5 executable. If the existing test cluster is stopped on this main PC, start it first with `.\web\.venv\Scripts\python.exe web/scripts/local_postgres.py start --bin E:\Software\PostgreSQL18\bin`. The environment variable below selects the local test executable for this PowerShell session. The runner creates its own test database. No customer login is needed.
+
+```powershell
+$env:SIGNALDESK_TEST_MT5_BASE = 'E:/Software/MetaTrader5 Apps/MT5 Base/terminal64.exe'
+$signature = Get-AuthenticodeSignature -LiteralPath $env:SIGNALDESK_TEST_MT5_BASE
+if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'CN=MetaQuotes Ltd\.') { throw 'MT5 signature verification failed' }
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py operations.test_terminal_profile operations.test_terminal_cleanup operations.test_remote_hosts operations.test_host_transfer operations.test_worker_release operations.test_provisioning operations.test_host_setup operations.test_enrollment billing.test_customer_access_pilot.CustomerAccessPilotTests portal.test_browser.TemplateBrowserTests.test_cleanup_hold_and_automatic_release_on_terminal_limits portal.test_browser.TemplateBrowserTests.test_customer_account_cards_lot_rules_and_delete portal.test_browser.TemplateBrowserTests.test_queued_deletion_never_reloads_or_posts_twice --parallel 1 -v 1
+```
+
+Expect `OK` without skips for the full Windows check. The disposable terminal must create the expected roaming profile. A second host process must remove it and the installation after a forced file lock clears. If the database startup command times out after a shutdown, check readiness with `& E:\Software\PostgreSQL18\bin\pg_isready.exe -h 127.0.0.1 -p 55438 -d postgres -U platform_bootstrap` before retrying. If you started the cluster just for these checks, stop it when idle with `.\web\.venv\Scripts\python.exe web/scripts/local_postgres.py stop --bin E:\Software\PostgreSQL18\bin`.
+
 ## 14 December · Check a delayed Add account result
 
 Open the `trade_ai` repository in VS Code. On the main PC select `web\.venv\Scripts\python.exe` for Django. Open **Terminal → New Terminal** in PowerShell at the repository root. With the local Docker project running, open [Accounts](http://127.0.0.1:8000/accounts/) and reload once to pick up the updated assets. An existing verified customer does not need to submit credentials again.

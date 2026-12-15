@@ -78,12 +78,14 @@ class RemoteHostTests(PreparationFixtures,TestCase):
         return sync(self.h.pk,self.worker,json.dumps(data).encode())
 
     def test_deleted_remote_account_holds_only_cleanup_until_worker_cycle_confirms(self):
+        import os
         from concurrent.futures import Future
         from unittest.mock import Mock, patch
         from trading.account_removal import confirm_removal, process_deletions
         from . import remote_agent
         from .host_setup import machine_counts, machines_with_counts
         from .models import TerminalCleanup, TerminalSlot
+        from .test_terminal_profile import make_profile
 
         self.redeem()
         self.h.capacity = 1
@@ -99,6 +101,9 @@ class RemoteHostTests(PreparationFixtures,TestCase):
         workspace.mkdir(parents=True)
         peer = self.folder / 'terminals' / self.b.pk.hex
         peer.mkdir()
+        roaming = self.folder / 'roaming'
+        profile = make_profile(roaming, target)
+        other = make_profile(roaming, peer / 'terminal64.exe')
         config = self.folder / 'configs' / (account + '.json')
         config.parent.mkdir()
         config.write_text('{}')
@@ -128,17 +133,54 @@ class RemoteHostTests(PreparationFixtures,TestCase):
             return future
         agent.release_pool = Mock()
         agent.release_pool.submit.side_effect = inline
-        with patch.object(remote_agent,'ROOT',self.folder), patch.object(remote_agent,'TERMINALS',target.parent.parent), patch(
-                'operations.terminal_process.stop_terminal') as stop:
+        with (patch.dict(os.environ, APPDATA=str(roaming)), patch.object(remote_agent, 'ROOT', self.folder),
+              patch.object(remote_agent, 'TERMINALS', target.parent.parent),
+              patch('operations.terminal_process.stop_terminal') as stop):
             agent.cycle()
             agent.cycle()
         process.terminate.assert_called_once()
         process.wait.assert_called_once()
         stop.assert_called_once_with(target)
-        self.assertTrue(peer.is_dir())
-        self.assertFalse(config.exists() or target.parent.exists() or workspace.exists())
+        self.assertTrue(peer.is_dir() and other.is_dir())
+        self.assertFalse(config.exists() or target.parent.exists() or workspace.exists() or profile.exists())
         self.assertFalse(TerminalCleanup.objects.exists() or TerminalSlot.objects.filter(host=self.h).exists())
         self.assertEqual(counts(), (0,0,0,1,False))
+
+    def test_remote_profile_failure_withholds_confirmation_until_reclaimed(self):
+        import os
+        from unittest.mock import patch
+        from trading.account_removal import confirm_removal, process_deletions
+        from . import remote_agent
+        from .models import TerminalCleanup, TerminalSlot
+        from .test_terminal_profile import make_profile
+
+        self.redeem()
+        provisioning.prepare(self.root, self.a.pk, self.template.pk)
+        account = str(self.a.pk)
+        target = self.folder / 'terminals' / self.a.pk.hex / 'terminal64.exe'
+        roaming = self.folder / 'roaming'
+        profile = make_profile(roaming, target)
+        marker = profile / 'origin.txt'
+        marker.write_text(str(self.folder), encoding='utf-16')
+        confirm_removal(self.root, self.a, self.a.label, schedule=False)
+        process_deletions()
+        item, = self.post(action='list')['cleanups']
+        agent = object.__new__(remote_agent.Agent)
+        agent.children, agent.checks, agent.next_start, agent.next_observe = {}, {}, {}, {}
+        agent.post = lambda action, **fields: self.post(action=action, **fields)
+        with (patch.dict(os.environ, APPDATA=str(roaming)), patch.object(remote_agent, 'ROOT', self.folder),
+              patch.object(remote_agent, 'TERMINALS', target.parent.parent),
+              patch('operations.terminal_process.stop_terminal')):
+            with self.assertRaisesRegex(ValueError, 'another installation'):
+                agent.cleanup(account, item)
+            self.assertEqual(TerminalCleanup.objects.get().issue, 'files')
+            self.assertFalse(TerminalSlot.objects.get(pk=item['slot']).enabled)
+            self.assertTrue(marker.is_file())
+            marker.write_text(str(target.parent), encoding='utf-16')
+            TerminalCleanup.objects.update(retry_at=timezone.now())
+            agent.cleanup(account, item)
+        self.assertFalse(profile.exists() or TerminalCleanup.objects.exists())
+        self.assertFalse(TerminalSlot.objects.filter(pk=item['slot']).exists())
 
     def test_remote_terminal_removal_requires_current_claim_and_retries_failure(self):
         from .models import TerminalCleanup, TerminalSlot

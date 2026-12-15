@@ -281,6 +281,28 @@ class TerminalCleanupTests(PreparationFixtures, TransactionTestCase):
         self.assertFalse(TerminalCleanup.objects.exists())
         self.assertEqual(self.h.slots.count(), 1)
 
+    def test_roaming_profile_requires_matching_origin_before_slot_release(self):
+        from .test_terminal_profile import make_profile
+        target, peer = self.prepare_pair()
+        roaming = self.folder / 'roaming'
+        profile = make_profile(roaming, target)
+        other = make_profile(roaming, peer)
+        marker = profile / 'origin.txt'
+        marker.write_text(str(peer.parent), encoding='utf-16')
+        with override_settings(LOCAL_MT5_NODE='web-only'):
+            remove(self.user, self.a.pk, self.a.label)
+        with patch.dict(os.environ, APPDATA=str(roaming)), patch('operations.terminal_cleanup.stop_terminal'):
+            process_cleanup(self.h)
+            self.assertEqual(TerminalCleanup.objects.get().issue, 'ownership')
+            self.assertEqual(self.h.slots.count(), 2)
+            self.assertTrue(marker.exists())
+            marker.write_text(str(target.parent), encoding='utf-16')
+            TerminalCleanup.objects.update(retry_at=timezone.now())
+            process_cleanup(self.h)
+        self.assertFalse(TerminalCleanup.objects.exists() or target.parent.exists() or profile.exists())
+        self.assertTrue(other.is_dir() and peer.is_file())
+        self.assertEqual(self.h.slots.count(), 1)
+
     def test_rollback_and_adopted_terminal_preservation(self):
         target, _ = self.prepare_pair()
         with transaction.atomic():
@@ -325,6 +347,7 @@ class TerminalCleanupTests(PreparationFixtures, TransactionTestCase):
     @skipUnless(os.name == 'nt' and os.environ.get('SIGNALDESK_TEST_MT5_BASE'), 'Opt-in Windows MT5 acceptance')
     @override_settings(NATIVE_GRANTS_ENABLED=True, LIVE_SIGNALS_ENABLED=True)
     def test_running_disposable_mt5(self):
+        from .terminal_profile import profile_path
         base = Path(os.environ['SIGNALDESK_TEST_MT5_BASE']).resolve(strict=True)
         original = base.stat()
         self.assertEqual(base.name.lower(), 'terminal64.exe')
@@ -340,6 +363,8 @@ class TerminalCleanupTests(PreparationFixtures, TransactionTestCase):
                 self.a.save(update_fields=['server'])
                 target = Path(prepare(self.root, self.a.pk, shared.pk)['terminal_path'])
                 self.assertEqual(target, account_path(self.h.pk, self.a.pk))
+                profile = profile_path(os.environ['APPDATA'], target.parent)
+                self.assertFalse(profile.exists())
                 startup = subprocess.STARTUPINFO()
                 startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
                 process = subprocess.Popen([str(target), '/portable', '/skipupdate'], cwd=target.parent,
@@ -347,6 +372,8 @@ class TerminalCleanupTests(PreparationFixtures, TransactionTestCase):
                 try:
                     time.sleep(4)
                     self.assertIsNone(process.poll())
+                    self.assertEqual(Path((profile / 'origin.txt').read_text(encoding='utf-16').rstrip('\0')),
+                                     target.parent)
                     first_pid = process.pid
                     control(self.root,self.a.pk,'stop',uuid4(),'Disable disposable account',source='web')
                     self.assertIsNotNone(process.poll())
@@ -383,6 +410,7 @@ class TerminalCleanupTests(PreparationFixtures, TransactionTestCase):
                                    env=env, capture_output=True, text=True, timeout=60, creationflags=subprocess.CREATE_NO_WINDOW)
                     self.assertEqual(child.returncode, 0, child.stderr[-1000:])
                     self.assertFalse(target.parent.exists())
+                    self.assertFalse(profile.exists())
                     self.assertFalse(TerminalCleanup.objects.exists())
                     self.assertEqual(self.h.slots.count(), 0)
                     self.assertTrue(template_path(shared).is_file())

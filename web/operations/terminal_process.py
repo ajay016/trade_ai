@@ -30,6 +30,10 @@ def remove_private_files(root, account_id, terminal=None):
         except FileNotFoundError:
             continue
         shutil.rmtree(folder)
+    if terminal is not None:
+        # A retry must also check AppData when the installation is already gone.
+        from .terminal_profile import remove_private_profile
+        remove_private_profile(terminal.parent)
 
 
 def imported_terminal_absent(terminal):

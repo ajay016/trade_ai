@@ -1,7 +1,7 @@
 """Exercise one paid activation against real MT5 login evidence with execution disabled."""
 import os
 import sys
-from contextlib import contextmanager
+from contextlib import contextmanager, ExitStack
 from getpass import getpass
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -11,14 +11,25 @@ from uuid import uuid4
 @contextmanager
 def test_terminals(area):
     from operations.provisioning_files import close_terminal_window
-    with TemporaryDirectory(prefix='paid-host-qa-', dir=area) as folder:
+    from operations.terminal_profile import remove_private_profile
+
+    def cleanup_profile(installation):
+        # Never touch roaming data if the temporary installation is still open.
+        try:
+            installation.lstat()
+        except FileNotFoundError:
+            remove_private_profile(installation)
+
+    with ExitStack() as profiles, TemporaryDirectory(prefix='paid-host-qa-', dir=area) as folder:
         root = Path(folder).resolve()
         try:
             yield root
         finally:
             # Disconnecting the Python API leaves the portable desktop app open.
             for path in root.glob('a/*/terminal64.exe'):
-                if path.resolve().is_relative_to(root):
+                if path.resolve() == path and path.is_relative_to(root):
+                    # Run after TemporaryDirectory, including on a failed check.
+                    profiles.callback(cleanup_profile, path.parent)
                     try:
                         close_terminal_window(path)
                     except ValueError:
