@@ -2,7 +2,7 @@
 
 **Local PC** · The portable [Windows measurement kit](project_commands.md) separates simultaneous synthetic XAUUSD entry handling from the cost of opening MT5 terminals. No account is authenticated by this kit.
 
-**Live server** · Confirm the real production gateway and worker independently. Require a sustained test with demo market data and verified headroom before increasing live capacity. The simulated adapter cannot establish broker execution latency.
+**Live server** · The first Windows VPS run passed the short 1 and 3 terminal stages and stopped at 5 on whole-host CPU p95 of 95.9%. Four terminals were untested. Repeat with isolated CPU counters and additional stages. Confirm the real production gateway and worker independently. Require a sustained test with demo market data and verified headroom before increasing live capacity. The simulated adapter cannot establish broker execution latency.
 
 **Payment + email** · No real payment, delivery or account entitlement changes are part of the sizing experiment.
 

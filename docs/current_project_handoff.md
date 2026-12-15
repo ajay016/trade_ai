@@ -1,4 +1,14 @@
-## 15 December · Phase 3 / 8.6g real server checks
+## 15 December · Windows VPS first measured run
+
+**Live server** · On the six-vCPU Windows VPS, `Results-20261215-175121` contains 118 OS samples, five starts in 2.79–2.94 s and 30 synchronized bursts. The original test used ten rounds at each of 1, 3 and 5 terminals with simulated broker calls. Whole-machine CPU p95 was 68.4%, 52.6%, then 95.9%. Worst dispatch times were 524, 658 and 793 ms respectively. At 5 terminals, 5 of 24 measured samples exceeded 80% CPU, with at least 8,511 MiB free during the burst window. The first runner recorded the threshold exception in `issue.txt` after its cleanup block returned. The error log was empty. Afterward, Explorer showed only `Common` and `Community` in the administrator's roaming MetaQuotes Terminal folder, and no test folder in `AppData\Local\Temp` or its session subfolder `2`. The desktop test kit and results remain for the repeat.
+
+Three is the last stage passing this run's thresholds. Four was never attempted and the 5-terminal stage stopped further expansion. These figures do not certify live capacity. A second test with per-process CPU counters is staged in `runtime\Detailed test` on the VPS. See [operator steps](project_commands.md). TradeHum's HTTPS health and pricing pages returned 200. The health endpoint excludes execution. Plink had an established TCP connection but the shared session timed out. Linux service versions, real gateway pairing, automatic assignment, terminal removal and load with authorized demo logins remain unverified. Production configuration was unchanged.
+
+**Local PC** · Retrieved the first run under the ignored `data/product_platform/capacity-test/vps-evidence-20261215/Results-20261215-175121` folder. `report.html` plots the raw CSV data, verified at 390 and 1280 pixels in Chromium. The detailed test passed the two-terminal local smoke run. The initial messaging fixture lacked an OS process handle. After isolating that mock from OS counter reads, all ten diagnostic tests passed, including failure reporting when cleanup cannot finish.
+
+**Payment + email** · No transactions, orders or notifications were part of this test.
+
+## 15 December · Phase 3 / 8.6g initial preparation
 
 **Local PC** · [Commands and sizing procedure](project_commands.md). The Windows kit uses the verified MT5 binary from the locally approved 7042bc52 release. Authenticode reported a valid MetaQuotes Ltd. signature. A smoke run on the main PC opened 1 then 2 independent terminals, collected two bursts per stage (worst simulated second sends 192 and 189 ms), and confirmed cleanup. The portable runtime passed a separate pythonw child-process check. The ZIP passed CRC validation. These numbers describe the main PC only.
 
