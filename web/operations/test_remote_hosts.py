@@ -383,6 +383,26 @@ class RemoteHostTests(PreparationFixtures,TestCase):
                   result={'status':code, 'orders_sent':0})
         return dict(account=key, slot=str(self.a.terminalpreparation.slot_id))
 
+    def test_owner_cli_pauses_and_resumes_the_same_verification(self):
+        from io import StringIO
+        import json
+        from django.core.management import call_command, CommandError
+        key = self.rejected_first_login('MT5_CONNECTION_FAILED')['account']
+
+        def invoke(action):
+            output = StringIO()
+            call_command('product_enrollment', action, user=self.root.username, account=key, stdout=output)
+            result = json.loads(output.getvalue())
+            self.assertEqual(result['orders_sent'], 0)
+            return result['status']
+
+        self.assertEqual(invoke('pause-verification'), 'VERIFICATION_PAUSED')
+        self.assertNotIn(key, self.post(action='list')['accounts'])
+        with self.assertRaises(CommandError):
+            invoke('pause-verification')
+        self.assertEqual(invoke('resume-verification'), 'REMOTE_VERIFICATION_PENDING')
+        self.assertIn(key, self.post(action='list')['accounts'])
+
     def test_failed_login_can_pause_replace_resume_and_delete_during_a_check(self):
         from django.urls import reverse
         from trading.account_removal import process_deletions

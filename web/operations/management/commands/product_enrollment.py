@@ -3,14 +3,15 @@ import json
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ObjectDoesNotExist, PermissionDenied, ValidationError
 from django.core.management.base import BaseCommand, CommandError
-from operations.enrollment import enroll, status, connect_once
+from operations.enrollment import enroll, status, connect_once, set_retry_paused
 
 
 class Command(BaseCommand):
     help = 'Enroll a managed demo account or verify its connection. Never sends orders.'
 
     def add_arguments(self, parser):
-        parser.add_argument('action', choices=['enroll','connect','status','partner-check'])
+        parser.add_argument('action', choices=['enroll','connect','status','partner-check',
+                                               'pause-verification','resume-verification'])
         parser.add_argument('--user', required=True)
         parser.add_argument('--account', required=True)
 
@@ -23,6 +24,8 @@ class Command(BaseCommand):
                 login = getpass.getpass('Broker account number (hidden): ')
                 password = getpass.getpass('Broker password (hidden): ')
                 result = enroll(actor,options['account'],login,password)
+            elif options['action'] in ('pause-verification', 'resume-verification'):
+                result = set_retry_paused(actor, options['account'], paused=options['action']=='pause-verification')
             elif options['action']=='partner-check':
                 from operations.enrollment import account_access
                 from trading.partner_verification import check
