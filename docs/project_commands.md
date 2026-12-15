@@ -29,7 +29,7 @@ The tool stops the ramp on process failure, sustained CPU above 90% for eight sa
 
 ### Deployment checks after the standalone run
 
-**16 December, Dhaka time** · The production gateway and release are installed. The first Windows server is registered and paused at one slot. Never run the initial publication again to fix a missing heartbeat. The standalone Windows measurement kit is independent of pairing.
+**16 December, Dhaka time** · The gateway and release are installed. EU Windows 01 is enrolled, the template is approved and one slot is open for the [first connected demo](#first-connected-demo). Skip installation and pairing for this host. Never run initial publication again to fix a missing heartbeat. The standalone Windows measurement kit is independent of pairing.
 
 1. Open [Windows servers](https://tradehum.com/controllers/hosting/#servers) as owner. Select the machine name. If already enrolled, check its heartbeat and choose **Check worker connection**. For an existing offline installation check the scheduled task and the restricted gateway route before considering reinstallation.
 2. For the registered but unenrolled VPS, open [Worker pairing](https://tradehum.com/controllers/hosts/pairing/#remote-workers) on the main PC. Use **Get setup command → Copy command**. Inside that VPS run the complete command once in administrator Windows PowerShell. Enter its current code under the correct server and choose **Approve Windows worker** within ten minutes.
@@ -50,14 +50,30 @@ runuser -u tradehum -- env PGOPTIONS='-c default_transaction_read_only=on' /opt/
 rabbitmqctl -q list_queues -p tradehum name consumers messages_ready messages_unacknowledged
 ```
 
-The first server needs a trusted HTTPS gateway, its own reviewed terminal pin and an appropriate policy before it can serve accounts. There is no previously approved server to copy from on an empty deployment. Check these independently of the public health page. Keep the gateway restricted to the intended host. Do not enable live signals or trading permissions for this check.
+The first server needs a trusted HTTPS gateway and a reviewed terminal pin for login verification. Automation has its own policy gate. There is no previously approved server to copy from on an empty deployment. Check these independently of the public health page. Keep the gateway restricted to the intended host. Do not enable live signals or trading permissions for this check.
+
+### First connected demo
+
+1. On the main PC sign in as the owner at [Accounts](https://tradehum.com/accounts/). If the intended demo exists, open **View connection** and skip creation. Otherwise select **Add account → Demo**, give it a label and confirm **Exness**. Enter the exact demo MT5 server, numeric login and trading password privately. Click **Connect account** once. No package, customer profile or pairing is required. Leave **Activate trading** untouched.
+2. In [Windows hosting](https://tradehum.com/controllers/hosting/#servers) open **EU Windows 01** and select **Check worker connection**. Require a fresh reply, matching template and up-to-date release. A slot can read **1/1** before login succeeds. Require **Demo login verified**, a matching installed account, a fresh **Open** observation and advancing account observation times. Investigate stale checks before increasing capacity.
+3. For the equivalent optional diagnostics in PuTTY at the production Linux root prompt, run the following. The second management command requests a new check. Its request ID only confirms submission. Wait for the reply on the server page. The last command prints status counts without account identities.
+
+```bash
+cd /opt/tradehum/web
+source /opt/tradehum/.venv/bin/activate
+python manage.py product_host_setup list --owner ajay
+python manage.py product_host_setup check-worker --owner ajay --name eu-win-01
+python manage.py shell -c "from operations.host_setup import machines_with_counts, machine_counts; print(machine_counts(machines_with_counts().get(name='eu-win-01')))"
+```
+
+### Separate customer and scaling tests
 
 Use an eligible owner demo for connection testing. Paid customer packages require a real Exness account and the normal affiliation check. Demo-only testing cannot certify that paid flow. Use the [server overview](https://tradehum.com/controllers/hosting/) and [setup queue](https://tradehum.com/controllers/hosting/requests/) to confirm the destination for each test. Do not resume public assignments just to make a test pass.
 
 Use the production owner panel's **Windows hosting → Servers & waiting customers** and the [hosting guide](../web/portal/templates/portal/hosting_guide.html). A production worker needs its own HTTPS gateway, matching release, operator approval and test-only accounts with execution disabled. Confirm the correct deployment and an isolated queue before admitting work.
 
-1. For a new server create a test customer and eligible test account while no server can take it. Verify exactly one waiting request. Open **Windows hosting → Register a Windows machine**. Start with one slot and one concurrent check. Select that machine in **Worker pairing → Get setup command → Copy command**. Run the generated line once on that VPS in administrator PowerShell, then approve the displayed code under the same machine within ten minutes. An existing healthy worker needs no second install.
-2. On the server page use **Check worker connection**. Verify a fresh response, approved template and correct host. Resume assignments only when all eligible work is approved for this test. Check the waiting request moves once, the account maps to that host and MT5 accepts the intended demo login. Leave execution off.
+1. Run the waiting-customer scenario in an isolated environment with notifications contained. With no accepting server, submit one eligible paid test account and verify exactly one waiting request. For a new machine complete registration and pairing above. An existing healthy worker needs no second install.
+2. On the server page use **Check worker connection**. Verify a fresh response, approved template and correct host. Resume assignments only when all eligible work is approved for this test. Check the waiting request moves once, the account maps to that host and MT5 verifies the intended login. Leave execution off.
 3. Repeat with the server already online. Verify the count, the account-specific terminal and housekeeping after a test account is removed. Confirm released or re-reserved capacity and absence of the matching portable and roaming folders. Preserve unrelated installations.
 4. For sizing, repeat a sustained trial under representative quotes with separate authorized demo logins. Record host CPU and RAM, commit, disk latency, history growth, missed heartbeats, queue delays, the slowest end-to-end simulated dispatch and recovery. Validate one additional stage of headroom. A disconnected or short test cannot approve a production limit.
 

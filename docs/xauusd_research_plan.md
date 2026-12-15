@@ -2,7 +2,7 @@
 
 **Local PC** · Tested Windows bootstrap and recovery with fixtures and a disposable portable MT5 terminal. The authenticated production worker is a separate acceptance check.
 
-**Live server** · The production gateway is deployed. A one-slot server record is paused pending controlled admission. Keep real execution and live signals off. [Current evidence](current_project_handoff.md) separates gateway throughput, synthetic PostgreSQL queue tests and sustained authenticated MT5 capacity. The latter still needs connected accounts and Windows resource measurements.
+**Live server** · Phase 3 enrollment, signed health, release and template checks passed. The idle worker reconnected after a gateway restart and confirmed cleanup of an absent installation. One read-only slot is open for the [owner demo](project_commands.md#first-connected-demo). Keep execution and live signals off. Phase 8.6g still needs actual connected accounts, sustained Windows resource measurements, recovery with an active terminal and proof that deletion clears both the portable and roaming files. [Current evidence](current_project_handoff.md) includes rollback-only placement results. Keep the limit at one until the connected test passes.
 
 **Payment + email** · Verified the existing partner and sandbox configuration through read-only provider requests. No charge, order or customer communication is needed for pairing.
 

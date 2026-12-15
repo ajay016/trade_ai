@@ -2,7 +2,7 @@
 
 - [Deployment and owner actions](project_commands.md#deployment-checks-after-the-standalone-run). The production service definition comes from `deploy/linux/tradehum_worker_gateway.service`. It runs `deploy/central.py gateway` on loopback. Nginx terminates TLS on the restricted listener and forwards the original hostname and HTTPS scheme. The firewall, certificate, runtime configuration, keys and published release remain outside Git.
 - `web/operations/worker_release.py` builds the verified installer. `web/operations/Setup.ps1` and `worker_download.py` run the Windows bootstrap. `web/operations/remote_hosts.py` handles approval and authenticated sync. `web/operations/server_health.py` records the fresh challenge result. A configured release and an empty host record alone cannot establish a worker heartbeat or MT5 capacity.
-- [Verification status](current_project_handoff.md). No changes to application behavior, database schema or broker execution policy.
+- `web/operations/host_setup.py` calculates owner-visible usage and changes admission. `capacity.py` handles reservation decisions. `account_onboarding.py` stages the assigned login check. `remote_agent.py` reports the worker and managed terminal state. `terminal_cleanup.py` releases the disabled slot after the authenticated cleanup receipt. [Live evidence and remaining checks](current_project_handoff.md) separate the real empty-slot cleanup from the rollback-only account tests. No application code, schema or execution policy changed.
 
 ## 15 December · Windows sizing experiment
 
