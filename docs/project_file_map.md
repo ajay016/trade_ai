@@ -1,3 +1,9 @@
+## 15 December · Windows sizing experiment
+
+- `deploy/windows/build_capacity_check.py` assembles an isolated portable Python runtime, the signed terminal from the locally selected archive, the profile helper and dependencies of the synthetic entry fixture. Output under `data/product_platform/capacity-test` stays outside Git.
+- `deploy/windows/capacity_check.py` owns the stage limits, GUI, synchronized simulated sends, local CSV output and cleanup for its own processes. It uses the existing `AccountMessageTests` fixture and `web/operations/terminal_profile.py`. See [usage and measurement limits](project_commands.md).
+- `deploy/windows/test_capacity_check.py` checks cutoffs, messaging, timing aggregation and bridge isolation. The standalone operator kit has no caller in the deployed app, no customer or owner screen change, no database migration and no scheduler, billing, trading or capacity rule change.
+
 ## 15 December · Private MT5 profile cleanup
 
 - **Ownership and files**. `web/operations/terminal_process.py` removes UUID-scoped installations and runtime files. `web/operations/terminal_profile.py` derives the single MT5 profile ID from the uppercase UTF-16LE installation path and checks the UTF-16 `origin.txt` before removing content. The ID is a locator. Ownership comes from the approved private terminal and its matching origin. A copied origin in a different directory never qualifies. The profile belongs to the Windows identity that ran MT5.

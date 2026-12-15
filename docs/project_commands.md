@@ -1,3 +1,56 @@
+## 15 December · Phase 3 and 8.6g Windows VPS capacity check
+
+### Standalone Windows test
+
+1. On the main PC open `trade_ai` in VS Code. Use a Python 3.13 x64 installation with Tcl/Tk. Select `venv\Scripts\python.exe`. No change to `.env` is needed. The test uses the existing local release under `data/product_platform/windows-releases`.
+2. For an existing kit skip the build and go to step 4. For a new kit start with an empty `data/product_platform/capacity-test` directory. Preserve earlier results separately. In a PowerShell terminal at the repository root run the following commands. The first tests the safety limits. The second builds the private ZIP. The last commands check the MT5 publisher and run a local two-terminal smoke test.
+
+```powershell
+.\venv\Scripts\python.exe -m unittest deploy.windows.test_capacity_check -v
+.\venv\Scripts\python.exe -I -S deploy\windows\build_capacity_check.py
+$p = 'data\product_platform\capacity-test\build\runtime'
+$signature = Get-AuthenticodeSignature -LiteralPath "$p\base\terminal64.exe"
+if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'CN=MetaQuotes Ltd\.') { throw 'MT5 signature verification failed' }
+& "$p\python.exe" -I -u "$p\capacity_check.py" --smoke
+```
+
+3. Expect `OK`, rows for 1 and 2 terminals and explicit removal confirmation. The build checks the release digest and the terminal digest. Do not continue on any error. The files include internal test code and a vendor binary. Keep them on your own machines.
+4. On the main PC copy `data\product_platform\capacity-test\transfer\TradeHum VPS Check.zip` through Remote Desktop onto a dedicated empty Windows test server. Leave the clipboard alone until the copy finishes. Do this before any customer accounts are assigned.
+5. On the Windows VPS right-click the ZIP and choose **Extract All → Extract**. Open the extracted folder, double-click **Start capacity check.cmd**, then click **Start capacity check** once. Leave MT5 login prompts untouched. Stay signed in. To finish early use **Stop and clean up** and wait for the test to exit. No global Python installation, owner login, broker password or gateway configuration is needed for this test.
+6. Inspect `runtime\Results-<date>-<time>\summary.txt`, `starts.csv`, `bursts.csv` and `samples.csv`. Retain the results before removing the kit. If it stopped unexpectedly inspect `issue.txt` and `errors.log`. Check that all temporary MT5 processes and their scoped folders were removed before rerunning. Never clear shared MetaQuotes data.
+
+The stages are 1, 3, 5, 8, 10, 12, 14 and 16 real portable terminals with no login. Each has a parallel test process using the account message handler with a simulated broker and fresh state. Each burst measures the slowest process reaching its second simulated send. The measurement starts immediately before dispatch to those processes. MT5 network time, market history, gateway delivery and broker responses are outside this interval.
+
+The tool stops the ramp on process failure, sustained CPU above 90% for eight samples, free RAM below the larger of 2 GiB and 20%, or less than 8 GiB free disk. Stage limits are p95 CPU above 80%, free RAM below 25%, or a burst above 3 seconds. These are protective limits for the experiment. Do not use the last row as the production slot limit.
+
+### Deployment checks still required after the standalone run
+
+Use the production owner panel's **Windows hosting → Servers & waiting customers** and the [hosting guide](../web/portal/templates/portal/hosting_guide.html). A production worker needs its own HTTPS gateway, matching release, operator approval and test-only accounts with execution disabled. Confirm the correct deployment and an isolated queue before admitting work.
+
+1. For a new server create a test customer and eligible test account while no server can take it. Verify exactly one waiting request. Open **Windows hosting → Register a Windows machine**. Start with one slot and one concurrent check. Select that machine in **Worker pairing → Get setup command → Copy command**. Run the generated line once on that VPS in administrator PowerShell, then approve the displayed code under the same machine within ten minutes. An existing healthy worker needs no second install.
+2. On the server page use **Check worker connection**. Verify a fresh response, approved template and correct host. Resume assignments only when all eligible work is approved for this test. Check the waiting request moves once, the account maps to that host and MT5 accepts the intended demo login. Leave execution off.
+3. Repeat with the server already online. Verify the count, the account-specific terminal and housekeeping after a test account is removed. Confirm released or re-reserved capacity and absence of the matching portable and roaming folders. Preserve unrelated installations.
+4. For sizing, repeat a sustained trial under representative quotes with separate authorized demo logins. Record host CPU and RAM, commit, disk latency, history growth, missed heartbeats, queue delays, the slowest end-to-end simulated dispatch and recovery. Validate one additional stage of headroom. A disconnected or short test cannot approve a production limit.
+
+### Local allocation regression
+
+Use the isolated PostgreSQL cluster described below. The explicit port selects the development cluster. The signed binary comes from the test kit above. This suite covers queue contention, grouping, automatic allocation, worker setup and cleanup without contacting the deployed database.
+
+```powershell
+$env:TRADEHUM_TEST_CLUSTER_PORT='55438'
+$env:SIGNALDESK_TEST_MT5_BASE = (Resolve-Path 'data/product_platform/capacity-test/build/runtime/base/terminal64.exe').Path
+$signature = Get-AuthenticodeSignature -LiteralPath $env:SIGNALDESK_TEST_MT5_BASE
+if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'CN=MetaQuotes Ltd\.') { throw 'MT5 signature verification failed' }
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py operations.test_fleet_scale operations.test_fleet operations.test_group_placement operations.test_capacity_reservations operations.test_provisioning operations.test_host_setup operations.test_enrollment operations.test_remote_hosts operations.test_host_transfer operations.test_worker_release operations.test_terminal_profile operations.test_terminal_cleanup operations.test_managed_host_recovery worker_gateway --parallel 1 -v 1
+```
+
+Run the native message path and the disposable Windows bootstrap, update and Linux service file checks from the same folder. The temporary import paths make the test fixtures available to this invocation alone.
+
+```powershell
+.\venv\Scripts\python.exe -I -S -c "import sys,unittest;sys.path[0:0]=['src','tests'];unittest.main(module=None,argv=['unittest','test_p2_account_messages','test_p2_account_controller','test_p2_account_adapter'])"
+.\web\.venv\Scripts\python.exe -c "import sys,unittest; sys.path.insert(0, 'deploy/windows');unittest.main(module=None,argv=['unittest','-v','test_worker_archive','test_worker_setup','test_worker_update','deploy.linux.test_service_units'])"
+```
+
 ## 15 December · Verify Windows terminal removal
 
 The existing **Accounts → Delete account** action includes the matching MT5 roaming data when Windows removes a private installation. No extra cleanup command is needed. Avoid using a real account as a test. Use [Windows hosting → Servers & waiting customers](http://127.0.0.1:8000/controllers/hosting/#servers) to open the assigned machine and review **Awaiting cleanup**. The slot becomes reusable after the host confirms removal. An existing reservation can then take it.

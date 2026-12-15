@@ -1,3 +1,11 @@
+## 15 December · Phase 3 / 8.6g capacity evidence
+
+**Local PC** · The portable [Windows measurement kit](project_commands.md) separates simultaneous synthetic XAUUSD entry handling from the cost of opening MT5 terminals. No account is authenticated by this kit.
+
+**Live server** · Confirm the real production gateway and worker independently. Require a sustained test with demo market data and verified headroom before increasing live capacity. The simulated adapter cannot establish broker execution latency.
+
+**Payment + email** · No real payment, delivery or account entitlement changes are part of the sizing experiment.
+
 ## 15 December · Phase 3 terminal storage
 
 **Local PC** · The Windows cleanup job also removes the verified private roaming profile when a managed terminal is removed. Disposable MT5 and remote protocol checks passed. No research data or old profiles were purged.
