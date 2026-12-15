@@ -29,6 +29,24 @@ The tool stops the ramp on process failure, sustained CPU above 90% for eight sa
 
 ### Deployment checks still required after the standalone run
 
+**15 December preflight** · The website and scheduler are available. The gateway is disabled. There is no installed gateway service or published server release yet. The Windows capacity test runs independently of pairing. Open the [owner connection guide](https://tradehum.com/controllers/hosting/guide/) after signing in. Until an approved gateway and release exist, leave production assignments off.
+
+For a read-only verification in PuTTY on Linux, use the root prompt and run these commands. The first displays the deployed revision and the installed services. The two checks run under the existing service account, using the confirmed production settings link and a read-only database session. They must exit successfully. The last command shows the application queue consumers and counts.
+
+```bash
+cd /opt/tradehum/web
+git rev-parse --short HEAD
+systemctl list-unit-files 'tradehum*' --no-pager
+systemctl list-units --type=service --state=running 'tradehum*' --no-pager
+runuser -u tradehum -- env PGOPTIONS='-c default_transaction_read_only=on' /opt/tradehum/.venv/bin/python -B manage.py migrate --check && echo 'Migrations current'
+runuser -u tradehum -- env PGOPTIONS='-c default_transaction_read_only=on' /opt/tradehum/.venv/bin/python -B manage.py check --deploy
+rabbitmqctl -q list_queues -p tradehum name consumers messages_ready messages_unacknowledged
+```
+
+The first server needs a trusted HTTPS gateway, its own reviewed terminal pin and an appropriate policy before it can serve accounts. There is no previously approved server to copy from on an empty deployment. Check these independently of the public health page. Keep the gateway restricted to the intended host. Do not enable live signals or trading permissions for this check.
+
+Use an eligible owner demo for connection testing. Paid customer packages require a real Exness account and the normal affiliation check. Demo-only testing cannot certify that paid flow. Use the [server overview](https://tradehum.com/controllers/hosting/) and [setup queue](https://tradehum.com/controllers/hosting/requests/) to confirm the destination for each test. Do not resume public assignments just to make a test pass.
+
 Use the production owner panel's **Windows hosting → Servers & waiting customers** and the [hosting guide](../web/portal/templates/portal/hosting_guide.html). A production worker needs its own HTTPS gateway, matching release, operator approval and test-only accounts with execution disabled. Confirm the correct deployment and an isolated queue before admitting work.
 
 1. For a new server create a test customer and eligible test account while no server can take it. Verify exactly one waiting request. Open **Windows hosting → Register a Windows machine**. Start with one slot and one concurrent check. Select that machine in **Worker pairing → Get setup command → Copy command**. Run the generated line once on that VPS in administrator PowerShell, then approve the displayed code under the same machine within ten minutes. An existing healthy worker needs no second install.
@@ -37,6 +55,13 @@ Use the production owner panel's **Windows hosting → Servers & waiting custome
 4. For sizing, repeat a sustained trial under representative quotes with separate authorized demo logins. Record host CPU and RAM, commit, disk latency, history growth, missed heartbeats, queue delays, the slowest end-to-end simulated dispatch and recovery. Validate one additional stage of headroom. A disconnected or short test cannot approve a production limit.
 
 ### Local allocation regression
+
+For the existing test cluster on this main PC, first check its status in a PowerShell terminal at the repository root. If it is stopped, use the second command. Skip startup when it is already running. Do not initialize an existing cluster.
+
+```powershell
+.\web\.venv\Scripts\python.exe web/scripts/local_postgres.py status --bin 'E:\Software\PostgreSQL18\bin'
+.\web\.venv\Scripts\python.exe web/scripts/local_postgres.py start --bin 'E:\Software\PostgreSQL18\bin'
+```
 
 Use the isolated PostgreSQL cluster described below. The explicit port selects the development cluster. The signed binary comes from the test kit above. This suite covers queue contention, grouping, automatic allocation, worker setup and cleanup without contacting the deployed database.
 
@@ -53,6 +78,14 @@ Run the native message path and the disposable Windows bootstrap, update and Lin
 ```powershell
 .\venv\Scripts\python.exe -I -S -c "import sys,unittest;sys.path[0:0]=['src','tests'];unittest.main(module=None,argv=['unittest','test_p2_account_messages','test_p2_account_controller','test_p2_account_adapter'])"
 .\web\.venv\Scripts\python.exe -c "import sys,unittest; sys.path.insert(0, 'deploy/windows');unittest.main(module=None,argv=['unittest','-v','test_worker_archive','test_worker_setup','test_worker_update','deploy.linux.test_service_units'])"
+```
+
+The December 15 repeat used the following discovery commands to include the capacity tests alongside all installer tests. Expect 2 Linux unit tests and 19 Windows tests. A PowerShell authorization error during a restricted run means the script failed to start. Keep the execution policy intact. After the tests, only if you started the isolated cluster and no one else is using it, restore its original stopped state with the final command.
+
+```powershell
+.\venv\Scripts\python.exe -B -m unittest deploy.linux.test_service_units -v
+.\venv\Scripts\python.exe -B -m unittest discover -s deploy\windows -p 'test_*.py' -v
+& 'E:\Software\PostgreSQL18\bin\pg_ctl.exe' -D (Resolve-Path 'data\product_platform\postgres').Path -m smart -w -t 12 stop
 ```
 
 ## 15 December · Verify Windows terminal removal
