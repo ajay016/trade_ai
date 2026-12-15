@@ -426,6 +426,41 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         expect(button).to_be_enabled()
         self.assertTrue(self.page.evaluate('window.sameDocument'))
 
+    def test_owner_retry_can_be_paused_edited_resumed_and_removed(self):
+        from operations.fleet import register_host, enqueue
+        from operations.models import BrokerEnrollment, BrokerTerminalTemplate
+        from operations.provisioning import prepare
+        from worker_gateway.models import HostConnection, Worker
+        def seed():
+            host = register_host('test-remote', 'mt5_readonly', 1, 1)
+            host.heartbeat_at = timezone.now()
+            host.save(update_fields=['heartbeat_at'])
+            HostConnection.objects.create(host=host, worker=Worker.objects.create(label=host.name))
+            template = BrokerTerminalTemplate.objects.create(host=host, actor=self.owner, broker='exness',
+                                                              size=10, sha256='a'*64)
+            account = TradingAccount.objects.create(owner=self.owner, label='Second demo', environment='demo',
+                broker='Exness', server='Exness-MT5Trial17', masked_login='***1234', pending_fingerprint='b'*64)
+            enqueue(account)
+            prepare(self.owner, account.pk, template.pk)
+            BrokerEnrollment.objects.create(account=account, host=host, protected_secret=b'fixture', failures=2,
+                next_attempt_at=timezone.now()+timedelta(minutes=2), code='PORTABLE_START_EXITED')
+            return account.pk
+        pk = self.db(seed)
+        self.login('owner')
+        self.go(f'/accounts/{pk}/connection/')
+        expect(self.page.get_by_text('MT5 closed during startup, before', exact=False)).to_be_visible()
+        self.page.get_by_role('button', name='Stop automatic checks').click()
+        self.page.get_by_role('button', name='Resume verification').wait_for()
+        self.page.locator('.credential-replacement summary').click()
+        self.page.locator('#mt5-credentials input[name="login"]').fill('1234')
+        expect(self.page.get_by_role('button',name='Save replacement credentials')).to_be_visible()
+        self.page.get_by_role('button', name='Resume verification').click()
+        expect(self.page.get_by_role('button', name='Stop automatic checks')).to_be_visible()
+        self.page.locator('[data-account-fields]').get_by_role('link',name='Delete account').click()
+        self.page.get_by_label('Type Second demo to confirm').fill('Second demo')
+        expect(self.page.locator('[data-name-match]')).to_contain_text('Name matches')
+        expect(self.page.get_by_role('button', name='Permanently delete account')).to_be_enabled()
+
     def test_remote_lookup_failure_and_success_refresh_without_activation(self):
         from operations.fleet import register_host
         from operations.models import BrokerEnrollment

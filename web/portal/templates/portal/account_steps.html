@@ -41,9 +41,15 @@
       <div class="connection-progress" role="status"><strong>Preparing a fresh MT5 connection</strong>
         <p>Your account and saved details are safe. We’ll check your login automatically. Trading stays off.</p>
       </div>
+    {% elif connection.code == 'VERIFICATION_PAUSED' %}
+      <div class="connection-progress" role="status"><strong>MT5 verification paused</strong>
+        <p>Automatic checks have stopped. Your saved details and account slot are reserved. Resume checks or save a replacement password to try again.</p>
+      </div>
     {% elif retrying_login %}
       <div class="connection-progress" role="status"><strong>MT5 connection retry scheduled</strong>
-        <p>We couldn’t complete the connection to your broker. We’ll retry automatically. You don’t need to re-enter your details.</p>
+        {% if connection.code == 'PORTABLE_START_EXITED' %}<p>MT5 closed during startup, before we could check your login. No password change is needed for this error.</p>
+        {% elif connection.code == 'MT5_CONNECTION_FAILED' %}<p>We couldn’t connect to MT5 to verify your login. We haven’t received a password rejection.</p>
+        {% else %}<p>{{ connection.code|connection_label }}. We’ll retry automatically.</p>{% endif %}
         <small>Next attempt from {{ connection.next_attempt_at|utcstamp }} UTC</small>
       </div>
     {% elif queued_login %}
@@ -78,8 +84,22 @@
     {% elif pending_setup.state == 'cancelled' %}
       {% if resume_setup %}<h3>Resume account setup</h3><p>Your package covers this account again. Enter your MT5 credentials to restart setup.</p>{% include 'portal/account_credentials_form.html' %}{% endif %}
       <a class="panel-action" href="{% url 'account-removal' account.pk %}">Remove registration</a>
+    {% elif connection.retry_controls %}
+      <div class="connection-actions">
+        <form method="post">{% csrf_token %}
+          {% if connection.code == 'VERIFICATION_PAUSED' %}
+            <input type="hidden" name="action" value="resume-verification"><button type="submit" class="primary">Resume verification</button>
+          {% else %}
+            <input type="hidden" name="action" value="pause-verification"><button type="submit" class="button">Stop automatic checks</button>
+          {% endif %}
+        </form>
+        <a class="panel-action danger" href="{% url 'account-removal' account.pk %}">Delete account</a>
+      </div>
+      {% if connection.checking %}<p>Stop automatic checks to change your saved MT5 password now.</p>
+      {% else %}<details class="credential-replacement"><summary>Update MT5 credentials</summary>{% include 'portal/account_credentials_form.html' %}</details>{% endif %}
     {% elif queued_login or pending_setup.state == 'verifying' or retrying_login or connection.code == 'INITIAL_CONNECTION_REFRESH' or connection.code == 'REMOTE_VERIFICATION_PENDING' %}
       {% if pending_setup %}<p>We’ll email you when setup is complete or if we need your help.</p>{% endif %}
+      <a class="panel-action danger" href="{% url 'account-removal' account.pk %}">Delete account</a>
     {% elif not prepared %}
       <h2>Connect your MT5 account</h2><p>Enter your login for {{ account.server }}. We’ll verify your details and show your connection status here.</p>
       {% include 'portal/account_credentials_form.html' %}

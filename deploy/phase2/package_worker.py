@@ -5,7 +5,7 @@ from zipfile import ZipFile,ZIP_DEFLATED
 HERE=Path(__file__).resolve().parent
 ROOT=HERE.parents[1]
 OPS=('__init__','remote_agent','transfer_agent','transfer_files','terminal_process','terminal_profile','windows_secrets','provisioning_files','enrollment_probe','mt5_permissions',
-     'terminal_start_file','mt5_directory','trading_terminal_probe','terminal_update_recovery')
+     'terminal_start_file','terminal_desktop','mt5_directory','trading_terminal_probe','terminal_update_recovery')
 def main(directory_seed=None):
     out=HERE/'private'/'windows-worker.zip'
     out.parent.mkdir(exist_ok=True)

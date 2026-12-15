@@ -23,11 +23,8 @@ def start_terminal(path, portable, config, profile=None):
         args.append('/portable')
     if profile:
         args.append('/profile:' + profile)
-    startup = subprocess.STARTUPINFO()
-    startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
-    startup.wShowWindow = 0
-    return subprocess.Popen(args, cwd=path.parent, startupinfo=startup, stdin=subprocess.DEVNULL,
-                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True)
+    from operations.terminal_desktop import start
+    return start(args)
 
 
 def inspect(mt5, path, job, *, portable, startup_credentials=None):
@@ -231,8 +228,11 @@ if __name__=='__main__':
     diagnostic={}
     try:
         from reporting.mt5_source import running_terminal
+        job = json.load(sys.stdin)
+        from operations.terminal_desktop import join
+        join(job['terminal_path'])
         import MetaTrader5
-        result=prepare_terminal(json.load(sys.stdin),MetaTrader5,running_terminal)
+        result=prepare_terminal(job,MetaTrader5,running_terminal)
     except Exception as error:
         result=failure_code(error)
         # Type and source line help diagnose setup failures without retaining

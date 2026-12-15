@@ -90,6 +90,28 @@ if (-not $p[0].CloseMainWindow() -or -not $p[0].WaitForExit(15000)) { exit 3 }
 
 
 def close_terminal_window(path):
+    from operations.terminal_desktop import join
+    if join(path):
+        from operations.mt5_directory import attached_process
+        import ctypes
+        from ctypes import wintypes
+        user = ctypes.WinDLL('user32', use_last_error=True)
+        kernel = ctypes.WinDLL('kernel32', use_last_error=True)
+        kernel.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+        with attached_process(path) as process:
+            callback = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+            def close(hwnd, _):
+                pid = wintypes.DWORD()
+                user.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+                name = ctypes.create_unicode_buffer(128)
+                user.GetClassNameW(hwnd, name, 128)
+                if pid.value == process.pid and name.value == 'MetaQuotes::MetaTrader::5.00':
+                    user.PostMessageW(hwnd, 0x0010, 0, 0)
+                return True
+            user.EnumWindows(callback(close), 0)
+            if kernel.WaitForSingleObject(process.handle, 15000) != 0:
+                raise ValueError('ACCOUNT_TERMINAL_GRACEFUL_EXIT_UNCONFIRMED')
+        return
     result = subprocess.run(['powershell.exe', '-NoProfile', '-NonInteractive', '-Command', CLOSE_TERMINAL],
                             env={**os.environ, 'SIGNALDESK_TERMINAL':str(path)}, capture_output=True,
                             timeout=22, creationflags=subprocess.CREATE_NO_WINDOW)

@@ -46,7 +46,7 @@ def health_snapshot(template):
         opened = sorted(found) if complete and len(found)<=300 else None
     except (OSError, ValueError, CaptureError):
         pass
-    return {'agent':'1.2', 'python':platform.python_version(), 'template_sha256':digest, 'open_accounts':opened}
+    return {'agent':'1.3', 'python':platform.python_version(), 'template_sha256':digest, 'open_accounts':opened}
 
 
 def trusted_origin(origin):
@@ -165,6 +165,28 @@ def snapshot(target):
     proc=subprocess.run([sys.executable,'-m','operations.remote_agent','observe','--account',target.parent.name],
         capture_output=True,text=True,timeout=15,creationflags=subprocess.CREATE_NO_WINDOW)
     return json.loads(proc.stdout) if proc.returncode==0 else None
+
+
+def report_page(mt5, target, job):
+    from reporting.mt5_source import capture, CaptureError
+    start, end, cursor = (datetime.fromisoformat(job[key]) for key in ('start','end','cursor'))
+    for _ in range(16):
+        try:
+            data = capture(mt5, target, start, end, source_clock=job['clock'], portable=True)
+            if len(json.dumps(data, separators=(',', ':'), allow_nan=False)) <= 63000:
+                return data
+        except CaptureError as error:
+            if str(error) != 'CAPTURE_TOO_LARGE_USE_SHORTER_WINDOW':
+                return str(error)
+        # Discard overlap first, then shorten the requested range without
+        # skipping a single millisecond of previously uncovered history.
+        if start < cursor:
+            start = cursor
+        else:
+            end = start + (end-start)/2
+            if end <= start:
+                break
+    return 'CAPTURE_TOO_LARGE_USE_SHORTER_WINDOW'
 
 
 class Agent:
@@ -434,6 +456,26 @@ class Agent:
         self.children.pop(account, None)
         self.checks.pop(account, None)
 
+    def observe(self, account, target):
+        facts = snapshot(target)
+        if not facts:
+            return
+        reply = self.post('heartbeat', account=account, observation=facts, reporting=1)
+        job = reply.get('report')
+        if not job:
+            return
+        # Accounting failures never change login status or start trading.
+        data = 'CAPTURE_UNAVAILABLE'
+        try:
+            proc = subprocess.run([sys.executable, '-m', 'operations.remote_agent', 'report', '--account', account],
+                input=json.dumps(job), capture_output=True, text=True, timeout=23,
+                creationflags=subprocess.CREATE_NO_WINDOW)
+            if not proc.returncode:
+                data = json.loads(proc.stdout)
+        except (OSError, ValueError, subprocess.TimeoutExpired):
+            pass
+        self.post('report', account=account, token=job['token'], capture=data)
+
     def process(self,account):
         future=self.checks.get(account)
         if future:
@@ -462,15 +504,13 @@ class Agent:
                 self.checks[account]=self.pool.submit(self.check_login,account,verify)
                 return
         target=TERMINALS/UUID(account).hex/'terminal64.exe'
-        if target.exists():
-            facts=snapshot(assigned_path(account,str(target)))
-            if facts:
-                self.post('heartbeat',account=account,observation=facts)
+        if target.exists() and account not in self.checks:
+            self.checks[account] = self.pool.submit(self.observe, account, assigned_path(account,str(target)))
 
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('action',choices=['enroll','bootstrap','serve','once','observe','release-check'])
+    p.add_argument('action',choices=['enroll','bootstrap','serve','once','observe','report','release-check'])
     p.add_argument('--state',type=Path,default=ROOT/'state'/'host.dpapi')
     p.add_argument('--account')
     p.add_argument('--require-idle', action='store_true')
@@ -478,6 +518,15 @@ def main():
     p.add_argument('--ca')
     p.add_argument('--template',type=Path)
     args=p.parse_args()
+    if args.action in ('observe','report'):
+        from operations.terminal_desktop import join
+        join(assigned_path(args.account, str(TERMINALS / UUID(args.account).hex / 'terminal64.exe')))
+    if args.action == 'report':
+        import MetaTrader5 as mt5
+        target = TERMINALS / UUID(args.account).hex / 'terminal64.exe'
+        print(json.dumps(report_page(mt5, assigned_path(args.account, str(target)), json.load(sys.stdin)),
+                         separators=(',', ':'), allow_nan=False))
+        return
     if args.action=='observe':
         target=TERMINALS/UUID(args.account).hex/'terminal64.exe'
         print(json.dumps(native_snapshot(assigned_path(args.account,str(target)))))

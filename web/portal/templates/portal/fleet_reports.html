@@ -7,7 +7,8 @@
 <div class="card-row collection-console" data-card-row>
 <section class="panel"><h2>Collect the next due account</h2><p>Each check collects one due account. An unavailable account waits before retrying so others can continue.</p>
 <form method="post">{% csrf_token %}<div class="form-field"><label for="report-host">Worker host</label><select data-options-url="/workspace/options/worker-hosts/" id="report-host" name="host" required>{% for host in hosts %}<option value="{{ host.pk }}">{{ host.label }}</option>{% endfor %}</select></div><button type="submit">Collect next account</button></form>
-<p>Run continuously with the command below. Ctrl+C stops only this reporting loop. Run it again to resume saved collection checkpoints.</p>
+<p>Paired Windows workers collect reports automatically after MT5 login verification. A requested report is waiting for the next connected check. Only a successful import advances the history dates.</p>
+<p>For local collection, use the command below. Ctrl+C stops only this reporting loop. Run it again to resume saved collection checkpoints.</p>
 <pre><code>.\web\.venv\Scripts\python.exe web/manage.py product_fleet_reports tick --owner OWNER_USERNAME --host HOST_NAME
 .\web\.venv\Scripts\python.exe web/manage.py product_fleet_reports run --owner OWNER_USERNAME --host HOST_NAME
 .\web\.venv\Scripts\python.exe web/manage.py product_fleet_reports status --owner OWNER_USERNAME --host HOST_NAME</code></pre></section>

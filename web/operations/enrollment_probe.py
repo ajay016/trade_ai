@@ -54,7 +54,18 @@ def connect(mt5, job, credentials, start, process_check):
                                         discover(successor,terminal,job['server'])
                             result=attach(mt5,terminal,job,credentials,existing,False)
                         return result
-        start(terminal,job)
+        process = start(terminal,job)
+        if start is start_terminal and getattr(process, 'desktop', None):
+            # initialize() may otherwise spawn another terminal on the default
+            # service desktop while the dedicated process is still starting.
+            for _ in range(10):
+                if process.poll() is not None:
+                    return {'status':'PORTABLE_START_EXITED','orders_sent':0}
+                if process_check(terminal):
+                    break
+                time.sleep(.2)
+            else:
+                return {'status':'PORTABLE_START_NOT_CONFIRMED','orders_sent':0}
         result=attach(mt5,terminal,job,credentials,existing,fresh)
     else:
         result=attach(mt5,terminal,job,credentials,existing,False)
@@ -79,6 +90,9 @@ def deferred_startup_update(process):
     from threading import Event, Thread
     done=Event()
     def watch():
+        if isinstance(getattr(process, 'desktop', None), Path):
+            from operations.terminal_desktop import join
+            join(process.desktop)
         while not done.wait(.25) and process.poll() is None:
             defer_startup_update(process)
     watcher=Thread(target=watch,daemon=True)
@@ -142,6 +156,10 @@ def wait_config(terminal,process,cfg,log_root=None):
                     # replacement process. Wait for the actual terminal launch;
                     # otherwise initialize spawns a competing unauthenticated app.
                     time.sleep(1)
+                    if process.poll() is not None and not handed_over:
+                        from reporting.mt5_source import running_terminal
+                        if not running_terminal(terminal):
+                            raise ValueError('PORTABLE_START_EXITED')
                     return
             except OSError:pass
         if process.poll() is not None and not handed_over:
@@ -237,12 +255,8 @@ def start_terminal(path, job):
         config=path.parent/job['config']
     else:
         config.write_text(CONFIG,encoding='utf-16')
-    startup = subprocess.STARTUPINFO()
-    startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
-    startup.wShowWindow = 0
-    return subprocess.Popen([str(path), '/portable', '/config:'+config.name], cwd=path.parent,
-                     startupinfo=startup, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                     stderr=subprocess.DEVNULL, close_fds=True)
+    from operations.terminal_desktop import start
+    return start([str(path), '/portable', '/config:'+config.name])
 
 
 def main():
@@ -251,10 +265,15 @@ def main():
         job = json.loads(sys.stdin.read(16384))
         from operations.provisioning_files import verify_managed_release
         from reporting.mt5_source import running_terminal
+        from operations.terminal_desktop import join
+        join(job['terminal_path'])
         import MetaTrader5 as mt5
         verify_managed_release(Path(job['terminal_path']), job['sha256'], job.get('update_reference'))
         credentials = unseal(base64.b64decode(job['protected_secret'], validate=True), job['account'], job['host'], job['version'])
         result = connect(mt5, job, credentials, start_terminal, running_terminal)
+        if (not job.get('existing_observer') and result['status'] == 'MT5_CONNECTION_FAILED'
+                and not running_terminal(Path(job['terminal_path']))):
+            result['status'] = 'PORTABLE_START_EXITED'
     except SecretUnavailable:
         result = {'status':'WINDOWS_SECRET_UNAVAILABLE','orders_sent':0}
     except ValueError as exc:

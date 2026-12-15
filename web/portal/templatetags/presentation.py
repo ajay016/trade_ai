@@ -35,6 +35,7 @@ ACCOUNT_ISSUES = {
     'ENROLLMENT_CHECK_FAILED': 'We couldn’t verify your MT5 login. Please try again',
     'MT5_DISCONNECTED': 'MT5 disconnected during verification',
     'MT5_CONNECTION_FAILED': 'TradeHum could not connect to MT5',
+    'VERIFICATION_PAUSED': 'MT5 verification paused',
     'NOT_REAL': 'You selected Real, but MT5 reports a non-real account. Check the account type and use the matching server',
     'INVALID_RESULT': 'MT5 did not confirm the verification result',
     'TERMINAL_BUILD_CHANGED': 'We need to verify the MT5 connection again. Please contact support.',

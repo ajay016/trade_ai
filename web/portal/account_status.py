@@ -4,7 +4,7 @@ import re
 
 from django.db.models import Case, When, Value
 from django.utils import timezone
-from operations.enrollment import connection_status, with_connection_status, TRANSIENT, PERMANENT, REFRESH_PENDING
+from operations.enrollment import connection_status, with_connection_status, TRANSIENT, PERMANENT, REFRESH_PENDING, PAUSED
 from .templatetags.presentation import connection_label
 
 
@@ -35,12 +35,14 @@ def login_snapshot(account, notice):
     retrying = bool(row and row.enabled and not checking and code in TRANSIENT and row.next_attempt_at
                     and setup not in ('waiting', 'cancelled', 'attention')
                     and (setup == 'verifying' or getattr(row.host, 'hostconnection', None)))
-    if setup == 'verifying' and code in PERMANENT:
+    if setup == 'verifying' and (code in PERMANENT or code == PAUSED):
         # The notification job can lag behind a definitive broker rejection.
         setup = ''
     proof = account.partner_feedback
     if notice.get('server_type_conflict'):
         label = 'Unverified registration'
+    elif code == PAUSED:
+        label = 'MT5 verification paused'
     elif retrying:
         label = 'MT5 connection retry scheduled'
     elif setup:
@@ -61,7 +63,7 @@ def login_snapshot(account, notice):
     return dict(setup_state=job.display_state if setup else '', connection_label=label,
                 retrying_login=retrying, partner_feedback=proof,
                 login_verified=verified, connection_stamp=sha256(stamp.encode()).hexdigest()[:20],
-                view_connection=bool(verified or setup or account.environment == 'live'),
+                view_connection=bool(verified or setup or retrying or code == PAUSED or account.environment == 'live'),
                 setup_pending=setup in ('waiting', 'verifying'),
                 checking_login=checking or (setup == 'verifying' and not retrying))
 

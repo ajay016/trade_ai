@@ -25,6 +25,7 @@ from .windows_secrets import seal, unseal, SecretUnavailable
 
 READY_PREPARATIONS = ('PREPARED_AWAITING_VERIFIED_LOGIN', 'EXISTING_OBSERVER_PREPARED')
 REFRESH_PENDING = 'INITIAL_CONNECTION_REFRESH'
+PAUSED = 'VERIFICATION_PAUSED'
 PERMANENT = {'IDENTITY_MISMATCH','NOT_REAL','NOT_DEMO','ACCOUNT_CHANGED','PORTABLE_PATH_MISMATCH',
              'BROKER_LOGIN_REJECTED','IDENTITY_ALREADY_VERIFIED','INVALID_RESULT','WINDOWS_SECRET_UNAVAILABLE',
              'TERMINAL_BUILD_CHANGED','UNTRUSTED_TERMINAL_SIGNATURE','REDIRECTED_TERMINAL_PATH',
@@ -80,6 +81,8 @@ def verification_hold(account, row, now):
     """Shared activation gate for a saved login. A pending check is never proof."""
     if not row:
         return None
+    if row.code == PAUSED:
+        return ('MT5 verification paused', 'Resume verification, replace the saved password or delete this account.')
     if not row.enabled:
         return ('MT5 verification paused', 'Review the saved connection before activating trading.')
     if login_verified(account, row):
@@ -98,7 +101,10 @@ def verification_hold(account, row, now):
     if _host_unavailable(row.host, now):
         return ('Waiting for a connection', 'Verification is paused until the verification service reconnects.')
     if row.code in TRANSIENT:
-        if row.code in DIRECTORY_ERRORS:
+        if row.code == 'PORTABLE_START_EXITED':
+            title = 'MT5 closed during startup'
+            issue = 'The connection closed before we could verify your login.'
+        elif row.code in DIRECTORY_ERRORS:
             title = 'Broker server lookup failed'
             issue = f'MT5 could not look up {account.server}.'
         else:
@@ -135,6 +141,37 @@ def validate_credentials(account, login, password):
     fingerprint = hmac.new(settings.ACCOUNT_FINGERPRINT_KEY.encode(), canonical.encode(), hashlib.sha256).hexdigest()
     if not account.enrollment_fingerprint or not hmac.compare_digest(fingerprint, account.enrollment_fingerprint):
         raise ValidationError('MT5 login does not match the registered account')
+
+
+@transaction.atomic
+def set_retry_paused(actor, account_id, *, paused):
+    """Fence a remote first-login probe without disabling or releasing its slot."""
+    from worker_gateway.models import HostConnection
+    from .deletion_check import require_not_deleting
+    from .host_transfer import outstanding
+    account_access(actor, account_id)
+    worker = AccountWorker.objects.select_for_update().get(pk=account_id)
+    row = BrokerEnrollment.objects.select_for_update().get(pk=account_id)
+    require_not_deleting(account_id)
+    checking = {'DEMO_LOGIN_CHECKING', 'LIVE_LOGIN_CHECKING', 'REMOTE_VERIFICATION_PENDING', 'CREDENTIALS_ENROLLED'}
+    if (not worker.enabled or worker.mode != 'mt5_readonly' or worker.slot_id or row.verified_at
+            or worker.token != row.token or execution_busy(account_id) or outstanding(account_id).exists()
+            or not HostConnection.objects.filter(host_id=row.host_id).exists()
+            or row.events.filter(code__in=('LIVE_LOGIN_VERIFIED','DEMO_LOGIN_VERIFIED')).exists()
+            or (paused and (not row.enabled or row.code not in TRANSIENT | checking))
+            or (not paused and (row.enabled or row.code != PAUSED))):
+        raise ValidationError('Verification status changed. Review the latest connection status.')
+    # A worker may already have the old job. Its reply must never undo a pause.
+    worker.token = worker.lease_until = None
+    worker.save(update_fields=['token','lease_until'])
+    row.enabled = not paused
+    row.code = PAUSED if paused else 'REMOTE_VERIFICATION_PENDING'
+    row.token = row.lease_until = None
+    row.next_attempt_at = None if paused else timezone.now()
+    row.save(update_fields=['enabled','code','token','lease_until','next_attempt_at','updated_at'])
+    EnrollmentEvent.objects.create(enrollment=row, actor=actor, code=row.code)
+    return {'status': row.code, 'reason': 'Verification will resume automatically.' if not paused else
+            'Automatic checks paused.', 'orders_sent': 0}
 
 
 @sensitive_variables()

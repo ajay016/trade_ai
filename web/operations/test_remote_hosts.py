@@ -383,6 +383,117 @@ class RemoteHostTests(PreparationFixtures,TestCase):
                   result={'status':code, 'orders_sent':0})
         return dict(account=key, slot=str(self.a.terminalpreparation.slot_id))
 
+    def test_failed_login_can_pause_replace_resume_and_delete_during_a_check(self):
+        from django.urls import reverse
+        from trading.account_removal import process_deletions
+        from .models import AccountDeletion
+        request = self.rejected_first_login('MT5_CONNECTION_FAILED')
+        key = request['account']
+        url = reverse('account-connection', args=[key])
+        self.client.force_login(self.root)
+        page = self.client.get(url, secure=True)
+        self.assertContains(page, 'Stop automatic checks')
+        self.assertContains(page, 'Save replacement credentials')
+        self.assertContains(page, reverse('account-removal', args=[key]))
+        opts = dict(secure=True, HTTP_X_REQUESTED_WITH='XMLHttpRequest')
+        with self.assertRaises(PermissionDenied):
+            enrollment.set_retry_paused(type(self.user).objects.create_user('stranger', 'stranger@example.test'), self.a.pk, paused=True)
+        BrokerEnrollment.objects.filter(pk=key).update(next_attempt_at=None)
+        stale = self.post(action='credentials', account=key)
+        paused = self.client.post(url, {'action':'pause-verification'}, **opts)
+        self.assertContains(paused, 'Resume verification')
+        self.assertNotIn(key, self.post(action='list')['accounts'])
+        with self.assertRaises(Rejected):
+            self.post(action='observation', account=key, version=stale['version'], token=stale['token'],
+                      result={'status':'MT5_CONNECTION_FAILED','orders_sent':0})
+        resumed = self.client.post(url, {'action':'resume-verification'}, **opts)
+        self.assertContains(resumed, 'Stop automatic checks')
+        self.assertIn(key, self.post(action='list')['accounts'])
+        self.client.post(url, {'action':'pause-verification'}, **opts)
+        change = {'action':'enroll','login':'12345','password':'replacement-test'}
+        saved = self.client.post(url, change, **opts)
+        self.assertNotContains(saved, change['password'])
+        new = self.post(action='credentials', account=key)
+        self.assertNotEqual(new['version'], stale['version'])
+        self.assertEqual(new['credentials']['password'], change['password'])
+        url = reverse('account-removal', args=[key])
+        self.assertEqual(self.client.post(url, {'confirmation':'wrong'}, **opts).status_code, 400)
+        self.assertEqual(self.client.post(url, {'confirmation':self.a.label}, **opts).status_code, 202)
+        self.assertTrue(AccountDeletion.objects.filter(pk=key).exists())
+        with self.assertRaises(Rejected):
+            self.post(action='observation', account=key, version=new['version'], token=new['token'],
+                      result={'status':'MT5_CONNECTION_FAILED','orders_sent':0})
+        process_deletions()
+        self.assertEqual(self.post(action='list')['cleanups'], [request])
+
+    def report_job(self):
+        from reporting.collection import collect_worker_tick
+        key = self.rejected_first_login('MT5_CONNECTION_FAILED')['account']
+        BrokerEnrollment.objects.filter(pk=key).update(next_attempt_at=None)
+        job = self.post(action='credentials', account=key)
+        self.post(action='observation', account=key, version=job['version'], token=job['token'],
+                  result={'status':'DEMO_LOGIN_VERIFIED','orders_sent':0,'snapshot':{'positions':0,'pending':0}})
+        self.a.refresh_from_db()
+        self.assertEqual(collect_worker_tick(self.a, self.root)['status'], 'REMOTE_REQUESTED')
+        self.assertEqual(collect_worker_tick(self.a, self.root)['status'], 'NOT_DUE')
+        facts = dict(server=self.a.server, login='12345', mode=0, positions=0, pending=0,
+                     terminal=self.a.terminalpreparation.slot.terminal_path)
+        ping = dict(action='heartbeat', account=key, observation=facts)
+        self.assertEqual(self.post(**ping), {'status':'OBSERVED'})
+        page = self.post(**ping, reporting=1)['report']
+        self.assertNotIn('report', self.post(**ping, reporting=1))
+        data = dict(schema=1, collection_id=str(uuid4()), observed_at=timezone.now().isoformat(),
+                    window_start=page['start'], window_end=page['end'], positions=[], deals=[],
+                    account=dict(login=12345, server=self.a.server, currency='USD', environment='demo',
+                                 balance=100, equity=100, profit=0, margin=0, margin_free=100, credit=0))
+        return dict(action='report', account=key, token=page['token'], capture=data)
+
+    def test_remote_reporting_binds_login_imports_cashflow_and_fences_replay(self):
+        from reporting.models import BrokerSnapshot, CollectionProgress, Deal
+        body = self.report_job()
+        for changed in ({'token':'invalid'}, {'account':str(self.b.pk)}):
+            with self.assertRaises(Rejected):
+                self.post(**{**body, **changed})
+        body['capture']['deals'] = [dict(ticket=7, time_msc=int((timezone.now()-timedelta(hours=1)).timestamp()*1000),
+            type=2, entry=0, position_id=0, symbol='', volume=0, price=0, profit=100, commission=0, swap=0, fee=0)]
+        self.assertEqual(self.post(**body)['status'], 'REPORT_IMPORTED')
+        self.assertEqual(CollectionProgress.objects.get(account=self.a).status, 'CAUGHT_UP')
+        self.assertEqual(BrokerSnapshot.objects.get(account=self.a).balance, 100)
+        self.assertEqual(Deal.objects.get(account=self.a).kind, 'cashflow')
+        with self.assertRaises(Rejected):
+            self.post(**body)
+        self.assertFalse(AccountRuntimeControl.objects.exists())
+
+    def test_wrong_login_does_not_advance_coverage_or_change_verification(self):
+        from reporting.models import BrokerSnapshot, CollectionProgress
+        body = self.report_job()
+        body['capture']['account']['login'] += 1
+        self.assertEqual(self.post(**body)['status'], 'REPORT_FAILED')
+        self.assertIsNone(CollectionProgress.objects.get(account=self.a).covered_until)
+        self.assertFalse(BrokerSnapshot.objects.exists())
+        self.assertEqual(BrokerEnrollment.objects.get(pk=self.a.pk).code, 'DEMO_LOGIN_VERIFIED')
+
+    def test_report_page_shrinks_without_gaps_and_bounds_gateway_payload(self):
+        from .remote_agent import report_page
+        from unittest.mock import patch
+        now = timezone.now()
+        cursor = now - timedelta(hours=1)
+        request = dict(start=(now-timedelta(days=1)).isoformat(), end=now.isoformat(),
+                       cursor=cursor.isoformat(), clock='utc')
+        with patch('reporting.mt5_source.capture', side_effect=[{'pad':'a'*66000},
+                {'pad':'a'*66000}, {'fits':True}]) as capture:
+            self.assertEqual(report_page(None, 'test', request), {'fits':True})
+        self.assertEqual(capture.call_args.args[2:], (cursor, cursor+timedelta(minutes=30)))
+        self.assertTrue(capture.call_args.kwargs['portable'])
+
+    def test_remote_capture_rejected_after_password_change(self):
+        from reporting.models import BrokerSnapshot
+        body = self.report_job()
+        enrollment.enroll(self.user, self.a.pk, '12345', 'fixture-updated')
+        with self.assertRaises(Rejected):
+            self.post(**body)
+        self.assertFalse(BrokerSnapshot.objects.exists())
+
     def test_replacement_refresh_keeps_private_slot_until_confirmed(self):
         from django.core.exceptions import ValidationError
         request = self.rejected_first_login()

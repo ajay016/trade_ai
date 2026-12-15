@@ -272,6 +272,7 @@
     const action = body?.get('action');
     const inline = trigger && !registration && (refresh || action === 'connect');
     const pending = registration ? 'Checking your MT5 login and account eligibility. This can take up to two minutes…' : refresh ? 'Reading connection status…' :
+      action === 'pause-verification' ? 'Stopping automatic checks…' : action === 'resume-verification' ? 'Resuming verification…' :
       action === 'correct-type' ? 'Correcting account type…' : action === 'enroll' ? 'Saving protected credentials…' : 'Verifying the MT5 login. The first connection can take up to two minutes…';
     const buttons = Array.from(root.querySelectorAll('button:not(:disabled)'));
     root.dataset.busy = 'true';
@@ -528,7 +529,7 @@ async function refreshConnectionFields(data) {
   }
   // A background status change must never discard an edit or overwrite a submitted form.
   const editing=() => root.dataset.busy || !fields.isConnected || document.querySelector('dialog[open]') ||
-    fields.querySelector('[aria-busy="true"], .credential-editor:focus-within') ||
+    fields.querySelector('[aria-busy="true"], .credential-editor:focus-within, details.credential-replacement[open]') ||
     Array.from(fields.querySelectorAll('.credential-editor input[name=login], .credential-editor input[name=password]')).some(input=>input.value);
   if (editing()) return;
   const response=await fetch(location.pathname, {cache:'no-store', credentials:'same-origin',

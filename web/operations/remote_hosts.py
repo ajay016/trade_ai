@@ -366,6 +366,11 @@ def sync(host_id, worker_id, body, *, credential_id=None):
             raise Rejected('INVALID_RELEASE', 400) from None
         handler = claim_remote if data['action'].startswith('claim_') else confirm_remote
         return handler(host, pk, revision, now, reason=data['action'].split('_')[1], imported=data['action'].endswith('_import'))
+    if data.get('action') in ('report', 'heartbeat'):
+        # Serialize account evidence with password rotation and deletion. Re-read
+        # the assignment only after acquiring the same locks as enrollment.
+        AccountWorker.objects.select_for_update().filter(pk=pk, account__brokerenrollment__host=host).values('pk').first()
+        rows = rows.select_for_update(of=('self',))
     row = rows.filter(pk=pk).first()
     if not row:
         raise Rejected('ASSIGNMENT_CHANGED',403)
@@ -374,6 +379,9 @@ def sync(host_id, worker_id, body, *, credential_id=None):
     if data.get('action') in ('work','result'):
         from .remote_runtime import work
         return work(row, worker_id, data)
+    if data.get('action') == 'report':
+        from reporting.remote import receive
+        return receive(row, worker_id, data, now)
     if data.get('action')=='heartbeat':
         facts=data.get('observation')
         account=row.account
@@ -386,5 +394,9 @@ def sync(host_id, worker_id, body, *, credential_id=None):
             raise Rejected('BROKER_OBSERVATION_MISMATCH',409)
         AccountWorker.objects.filter(pk=row.pk,slot=slot).update(last_success_at=now,
             code='READ_ONLY_READY',snapshot={k:facts[k] for k in ('positions','pending')})
-        return {'status':'OBSERVED'}
+        response = {'status':'OBSERVED'}
+        if data.get('reporting') == 1:
+            from reporting.remote import offer
+            response.update(offer(row, worker_id, now))
+        return response
     return connection_job(row, data)

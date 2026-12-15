@@ -340,7 +340,10 @@ def fleet_reports(request):
         try:
             host=WorkerHost.objects.get(pk=request.POST.get('host'))
             result=tick(request.user,host.pk)
-            messages.success(request,json.dumps(result))
+            if result.get('result', {}).get('status') == 'REMOTE_REQUESTED':
+                messages.info(request, 'Report requested. The next connected MT5 check will collect the report.')
+            else:
+                messages.success(request,json.dumps(result))
         except (ObjectDoesNotExist,ValidationError,ValueError):
             messages.error(request,'Report host or account binding needs review.')
         return redirect('fleet-report-collection')
@@ -840,7 +843,10 @@ def account_connection(request, account_id):
             if denied:
                 return denied
             action = request.POST.get('action')
-            if action == 'correct-type':
+            if action in ('pause-verification', 'resume-verification'):
+                from operations.enrollment import set_retry_paused
+                result = set_retry_paused(request.user, account_id, paused=action == 'pause-verification')
+            elif action == 'correct-type':
                 from operations.account_onboarding import correct_unverified_type
                 account = correct_unverified_type(request.user, account_id, request.POST.get('environment'))
                 result = {'status':'REGISTRATION_TYPE_CORRECTED','accepted':True}
@@ -935,6 +941,14 @@ def account_connection(request, account_id):
         from billing.models import Subscription
         resume_setup = package_covers_setup(account, Subscription.objects.filter(owner=account.owner).first(), timezone.now())
     info = enrollment_details(account, getattr(account, 'brokerenrollment', None), account.credentials_saved)
+    from operations.enrollment import TRANSIENT, PAUSED
+    row = getattr(account, 'brokerenrollment', None)
+    info['retry_controls'] = bool(prepared and row and not row.verified_at and account.credentials_saved
+        and getattr(row.host, 'hostconnection', None) and not account.activated
+        and (row.code == PAUSED or (row.enabled and row.code in TRANSIENT | {
+            'CREDENTIALS_ENROLLED', 'REMOTE_VERIFICATION_PENDING', 'DEMO_LOGIN_CHECKING', 'LIVE_LOGIN_CHECKING'}))
+        and not account.accountworker.slot_id and not row.events.filter(
+            code__in=('DEMO_LOGIN_VERIFIED', 'LIVE_LOGIN_VERIFIED')).exists())
     if snapshot['login_verified']:
         prepared = True
     elif info['code'] in ('LIVE_LOGIN_VERIFIED', 'DEMO_LOGIN_VERIFIED'):

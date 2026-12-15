@@ -122,6 +122,9 @@
     const value = field.value;
     button.disabled = form.hidden || value !== name;
     error.hidden = name.startsWith(value) && document.activeElement === field || !value || !button.disabled;
+    const hint = document.querySelector('[data-name-match]');
+    if (hint) hint.textContent = !button.disabled ? 'Name matches. You can now delete this account.' :
+      value && error.hidden ? 'Keep typing the full account name.' : '';
     field.setAttribute('aria-invalid', String(!error.hidden));
   }
   field.addEventListener('input', validate);

@@ -8,7 +8,7 @@ from pathlib import Path
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.management import call_command, CommandError
-from django.db import connection
+from django.db import connection, transaction
 from django.utils import timezone
 
 from .controller_import import import_workspace
@@ -35,6 +35,24 @@ def collect_worker_tick(account, actor, *, interval=60, now=None):
         not worker.slot.enabled or not worker.slot.host.enabled or worker.slot.host.mode!='mt5_readonly' or not worker.account.owner.is_active or
         account.environment not in ('demo','live') or not account.identity_fingerprint or worker.slot.fingerprint!=account.identity_fingerprint):
         raise ValidationError('Verified active account worker binding required for collection')
+    from worker_gateway.models import HostConnection
+    if HostConnection.objects.filter(host=worker.slot.host).exists():
+        from operations.host_transfer import outstanding
+        if outstanding(account.pk).exists():
+            return {'status':'ACCOUNT_TRANSFER_IN_PROGRESS','orders_sent':0}
+        if not 30 <= interval <= 3600:
+            raise ValidationError('Interval must be 30–3600 seconds')
+        # The paired worker, not the web server, owns this Windows path.
+        with transaction.atomic():
+            progress, _ = CollectionProgress.objects.select_for_update().get_or_create(account=account)
+            now = now or timezone.now()
+            if progress.next_due_at and progress.next_due_at > now:
+                return {'status':'NOT_DUE', 'orders_sent':0}
+            progress.status = 'REMOTE_REQUESTED'
+            progress.attempted_at = now
+            progress.next_due_at = now + timedelta(seconds=interval)
+            progress.save()
+        return {'status':'REMOTE_REQUESTED', 'orders_sent':0}
     # Owner-demo attribution is specific to the root workspace. Never attach its
     # controller logs or native-ledger evidence to another customer's account.
     return _collect(account,actor,worker.slot.terminal_path,interval=interval,now=now,legacy=False)

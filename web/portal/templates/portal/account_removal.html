@@ -2,7 +2,7 @@
 {% block title %}Delete {{ account.label }} · TradeHum{% endblock %}
 {% block page_styles %}{{ block.super }}
 <link rel="stylesheet" href="{% static 'portal/account_workspace.css' %}?v=live-status2">
-<script src="{% static 'portal/account_removal.js' %}?v=3" defer></script>
+<script src="{% static 'portal/account_removal.js' %}?v=4" defer></script>
 {% endblock %}
 {% block panel_body %}
 <main id="content" class="focused-pane"><a href="/accounts/">← Accounts</a>
@@ -15,11 +15,12 @@
 </div>
 <div class="error" role="alert" data-delete-alert {% if not error %}hidden{% endif %}><strong>Account not deleted</strong><p>{{ error|default:'' }}</p></div>
 <form method="post" data-delete-form>{% csrf_token %}
-<div id="delete-instruction">To confirm deletion, type the exact name shown below, including spaces and capital letters.</div>
+<div id="delete-instruction">Type or copy the name below exactly, including spaces and capital letters. This unlocks the delete button. You can delete the account while MT5 verification is pending.</div>
 <strong class="delete-name" id="delete-name">{{ account.label }}</strong>
 <label>Account name to confirm
 <input name="confirmation" aria-label="Type {{ account.label }} to confirm" aria-describedby="delete-instruction delete-name delete-error" required autocomplete="off" spellcheck="false" autocapitalize="off"></label>
 <p class="error" role="alert" id="delete-error" hidden>The name must match exactly. Check the spelling, spaces and capital letters.</p>
+<div data-name-match role="status"></div>
 <div class="actions"><button class="panel-action danger" type="submit">Permanently delete account</button>
 <a class="panel-action" href="/accounts/">Cancel</a></div>
 </form>
