@@ -6,6 +6,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 from uuid import uuid4
+from zipfile import ZipFile
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -29,7 +30,13 @@ class WorkerReleaseTests(TransactionTestCase):
         self.addCleanup(self.folder.cleanup)
         self.owner = get_user_model().objects.create_superuser('release-owner','owner@example.invalid')
         self.host = register_host('new-host', 'mt5_readonly', 1, 1)
-        self.payload = b'release-test'
+        # Enrollment reads the template manifest when a reference machine is configured.
+        binary = b'MZ' * 50
+        release = BytesIO()
+        with ZipFile(release, 'w') as archive:
+            archive.writestr('terminal.sha256', sha256(binary).hexdigest())
+            archive.writestr('broker/terminal64.exe', binary)
+        self.payload = release.getvalue()
         self.digest = sha256(self.payload).hexdigest()
         folder = Path(self.folder.name)
         (folder / (self.digest + '.zip')).write_bytes(self.payload)

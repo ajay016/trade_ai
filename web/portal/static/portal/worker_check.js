@@ -57,6 +57,7 @@
     } finally {
       button.disabled = false;
       button.textContent = original;
+      document.dispatchEvent(new Event('worker-check-finished'));
     }
   }
   form.addEventListener('submit', event => { event.preventDefault(); check(); });

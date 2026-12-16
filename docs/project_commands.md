@@ -1,3 +1,21 @@
+## 16 December · Phase 3 · Automatic Windows process status
+
+In VS Code, open `trade_ai`, select `web\.venv\Scripts\python.exe` and open PowerShell at the repository root. The temporary test database name below separates these checks from the application database. Use local PostgreSQL with the project's test dependencies and Chromium installed.
+
+```powershell
+node --check web/portal/static/portal/terminal_status.js
+node --check web/portal/static/portal/worker_check.js
+$env:WEB_TEST_DB_NAME='test_th_process_monitor'
+.\web\.venv\Scripts\python.exe -B web/manage.py test portal.test_process_monitor portal.test_browser.TemplateBrowserTests.test_process_status_refreshes_without_a_click_or_navigation portal.test_hosting_guide operations.test_remote_hosts portal.test_browser.TemplateBrowserTests.test_worker_check_reports_in_place_and_handles_expiry portal.test_browser.TemplateBrowserTests.test_update_command_and_new_agent_are_confirmed_in_place portal.test_browser.TemplateBrowserTests.test_windows_host_setup_browser_and_unchanged_limits operations.test_host_setup operations.test_capacity_reservations.ReservationTests.test_drain_blocks_new_work_and_preserves_existing_use_and_bookings operations.test_worker_release portal.test_browser.TemplateBrowserTests.test_cleanup_hold_and_automatic_release_on_terminal_limits portal.test_browser.TemplateBrowserTests.test_owner_can_find_transfer_destinations_on_desktop_and_mobile reporting.test_terminal_discovery --keepdb --noinput --verbosity=1
+git diff --check
+```
+
+Node checks both scripts for syntax errors. Django runs owner permissions, shared checks, host enrollment, terminal discovery, cleanup, filtering, paging and Chromium journeys using test accounts and simulated worker replies. Expect `OK`. Git checks whitespace. No broker credentials or live trading are required.
+
+For local UI inspection with an already configured Docker stack, run `docker compose up -d` from the same folder. In the owner workspace open **Windows hosting → Servers & waiting customers → server name**. Leave **Terminals on this server** visible. Also check **Windows hosting → Windows terminal slots**. Keep unsaved search text in the field. A paired, online worker with assigned terminals should supply new process times automatically without navigation, typically every 30–45 seconds. Hidden pages pause polling. **Unknown** indicates an unavailable or incomplete sample. Check heartbeat freshness and worker enrollment if it persists. The manual check is optional.
+
+After publishing the web code and static assets on Linux, verify at least two automatic updates against the Windows process list and fresh account reports. Keep the terminal limit at ten, concurrency at one and trading disabled. No worker update, pairing command, configuration change or database migration is needed for this UI change.
+
 ## 16 December · Phases 3 and 8.6g · Verify remote check limits and freshness
 
 **Current server** · The Linux gateway enforces the concurrent login limit from `b65a241` and includes retry priority from `43073cc`. These entries supersede the original observations on overlap below. Keep the Windows worker paired at version 1.4. Leave the ten owner demos and their trading switches unchanged. No worker command, database migration or reinstallation is needed for these scheduling changes.

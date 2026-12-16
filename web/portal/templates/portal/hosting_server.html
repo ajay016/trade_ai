@@ -1,10 +1,11 @@
 {% extends 'portal/panel_base.html' %}{% load presentation static %}
-{% block page_styles %}{{ block.super }}<link rel="stylesheet" href="{% static 'portal/hosting_capacity.css' %}?v=checks3"><script defer src="{% static 'portal/worker_check.js' %}?v=3"></script><script defer src="{% static 'portal/remote_host.js' %}?v=2"></script>{% endblock %}
+{% block page_styles %}{{ block.super }}<link rel="stylesheet" href="{% static 'portal/hosting_capacity.css' %}?v=checks3"><script defer src="{% static 'portal/worker_check.js' %}?v=4"></script><script defer src="{% static 'portal/remote_host.js' %}?v=2"></script>{% endblock %}
 {% block panel_body %}<main id="content" class="capacity-page">
-<header class="page-heading"><div><a href="{% url 'hosting-overview' %}#servers">Windows servers</a><h1>{{ host.label }}</h1><p>{{ host.name }} · {{ status }}</p></div>
+<header class="page-heading"><div><a href="{% url 'hosting-overview' %}#servers">Windows servers</a><h1>{{ host.label }}</h1>{% partialdef admission inline %}<p data-admission>{{ host.name }} · {{ status }}</p>{% endpartialdef %}</div>
 <div><a class="button" href="{% url 'hosting-guide' %}?machine={{ host.name|urlencode }}#server-check">Connection guide</a>
 <a class="button" href="{% url 'host-setup' %}?machine={{ host.name|urlencode }}#section-machines">Edit terminal limit</a></div></header>
 {% for message in messages %}<p class="notice" role="status">{{ message }}</p>{% endfor %}
+{% partialdef server-summary inline %}
 <section class="capacity-summary"><div class="capacity-metrics">
 <div><span>In use</span><strong>{{ counts.in_use }}</strong></div><div><span>Reserved</span><strong>{{ counts.reserved }}</strong></div>
 <div><span>Unassigned slots</span><strong>{{ counts.unused }}</strong><small>{{ counts.available }} available for new accounts</small></div><div><span>Terminal limit</span><strong>{{ host.capacity }}</strong></div></div></section>
@@ -20,7 +21,9 @@
 {% endif %}
 <a href="{% url 'host-terminals' %}?machine={{ host.name|urlencode }}&amp;cleanup=1">View affected terminals</a></section>
 {% endif %}
-<section class="panel"><h2>Server connection</h2><p data-last-heartbeat>Latest heartbeat · {{ host.heartbeat_at|utcstamp }} UTC</p>
+{% endpartialdef %}
+<section class="panel"><h2>Server connection</h2>{% partialdef heartbeat inline %}<p data-last-heartbeat>Latest heartbeat · {{ host.heartbeat_at|utcstamp }} UTC</p>
+{% endpartialdef %}
 <p>Approved terminal templates · {{ brokers|join:", "|default:"None" }}</p><p>Expired trial terminals awaiting release · {{ cleanup }}</p><p>Downgraded terminals awaiting release · {{ downgrade_cleanup }}</p>
 {% if remote %}<form method="post" data-check-worker>{% csrf_token %}<button class="button" name="action" value="check-worker">Check worker connection</button>
 <div role="status" aria-live="polite" aria-atomic="true">{% include "portal/worker_check.html" %}</div></form>{% endif %}
@@ -36,5 +39,19 @@
 <details><summary>Stage an update for the next restart</summary><a class="button" href="?download=update">Download worker update</a>
 <p>On this Windows server, extract the update and run Update-Worker.ps1 in administrator PowerShell. The next worker PC restart activates the staged release.</p></details>{% endif %}</section>{% endif %}
 <section class="panel"><h2>Terminals on this server</h2><form method="get" class="table-filters"><label>Account or customer email<input type="search" name="q" maxlength="254" value="{{ search }}"></label><button class="button">Search</button></form>
+{% include 'portal/hosting/process_monitor.html' %}
+{% partialdef process-table inline %}
+<div data-process-table>
 <div class="table-scroll"><table class="data-table"><thead><tr><th>#</th><th>Account</th><th>Slot</th><th>Windows process</th><th>Last successful worker check (UTC)</th><th>Worker result</th></tr></thead><tbody>
-{% for row in rows %}<tr><td data-label="#">{% row_number paging forloop.counter0 %}</td><td data-label="Account">{{ row.label }}{% if row.account and not row.imported and row.has_preparation %}<br><a href="{% url 'hosting-transfer' row.account.pk %}">Move terminal</a>{% endif %}</td><td data-label="Slot">{{ row.reserved }}</td><td data-label="Windows process">{{ row.windows }}</td><td data-label="Last worker check">{{ row.last_observed|utcstamp }}</td><td data-label="Worker result">{% if row.removal_status %}{{ row.removal_status }}{% else %}{{ row.worker_code|default:"No report" }}{% endif %}{% if row.cleanup %}<br>{{ row.cleanup }}{% endif %}</td></tr>{% empty %}<tr><td colspan="6">No terminals match this view.</td></tr>{% endfor %}</tbody></table></div>{% include 'portal/pagination.html' with paging=paging %}</section></main>{% endblock %}
+{% for row in rows %}<tr><td data-label="#">{% row_number paging forloop.counter0 %}</td><td data-label="Account">{{ row.label }}{% if row.account and not row.imported and row.has_preparation %}<br><a href="{% url 'hosting-transfer' row.account.pk %}">Move terminal</a>{% endif %}</td><td data-label="Slot">{{ row.reserved }}</td><td data-label="Windows process" data-process-cell{% if row.checking %} data-process-pending{% endif %}>{{ row.windows }}</td><td data-label="Last worker check">{{ row.last_observed|utcstamp }}</td><td data-label="Worker result">{% if row.removal_status %}{{ row.removal_status }}{% else %}{{ row.worker_code|default:"No report" }}{% endif %}{% if row.cleanup %}<br>{{ row.cleanup }}{% endif %}</td></tr>{% empty %}<tr><td colspan="6">No terminals match this view.</td></tr>{% endfor %}</tbody></table></div>{% include 'portal/pagination.html' with paging=paging %}
+</div>
+{% endpartialdef %}
+</section></main>{% endblock %}
+
+{% partialdef process-update %}
+{% partial admission %}
+{% partial server-summary %}
+{% partial heartbeat %}
+{% if remote and report.reported_at %}{% include 'portal/worker_check.html' %}{% endif %}
+{% partial process-table %}
+{% endpartialdef %}

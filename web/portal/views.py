@@ -1086,7 +1086,8 @@ def host_setup(request, section='limits'):
     from operations.models import WorkerHost
     from operations import gateway_tls
     from django.core.exceptions import ImproperlyConfigured
-    if request.method=='POST':
+    refresh = section == 'terminals' and request.method == 'POST' and request.POST.get('action') == 'refresh-processes'
+    if request.method=='POST' and not refresh:
         actions = {'terminals': (), 'register': ('',), 'gateway': ('gateway_tls_init',),
                    'pairing': ('approve_worker_pairing', 'worker_install_command', 'worker_setup_command', 'worker_apply_preset',
                                'remote_invite', 'remote_revoke'),
@@ -1207,7 +1208,10 @@ def host_setup(request, section='limits'):
             slot_page,slot_paging=paginate_ordered(request,inventory,prefix='slot_')
         except ValueError:
             return HttpResponse('Invalid table query', status=400)
-        context.update(slots=slot_inventory_rows(slot_page), slot_paging=slot_paging, slot_search=search)
+        context.update(slots=slot_inventory_rows(slot_page, monitor_actor=request.user if refresh else None),
+                       slot_paging=slot_paging, slot_search=search)
+        if refresh:
+            return render(request, 'portal/hosting/terminals.html#process-table', context)
     elif section == 'recovery':
         hosts = list(WorkerHost.objects.filter(name=settings.LOCAL_MT5_NODE, enabled=True))
         for host in hosts:

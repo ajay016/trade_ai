@@ -1,3 +1,11 @@
+## 16 December · Phase 3 · Windows process monitoring
+
+Two owner screens use `web/operations/host_setup.py::slot_inventory_rows`. The callers are `web/portal/hosting_overview.py::server_detail` and `web/portal/views.py::host_setup` (terminals only). Their GETs read state. Their CSRF-protected `refresh-processes` POSTs refresh only the current filtered page. `web/operations/server_health.py` shares one pending challenge per host and rechecks freshness under a host lock. Only complete, current observations covering the assignment can establish a closed remote process.
+
+In `web/portal/templates/portal/`, `hosting_server.html` and `hosting/terminals.html` provide HTML fragments. Both include `hosting/process_monitor.html`. `hosting_guide.html` explains the operator check. In `web/portal/static/portal/`, `terminal_status.js` updates the visible page and `worker_check.js` requests an immediate refresh after manual checks. Existing worker polling supplies the answer. The existing health row is replaced on demand. There is no new customer screen, job, broker action, schema or worker protocol.
+
+Regression coverage lives in `web/portal/test_process_monitor.py`, `web/portal/test_browser.py` and the remote host and terminal discovery suites. `web/operations/test_worker_release.py` uses a sample archive with a broker template manifest for enrollment tests. See [operator checks](project_commands.md) and [acceptance results](current_project_handoff.md).
+
 ## 16 December · Phases 3 and 8.6g · Remote login and report scheduling
 
 **Rule owners** · In `web/operations/remote_hosts.py`, `sync` locks the host before dispatching to `connection_job`, the sole remote caller of `web/operations/enrollment.py::_claim_with_reason`. Only that remote branch counts unexpired login leases against the host’s configured concurrent checks. The two local callers retain their existing rules. An idle response allows the observer to continue taking snapshots. A previously verified observer with a transient failure keeps one opportunity to retry, from 15 seconds before the next allowed attempt until 45 seconds after it. Backoff still applies. Removed or unassigned observers cannot hold that opportunity.

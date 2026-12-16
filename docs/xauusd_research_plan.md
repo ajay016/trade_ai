@@ -1,3 +1,8 @@
+## 16 December · Phase 3 · Windows status after slot reassignment
+
+- [x] Refresh the two owner terminal tables automatically and discard outdated process results. Retain the manual diagnostic.
+- [ ] After the Linux web rollout, verify two fresh process samples on the mixed ten-account host, then check read-only report freshness through a longer observation. Keep concurrency at one. This is an infrastructure check and provides no order execution or strategy evidence.
+
 ## 16 December · Phases 3 and 8.6g · Ten-demo gateway retest
 
 - [x] Enforce one outstanding remote login check on the current host, protect due broker reports and reserve a bounded retry opportunity. Reproduced contention locally and passed all 421 targeted regressions.

@@ -69,8 +69,15 @@ def cleanup_status(job):
     return 'Waiting for the worker to start cleanup.'
 
 
-def slot_inventory_rows(slots):
+def slot_inventory_rows(slots, *, monitor_actor=None):
     from django.conf import settings
+    from .server_health import process_observations
+    slots = list(slots)
+    observations = process_observations({
+        slot.host_id for slot in slots
+        if slot.host.name != settings.LOCAL_MT5_NODE
+        and (hasattr(slot, 'terminalpreparation') or hasattr(slot, 'assignment'))
+    }, monitor_actor)
     paths = local_terminal_paths() if any(slot.host.name==settings.LOCAL_MT5_NODE for slot in slots) else None
     rows=[]
     for slot in slots:
@@ -78,9 +85,23 @@ def slot_inventory_rows(slots):
         account=prep.account if prep else getattr(getattr(slot,'assignment',None),'account',None)
         cleanup=getattr(slot,'terminalcleanup',None)
         desired=getattr(getattr(account,'accountruntimecontrol',None),'desired',None)
-        windows=('Unknown' if paths is None or slot.host.name!=settings.LOCAL_MT5_NODE else
-                 'Open' if slot.terminal_path.casefold() in paths else 'Closed')
-        rows.append(dict(has_preparation=bool(prep), imported=bool(prep and prep.code=='EXISTING_OBSERVER_PREPARED'), machine=slot.host.label, machine_key=slot.host.name, account=account, label=account.label if account else
+        imported = bool(prep and prep.code == 'EXISTING_OBSERVER_PREPARED')
+        windows = 'Unknown'
+        checking = False
+        if slot.host.name == settings.LOCAL_MT5_NODE and paths is not None:
+            windows = 'Open' if slot.terminal_path.casefold() in paths else 'Closed'
+        elif account and not imported:
+            report, checking = observations.get(slot.host_id, (None, False))
+            # An old inventory cannot establish that a newly assigned terminal is closed.
+            binding = prep or slot.assignment
+            if checking:
+                windows = 'Checking…'
+            elif report and report.requested_at >= max(account.created_at, binding.created_at):
+                opened = report.facts.get('open_accounts')
+                if opened is not None:
+                    state = 'Open' if str(account.pk) in opened else 'Closed'
+                    windows = state + ' at ' + report.reported_at.strftime('%H:%M:%S UTC')
+        rows.append(dict(has_preparation=bool(prep), imported=imported, checking=checking, machine=slot.host.label, machine_key=slot.host.name, account=account, label=account.label if account else
                          cleanup.label if cleanup else slot.name, windows=windows,
                          removal_status=cleanup_status(cleanup) if cleanup else '',
                          occupies=not hasattr(slot,'parked'),

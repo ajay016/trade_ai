@@ -457,6 +457,47 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         expect(button).to_be_enabled()
         self.assertTrue(self.page.evaluate('window.sameDocument'))
 
+    def test_process_status_refreshes_without_a_click_or_navigation(self):
+        from django.urls import reverse
+        from operations.models import ServerHealthCheck
+        from .test_process_monitor import monitored_server, respond
+
+        host = self.db(lambda: monitored_server('process-monitor', self.account))
+        self.login('owner')
+        self.go(reverse('hosting-server', args=[host.pk]) + '?q=Alice')
+        self.page.evaluate('window.sameDocument = true')
+        cell = self.page.locator('[data-process-cell]')
+        expect(cell).to_have_text('Checking…')
+        search = self.page.locator('input[name="q"]')
+        search.fill('unfinished search')
+        self.db(lambda: respond(host, [str(self.account.pk)]))
+        expect(cell).to_contain_text('Open at ', timeout=10000)
+        expect(self.page.locator('[data-worker-check]')).to_contain_text('Worker responded')
+        old = timezone.now() - timedelta(minutes=5)
+        self.db(lambda: ServerHealthCheck.objects.filter(host=host).update(requested_at=old, reported_at=old))
+        expect(cell).to_have_text('Checking…', timeout=18000)
+        self.db(lambda: respond(host, []))
+        expect(cell).to_contain_text('Closed at ', timeout=10000)
+        expect(search).to_have_value('unfinished search')
+        self.assertTrue(self.page.evaluate('window.sameDocument'))
+
+        # A manual recheck still updates the table as soon as the reply arrives.
+        self.page.locator('[data-check-worker] button').click()
+        expect(self.page.locator('[data-worker-check]')).to_have_attribute('data-state', 'pending')
+        self.db(lambda: respond(host, [str(self.account.pk)]))
+        expect(cell).to_contain_text('Open at ', timeout=10000)
+        self.assertTrue(self.page.evaluate('window.sameDocument'))
+
+        self.go(reverse('host-terminals') + '?machine=process-monitor')
+        expect(cell).to_contain_text('Open at ')
+        self.page.route('**/controllers/**', lambda route: route.abort())
+        self.page.evaluate("window.dispatchEvent(new Event('online'))")
+        expect(cell).to_have_text('Unknown')
+        expect(self.page.locator('[data-process-monitor]')).to_contain_text('Retrying automatically')
+        self.page.unroute('**/controllers/**')
+        self.page.evaluate("window.dispatchEvent(new Event('online'))")
+        expect(cell).to_contain_text('Open at ')
+
     def test_owner_retry_can_be_paused_edited_resumed_and_removed(self):
         from operations.fleet import register_host, enqueue
         from operations.models import BrokerEnrollment, BrokerTerminalTemplate

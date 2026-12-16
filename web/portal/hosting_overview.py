@@ -299,7 +299,8 @@ def server_detail(request, machine_id):
         response = HttpResponse(kit,content_type='application/zip')
         response['Content-Disposition'] = 'attachment; filename="TradeHum-Worker-Update.zip"'
         return response
-    if request.method == 'POST':
+    refresh = request.method == 'POST' and request.POST.get('action') == 'refresh-processes'
+    if request.method == 'POST' and not refresh:
         action = request.POST.get('action')
         if action == 'update-command':
             from operations.worker_release import setup_command
@@ -350,11 +351,11 @@ def server_detail(request, machine_id):
     except ValidationError:
         published = ''
     release = WorkerReleaseReport.objects.filter(host=host).first() if connection and connection.worker_id else None
-    if 'release' in request.GET:
+    if not refresh and 'release' in request.GET:
         if not connection or not enrolled:
             return HttpResponse('Worker no longer enrolled.', status=409)
         return render(request, 'portal/worker_release.html', dict(release=release, published=published))
-    if 'check' in request.GET:
+    if not refresh and 'check' in request.GET:
         if not (enrolled and connection and report and request.GET['check'] == str(report.challenge)):
             return HttpResponse('The connection check changed. Start a new check.', status=409)
         return render(request, 'portal/worker_check.html', dict(**health, published=published, release=release,
@@ -377,11 +378,8 @@ def server_detail(request, machine_id):
         slots, page, _ = paginate(request,slots,{'slot':'name'},'slot')
     except ValueError:
         return HttpResponse('Invalid page.',status=400)
-    rows = slot_inventory_rows(slots)
+    rows = slot_inventory_rows(slots, monitor_actor=request.user if refresh else None)
     for row in rows:
-        if row['account'] and report and report.reported_at and report.facts.get('open_accounts') is not None:
-            observed = str(row['account'].pk) in report.facts['open_accounts']
-            row['windows'] = ('Open' if observed else 'Closed') + ' at ' + report.reported_at.strftime('%H:%M:%S UTC')
         worker = getattr(row['account'], 'accountworker', None)
         if worker:
             row['last_observed'] = worker.last_success_at
@@ -400,7 +398,8 @@ def server_detail(request, machine_id):
         elif job:
             row['cleanup'] = ('Awaiting shutdown confirmation' if job.claimed_at else
                 'Trial ended · awaiting cleanup' if job.reason == 'trial' else 'Downgrade · awaiting a verified flat account')
-    return render(request, 'portal/hosting_server.html', dict(title=host.label, host=host, counts=counts,
+    template = 'portal/hosting_server.html' + ('#process-update' if refresh else '')
+    return render(request, template, dict(title=host.label, host=host, counts=counts,
         published=published, release=release, status=issue, age=heartbeat_age, search=search, rows=rows, paging=page,
         **health, remote=bool(connection and enrolled),
         brokers=[item['broker'] for item in templates],
