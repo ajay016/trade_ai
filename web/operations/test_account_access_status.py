@@ -10,6 +10,42 @@ from .models import AccountRuntimeControl, AccountExecutionApproval
 
 
 class AccountAccessStatusTests(EntryAccessFixtures, TestCase):
+    @override_settings(REQUIRE_ROOT_MFA=False, REQUIRE_VERIFIED_EMAIL=False, LOCAL_COMPOSE_CONTAINER=False,
+                       WORKER_GATEWAY_ENABLED=True, NATIVE_GRANTS_ENABLED=False, LIVE_SIGNALS_ENABLED=True)
+    def test_remote_activation_gate_explains_verified_login_to_owner_and_customer(self):
+        from worker_gateway.models import HostConnection, Worker
+        HostConnection.objects.create(host=self.h, worker=Worker.objects.create(label='read-only'))
+        url = f'/accounts/{self.a.pk}/'
+        for actor in (self.user, self.root):
+            with self.subTest(owner=actor.is_superuser):
+                self.a.owner = actor
+                self.a.save()
+                self.client.force_login(actor)
+                text = 'WEB_NATIVE_GRANTS_ENABLED' if actor.is_superuser else 'Trading is paused by TradeHum'
+                activity = self.client.get(url+'activity/').json()
+                self.assertTrue(activity['login_verified'])
+                self.assertTrue(activity['access_notice']['blocked'])
+                self.assertFalse(activity['access_notice']['can_resume'])
+                self.assertIn(text, activity['access_notice']['message'])
+                page = self.client.get('/accounts/')
+                self.assertContains(page, text)
+                def activate():
+                    response = self.client.post(url+'automation/', {'action':'activate'},
+                                                HTTP_X_REQUESTED_WITH='XMLHttpRequest')
+                    self.assertEqual(response.status_code, 409)
+                    return response.json()['error']
+                error = activate()
+                self.assertIn(text, error)
+                if not actor.is_superuser:
+                    self.assertNotIn('WEB_', error)
+                    self.assertNotContains(page, 'WEB_NATIVE_GRANTS_ENABLED')
+                with self.settings(NATIVE_GRANTS_ENABLED=True):
+                    explanation = 'broker preset' if actor.is_superuser else 'finish the trading setup'
+                    self.assertIn(explanation, activate())
+                    self.assertIn(explanation, self.client.get(url+'activity/').json()['access_notice']['message'])
+                self.assertFalse(AccountRuntimeControl.objects.filter(account=self.a, desired='running').exists())
+                self.assertFalse(AccountExecutionApproval.objects.filter(account=self.a).exists())
+
     @override_settings(REQUIRE_ROOT_MFA=False, REQUIRE_VERIFIED_EMAIL=False)
     def test_verified_login_with_disabled_trading_offers_only_read_only_check(self):
         from .models import BrokerEnrollment

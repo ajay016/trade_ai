@@ -166,6 +166,15 @@ def access_status(account, *, at=None, viewer=None):
         return result
     if stopped and facts and facts.get('broker_trading_allowed') is False:
         return restricted(facts, pending=bool(pending))
+    # A verified remote login proves read access only. Keep stop/cancel controls available.
+    if (viewer and enrollment and enrollment.verified_at and getattr(enrollment.host, 'hostconnection', None)
+            and not AccountRuntimeControl.objects.filter(pk=account.pk, desired='running').exists()):
+        from .execution_readiness import remote_activation_issue
+        issue = remote_activation_issue(account, owner=admin)
+        if issue:
+            if pending:
+                result['pending_activation'] = True
+            return notice(*issue, tone='warning')
     if stopped and pending:
         notice('Automatic activation pending', 'We’re checking your MT5 connection and trading permissions before activating your account.',
                'View connection', f'/accounts/{account.pk}/connection/', blocked=False, tone='warning')

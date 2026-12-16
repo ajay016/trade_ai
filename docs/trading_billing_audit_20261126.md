@@ -248,3 +248,10 @@ The isolated Ajay Demo 3 paired fill, subsequent exits and broker-flat reconcili
 December 3: removed an extra account snapshot used for controller status during reconciliation. Final MT5 submission checks still run. No target selection or volume policy change in this patch.
 
 Hosting admission now checks a remote heartbeat before a reserved slot can be used or a readiness email sent. Existing paid reservations survive a temporary outage. Entry and settlement rules are unaffected. Main-project PC2 enrollment and actual customer notification remain separate acceptance checks.
+
+## 16 December · Verified MT5 connection and checkout denomination
+
+| Rule | Evidence and consumers | Outstanding |
+| --- | --- | --- |
+| Activation requires services and policy separately from login proof | Two web consumers cover three account surfaces and the POST. Missing approval blocks activation. A verified connection remains verified. No automatic permission change. | Approved risk configuration, signal routing and a separately authorized execution test. |
+| Native Bitcoin for USD invoices only | Four payment-method lookups across one checkout screen and the adapter. Only enabled methods reach invoice creation. The provider must quote a USD minimum. Receipt currency, amount and single credit checks remain in force. | Merchant setup and approved live receipt verification. |

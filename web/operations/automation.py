@@ -139,6 +139,8 @@ def preset_for(account):
     # apply only after verifying this server through its trusted terminal template.
     for preset in available:
         if preset.server=='*' and connection_template(account).pk==preset.template_id:return preset
+    if preparation:
+        raise ValidationError('No approved trading policy matches this account.', code='policy_missing')
     raise ValidationError(provisioning.FULL_HOST)
 
 

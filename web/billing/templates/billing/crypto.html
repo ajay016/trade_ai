@@ -35,14 +35,14 @@
 {% if request.user.is_superuser %}<a class="button" href="/billing/invoices/{{ invoice.pk }}/payment/">Record verified payment</a>{% endif %}
 {% elif checkout %}{% if stale_quote_message %}<p class="notice" role="status">{{ stale_quote_message }}</p>{% elif not gateway_available %}<p class="notice">Online payment is currently unavailable. If you already sent funds, keep your payment reference and check the status below.</p>{% else %}<p class="notice" role="status">{{ checkout.explanation|default:'Checkout is being prepared. Check again shortly.' }}</p>{% endif %}
 {% if checkout.environment == 'sandbox' and not sandbox_checkout and not invoice.test_settlement %}<p class="notice">This checkout was created in the sandbox.</p>{% endif %}
-{% if legacy_checkout %}<p>Contact billing with your invoice reference to reconcile this older checkout before sending funds.</p>{% elif selected_network %}<p>Payment network: <strong>USDT · {{ selected_network }}</strong></p>{% endif %}
+{% if legacy_checkout %}<p>Contact billing with your invoice reference to reconcile this older checkout before sending funds.</p>{% elif selected_network %}<p>Payment method <strong>{{ selected_network }}</strong></p>{% endif %}
 {% if gateway_available and checkout.url and can_open_provider and not legacy_checkout and not stale_quote_message %}<a class="button primary" data-partner-payment="{{ request.path }}" href="{{ checkout.url }}" rel="noreferrer noopener" target="_blank">Open secure crypto checkout ↗</a>{% endif %}
 <form method="post" data-inline-check data-check-fragment="#crypto-checkout">{% csrf_token %}<input type="hidden" name="action" value="check">
 {% if request.user.is_superuser %}<label>Provider payment reference (optional)<input name="payment_id" maxlength="80"><small>Use the payment ID from the payment provider dashboard to recover a missing notification.</small></label>{% endif %}
 <button type="submit" class="primary">Check payment status</button></form>
 {% else %}<form method="post" data-partner-payment="{{ request.path }}">{% csrf_token %}<input type="hidden" name="action" value="create"><input type="hidden" name="open_provider" value="1">
-{% if networks|length > 1 %}<label>USDT payment network<select name="network" required><option value="">Select a network</option>{% for code, label in networks.items %}<option value="{{ code }}">{{ label }}</option>{% endfor %}</select></label>
-{% elif networks %}{% for label in networks.values %}<p>Pay with <strong>USDT on {{ label }}</strong>.</p>{% endfor %}{% endif %}
+{% if networks|length > 1 %}<label>{% if 'btc' in networks %}Payment currency and network{% else %}USDT payment network{% endif %}<select name="network" required><option value="">Select a payment method</option>{% for code, label in networks.items %}<option value="{{ code }}">{{ label }}</option>{% endfor %}</select></label>
+{% elif networks %}{% for label in networks.values %}<p>Pay with <strong>{{ label }}</strong>.</p>{% endfor %}{% endif %}
 <button type="submit" class="primary">{% if sandbox_checkout %}Continue to test checkout{% else %}Continue to crypto payment{% endif %}</button></form>{% endif %}
 {% if offer_manual_payment %}<p>For manual payment, give billing the invoice reference above.</p>{% if contact_email %}<a class="button" href="mailto:{{ contact_email }}?subject=Payment%20for%20invoice%20{{ invoice.pk }}">Contact billing</a>{% endif %}{% if request.user.is_superuser %}<a class="button" href="/billing/invoices/{{ invoice.pk }}/payment/">Record verified payment</a>{% endif %}{% endif %}
     </div>

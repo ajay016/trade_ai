@@ -10467,3 +10467,9 @@ The five named units in `deploy/linux/` own native process identity and launch c
 | `web/operations/notifications.py` | Notification settings, legacy capacity dashboard and CLI share validation and audit. Owner sidebar, dedicated form, dialog styles and script. Two producers and two delivery paths for capacity and free trial alerts. | `operations.test_notifications`, reservation and trial delivery suites, desktop/mobile settings and rejection dialogs |
 
 See [billing effects](billing_change_impact.md#13-december--customer-admission-and-owner-alerts).
+
+## 16 December · Phase 3 · Activation and payment methods
+
+`web/operations/execution_readiness.py` owns the allowlisted service checks and role-specific copy. Two presentation callers use those explanations, `account_access_status.access_status` for the Accounts, detail and MT5 connection controls and `portal.views.account_automation` for form and AJAX errors. `managed_host.require_execution_services` enforces the same flags. `automation.preset_for` distinguishes an assigned terminal missing policy from exhausted capacity. The background retry and CLI keep their existing checks. Tests cover `test_account_access_status`, `test_remote_hosts` and the browser cases in [project commands](project_commands.md).
+
+`web/config/settings.py` and `web/.env.example` add an opt-in Bitcoin flag. Four callers use `billing.nowpayments.enabled_networks` for configuration, preparing a payment, deciding whether to offer a choice and rendering the choices. `billing/crypto_views.py` and `billing/templates/billing/crypto.html` cover one shared checkout screen for owners and customers. The billing CLI uses the same adapter. See [billing impact](billing_change_impact.md). No data rewrite, schema change, scheduler change or new worker protocol.

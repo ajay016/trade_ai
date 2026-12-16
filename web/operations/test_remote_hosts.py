@@ -456,8 +456,15 @@ class RemoteHostTests(PreparationFixtures,TestCase):
                   result={'status':'LIVE_LOGIN_VERIFIED','orders_sent':0,'snapshot':{'positions':0,'pending':0}})
         recovered=state()
         self.assertTrue(recovered['login_verified'])
-        self.assertFalse(recovered['access_notice']['blocked'])
+        self.assertTrue(recovered['access_notice']['blocked'])
+        self.assertIn('broker preset', recovered['access_notice']['message'])
         self.assertFalse(recovered['activated'])
+        # Restoring the login clears the directory failure. A matching policy
+        # is a separate prerequisite for offering the activation action.
+        from .models import BrokerAutomationPreset
+        BrokerAutomationPreset.objects.create(template=self.template, actor=self.root,
+                                              server=self.a.server.lower(), policy={})
+        self.assertFalse(state()['access_notice']['blocked'])
         self.assertFalse(AccountRuntimeControl.objects.filter(account=self.a,desired='running').exists())
         BrokerEnrollment.objects.filter(pk=account).update(code='DEMO_LOGIN_VERIFIED')
         self.assertFalse(state()['login_verified'])

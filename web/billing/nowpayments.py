@@ -19,14 +19,23 @@ USDT_NETWORKS = {
 }
 
 
-def enabled_networks():
+PAYMENT_METHODS = {**{code: 'USDT on ' + label for code, label in USDT_NETWORKS.items()},
+                   'btc': 'Bitcoin (BTC) · Native network'}
+
+
+def enabled_networks(currency=None):
     codes = [value.strip().lower() for value in settings.NOWPAYMENTS_USDT_NETWORKS.split(',')]
     if any(code not in USDT_NETWORKS for code in codes):
         raise ValidationError('USDT payment networks need administrator configuration.')
-    return {code: USDT_NETWORKS[code] for code in codes}
+    if settings.NOWPAYMENTS_BTC_ENABLED and currency == 'USD':
+        codes.append('btc')
+    return {code: PAYMENT_METHODS[code] for code in codes}
 
 
 def minimum_payment(network, currency, environment):
+    # Never compare a minimum denominated in BTC against a USDT invoice.
+    if network == 'btc' and currency != 'USD':
+        raise ValidationError('Bitcoin is available only for USD invoices.')
     # Request the minimum for the merchant outcome wallet and the same fee policy as checkout.
     params = {'currency_from': network, 'is_fixed_rate': 'true', 'is_fee_paid_by_user': 'false'}
     field = 'min_amount'
@@ -40,7 +49,7 @@ def minimum_payment(network, currency, environment):
             raise ValueError('Invalid minimum')
         return minimum
     except (ValidationError, KeyError, ValueError, TypeError, InvalidOperation) as exc:
-        raise ValidationError('The minimum for this USDT network is currently unavailable. Try again or arrange a manual payment.') from exc
+        raise ValidationError('The minimum for this payment method is currently unavailable. Try again or arrange a manual payment.') from exc
 
 
 def configuration():
@@ -111,9 +120,11 @@ class NowPaymentsAdapter:
     identifier=staticmethod(identifier)
 
     def prepare_payment(self, requested, currency, environment):
-        networks = enabled_networks()
+        networks = enabled_networks(currency)
         network = requested or (next(iter(networks)) if len(networks) == 1 else '')
         if network not in networks:
+            if 'btc' in networks:
+                raise ValidationError('Choose an available payment currency and network to continue.')
             raise ValidationError('Choose an available USDT network to continue.')
         return network, minimum_payment(network, currency, environment)
 

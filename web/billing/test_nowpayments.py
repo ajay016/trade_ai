@@ -169,6 +169,54 @@ class CryptoTests(TestCase):
         self.assertFalse(CryptoCheckout.objects.exists())
         self.assertEqual(self.create().state, 'ready')
 
+    @override_settings(NOWPAYMENTS_BTC_ENABLED=True, NOWPAYMENTS_USDT_NETWORKS='usdttrc20,usdtbsc,usdterc20')
+    def test_bitcoin_is_opt_in_and_verified_in_its_own_units(self):
+        from .nowpayments import enabled_networks
+        self.assertEqual(set(enabled_networks('USD')), {'btc','usdttrc20','usdtbsc','usdterc20'})
+        self.assertNotIn('btc', enabled_networks('USDT'))
+        path = f'/billing/invoices/{self.invoice.pk}/crypto/'
+        self.client.force_login(self.user)
+        self.assertRedirects(self.client.post(path, {'action':'pay'}), path)
+        self.assertContains(self.client.get(path), 'Payment currency and network')
+        with patch('billing.nowpayments.api') as api:
+            for network in ('', 'eth', 'usdt', 'btcln'):
+                self.assertEqual(self.client.post(path, {'action':'create','network':network}).status_code, 400)
+            api.assert_not_called()
+            api.return_value = {'id':'1001','invoice_url':'https://nowpayments.io/payment/?iid=1001'}
+            self.client.post(path, {'action':'create','network':'btc'})
+            payload = api.call_args.args[2]
+            self.assertEqual(payload['pay_currency'], 'btc')
+            self.assertEqual(payload['price_currency'], 'usd')
+            self.assertEqual(payload['ipn_callback_url'], 'https://billing.example.test/payments/nowpayments/ipn/')
+        item = CryptoCheckout.objects.get(invoice=self.invoice)
+        self.assertEqual(item.pay_currency, 'btc')
+        self.assertContains(self.client.get(path), 'Bitcoin (BTC)')
+        for _ in range(2):
+            self.verify(item, pay_currency='btc', pay_amount='0.00123456', actually_paid='0.00123456')
+        self.assertEqual(CryptoPayment.objects.filter(credited=True).count(), 1)
+
+    @override_settings(NOWPAYMENTS_BTC_ENABLED=True)
+    def test_bitcoin_wrong_network_and_small_amount_are_not_credited(self):
+        from .crypto import checkout as create_checkout
+        with patch('billing.nowpayments.api', return_value={'id':'1001','invoice_url':'https://nowpayments.io/payment/?iid=1001'}):
+            item = create_checkout(self.user, self.invoice.pk, network='btc')
+        for code, amount in (('usdtbsc','1'), ('btc','0.00123455')):
+            self.verify(item, pay_currency=code, pay_amount='0.00123456', actually_paid=amount)
+            self.invoice.refresh_from_db()
+            self.assertIsNone(self.invoice.paid_at)
+            self.assertFalse(CryptoPayment.objects.get().credited)
+
+    def test_bitcoin_minimum_requires_usd_quote(self):
+        with patch('billing.nowpayments.api', return_value={'currency_from':'btc','min_amount':'0.0002'}) as api:
+            with self.assertRaises(ValidationError):
+                minimum_payment('btc', 'USDT', 'production')
+            api.assert_not_called()
+            with self.assertRaises(ValidationError):
+                minimum_payment('btc', 'USD', 'production')
+            self.assertIn('fiat_equivalent=usd', api.call_args.args[1])
+            api.return_value['fiat_equivalent'] = '17.60'
+            self.assertEqual(minimum_payment('btc', 'USD', 'production'), Decimal('17.60'))
+
     def test_minimum_uses_invoice_units_and_fails_closed(self):
         with patch('billing.nowpayments.api', return_value={'min_amount':4, 'fiat_equivalent':'4.02'}) as api:
             self.assertEqual(minimum_payment('usdtbsc','USD','sandbox'), Decimal('4.02'))

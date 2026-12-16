@@ -24,7 +24,7 @@ class Command(BaseCommand):
         jobs.add_argument('--group', choices=['all', *GROUPS], default='all')
         schedule=actions.add_parser('schedule');schedule.add_argument('--operation',choices=['Install','Status','Disable'],required=True)
         create=actions.add_parser('crypto-checkout');create.add_argument('--invoice',required=True)
-        create.add_argument('--network', default='', help='Configured USDT network code')
+        create.add_argument('--network', default='', help='Configured USDT network code or btc for enabled USD invoices')
         check=actions.add_parser('crypto-check');check.add_argument('--checkout',required=True);check.add_argument('--payment-id',required=True)
         simulate = actions.add_parser('simulate-sandbox')
         simulate.add_argument('--invoice', required=True)

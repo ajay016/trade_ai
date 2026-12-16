@@ -395,7 +395,10 @@ class CustomerAccessPilotTests(TestCase):
     @override_settings(ACCOUNT_FINGERPRINT_KEY='fixture-only-pilot-key-for-trading-accounts')
     def test_free_allowance_enforced_during_registration(self):
         from trading.services import create_draft_account
+        from tests.trial_fixtures import trial_host
         from uuid import uuid4
+        # Both logins must fit so that only the complimentary account limit rejects the second.
+        trial_host(self.admin, capacity=2)
         self.join('free')
         payload={'label':'First','broker':'Exness','server':'Exness-Real','environment':'live',
                  'login':'123456700','request_id':str(uuid4())}

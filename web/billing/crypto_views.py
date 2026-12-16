@@ -11,7 +11,7 @@ from .models import Invoice, CryptoCheckout, WebsiteOperator, DailyProfit
 from .portal import access, response
 from .payment_providers import get_provider
 from . import crypto
-from .nowpayments import USDT_NETWORKS, enabled_networks
+from .nowpayments import PAYMENT_METHODS, enabled_networks
 from .presentation import can_open_hosted_checkout, with_payment_deadline
 
 
@@ -71,7 +71,7 @@ def payment(request, invoice_id):
                 tester = tester_for_invoice(invoice, environment)
                 if provider and tester and not CryptoCheckout.objects.filter(invoice=invoice,tester_grant=tester).exists():
                     tester = None
-                if (environment == 'sandbox' and not tester) or (not provider and settings.CRYPTO_PROVIDER == 'nowpayments' and len(enabled_networks()) > 1):
+                if (environment == 'sandbox' and not tester) or (not provider and settings.CRYPTO_PROVIDER == 'nowpayments' and len(enabled_networks(invoice.currency)) > 1):
                     return redirect('invoice-checkout', invoice.pk)
             if action in ('create', 'pay'):
                 item=crypto.checkout(request.user, invoice.pk, network=request.POST.get('network', ''))
@@ -120,7 +120,7 @@ def payment(request, invoice_id):
     if invoice.kind in ('profit', 'profit_adjustment'):
         days = DailyProfit.objects.filter(subscription_id=invoice.subscription_id).values('day', 'net', 'rate', 'currency')
         daily = days.filter(pk=invoice.correction_day_id).first() if invoice.kind == 'profit_adjustment' else days.filter(invoice=invoice).first()
-    networks = enabled_networks() if available and settings.CRYPTO_PROVIDER == 'nowpayments' and not item else {}
+    networks = enabled_networks(invoice.currency) if available and settings.CRYPTO_PROVIDER == 'nowpayments' and not item else {}
     from .customer_access import tester_for_invoice
     tester = tester_for_invoice(invoice, environment)
     if item and item.tester_grant_id != getattr(tester, 'pk', None):
@@ -129,7 +129,7 @@ def payment(request, invoice_id):
         'sandbox_tester':bool(tester),
         'sandbox_receipt':(item.payments.filter(provider_status='finished').order_by('-verified_at', '-pk')
                            .values_list('evidence', flat=True).first() if item and item.environment == 'sandbox' and item.state == 'review' else None),
-        'networks':networks, 'selected_network':USDT_NETWORKS.get(item.pay_currency) if item else '',
+        'networks':networks, 'selected_network':PAYMENT_METHODS.get(item.pay_currency) if item else '',
         'legacy_checkout':bool(item and item.provider == 'nowpayments' and not item.pay_currency),
         'expired_upgrade':expired_upgrade,
         'stale_quote_message':('The upgrade period ended. Contact billing with this invoice reference if you sent funds.'

@@ -1,3 +1,8 @@
+## 16 December · Phase 3 · Activation gates and optional Bitcoin
+
+- [x] Distinguish verified login, execution settings and approved policy. Verify three assignments after demo deletion. Add opt-in native BTC for USD invoices and test locally.
+- [ ] Verify gateway and reports after rollout. Keep execution off pending approved policy, a tested signal route and explicit trading authority. Merchant credentials, coin settings and real settlement are separate from broker connectivity. No strategy or live order conclusions follow from these checks.
+
 ## 16 December · Phase 3 · Windows status after slot reassignment
 
 - [x] Refresh the two owner terminal tables automatically and discard outdated process results. Retain the manual diagnostic.

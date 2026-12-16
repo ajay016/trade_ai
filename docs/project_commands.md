@@ -13303,3 +13303,37 @@ From PowerShell in the repository root, run the Chromium tests on a disposable l
 ```
 
 These verify the separate Limit column and In use ratio on a full server, during cleanup and after rejected and successful limit edits. The denominator must follow the saved limit even while the editor contains unsaved changes.
+
+## 16 December · Phase 3 · Verified login and activation
+
+Open `trade_ai` in VS Code. Select `web\.venv\Scripts\python.exe` as the interpreter. In a PowerShell terminal at the repository root, with local PostgreSQL and Chromium available, run the following. Each WEB_TEST_DB_NAME applies only to that terminal and identifies a separate test database. The test runner creates its test data. Do not point these commands at a server.
+
+```powershell
+$env:WEB_TEST_DB_NAME='test_th_process_monitor'
+.\web\.venv\Scripts\python.exe -B web/manage.py test operations.test_account_access_status operations.test_remote_hosts operations.test_enrollment operations.test_account_configuration portal.test_browser.TemplateBrowserTests.test_activation_readiness_failure_demo_real portal.test_browser.TemplateBrowserTests.test_real_account_activation_uses_same_customer_controls_without_orders portal.test_browser.TemplateBrowserTests.test_verified_account_with_restriction_rechecks_without_activation portal.test_browser.TemplateBrowserTests.test_stale_activate_click_defers_to_the_next_permission_result portal.test_browser.TemplateBrowserTests.test_remote_lookup_failure_and_success_refresh_without_activation portal.test_process_monitor --keepdb --noinput --verbosity=1
+$env:WEB_TEST_DB_NAME='test_th_payment_routes'
+.\web\.venv\Scripts\python.exe -B web/manage.py test billing.test_nowpayments billing.test_crypto_browser billing.test_customer_access_pilot --keepdb --noinput --verbosity=1
+```
+
+Look for `OK` in each run. The first checks the account page, background observations, stale activation requests and owner process visibility. The second checks simulated receipts, sandbox eligibility and browser checkout. A missing Chromium executable or refused database connection means the environment needs attention. No real provider charge is part of these suites.
+
+For a local visual check use `docker compose up` from the repository root with your local configuration. On Accounts, a stopped and verified remote account with grants off should explain the platform restriction. The owner sees the disabled setting. Customers should see no internal setting names. Never enable execution just to check the message.
+
+### NOWPayments production checklist
+
+1. Review the existing merchant account in Settings → Coins. TradeHum can request USDT on Tron TRC20, Ethereum ERC20 and BNB Smart Chain BEP20, plus native BTC for USD invoices. Check any other integration sharing the merchant before restricting the whole store. Verify custody or payout destination and withdrawal controls separately.
+2. Use Settings → Payments → API keys and Instant payment notifications. Save the production API key and the one-time IPN secret privately. Do not reuse sandbox secrets. The integration sends `https://tradehum.com/payments/nowpayments/ipn/` with the invoice. Keep the final slash. If using a global callback, check whether another integration relies on the same account first.
+3. On Linux, use `nano /etc/tradehum/web.env` to edit the existing settings once approved. The planned production values are below. Replace the two private placeholders before use. Leave production disabled until the merchant account, HTTPS callback and credentials are ready. Preserve the existing sandbox configuration privately for rollback.
+
+```dotenv
+WEB_CRYPTO_PROVIDER=nowpayments
+WEB_NOWPAYMENTS_ENABLED=0
+WEB_NOWPAYMENTS_ENVIRONMENT=production
+WEB_NOWPAYMENTS_PUBLIC_URL=https://tradehum.com
+WEB_NOWPAYMENTS_API_KEY='PRIVATE_PRODUCTION_API_KEY'
+WEB_NOWPAYMENTS_IPN_SECRET='PRIVATE_PRODUCTION_IPN_SECRET'
+WEB_NOWPAYMENTS_USDT_NETWORKS=usdttrc20,usdtbsc,usdterc20
+WEB_NOWPAYMENTS_BTC_ENABLED=1
+```
+
+4. After owner approval, change only the enable flag to 1 and restart TradeHum services that read this file. Verify that the payment selector offers only the intended methods. A price below the provider's current minimum will be rejected before invoice creation. Keep the normal public price unchanged while arranging a private test. Check the final receipt, access and duplicate callback handling separately. Never treat a return URL as proof of payment.

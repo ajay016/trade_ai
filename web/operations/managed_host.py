@@ -73,8 +73,9 @@ def host_heartbeat(host_id):
 
 
 def require_execution_services():
-    if not all((settings.WORKER_GATEWAY_ENABLED,settings.NATIVE_GRANTS_ENABLED,settings.LIVE_SIGNALS_ENABLED)):
-        raise ValidationError('Product demo execution is disabled on this Windows host.')
+    from .execution_readiness import disabled_services
+    if disabled_services():
+        raise ValidationError('Trading activation is disabled by the platform.', code='execution_disabled')
 
 
 def ensure_host(host,actor):
@@ -84,12 +85,12 @@ def ensure_host(host,actor):
         from datetime import timedelta
         host.refresh_from_db(fields=['heartbeat_at'])
         if not host.heartbeat_at or host.heartbeat_at<timezone.now()-timedelta(seconds=90):
-            raise ValidationError('The assigned Windows worker is offline.')
+            raise ValidationError('The assigned Windows worker is offline.', code='execution_offline')
         return
     if settings.LOCAL_COMPOSE_CONTAINER:
         if host.name == settings.LOCAL_MT5_NODE and observed(host.pk).get('state') in ('STARTING', 'SERVING'):
             return
-        raise ValidationError('The assigned Windows service is offline. Start it on the Windows computer.')
+        raise ValidationError('The assigned Windows service is offline. Start it on the Windows computer.', code='execution_offline')
     # Startup owns renewal, including when the machine was off past expiry.
     gateway_tls.status(allow_expired=True)
     previous=observed(host.pk)

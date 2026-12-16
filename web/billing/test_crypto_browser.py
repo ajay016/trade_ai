@@ -306,7 +306,7 @@ class CryptoBrowserTests(StaticLiveServerTestCase):
             login(user.email)
             expect(page).to_have_url(self.live_server_url + '/billing/')
             provider_url = 'https://nowpayments.io/payment/?iid=201'
-            with override_settings(NOWPAYMENTS_USDT_NETWORKS='usdtbsc,usdttrc20'), patch('billing.nowpayments.minimum_payment',return_value=101):
+            with override_settings(NOWPAYMENTS_BTC_ENABLED=True, NOWPAYMENTS_USDT_NETWORKS='usdtbsc,usdttrc20'), patch('billing.nowpayments.minimum_payment',return_value=101):
                 page.locator('.billing-summary').get_by_role('button',name='Pay now',exact=True).click()
                 dialog = page.get_by_role('dialog', name='Verify your Exness partner link')
                 expect(dialog).to_be_visible()
@@ -320,8 +320,10 @@ class CryptoBrowserTests(StaticLiveServerTestCase):
                 self.assertFalse(self.db(lambda: type(invoice).objects.filter(pk=invoice.pk, crypto_checkout__isnull=False).exists()))
                 page.locator('.billing-summary').get_by_role('button',name='Pay now',exact=True).click()
                 dialog.get_by_role('button', name='Skip for now and continue to payment').click()
-                selector = page.get_by_label('USDT payment network')
+                selector = page.get_by_label('Payment currency and network')
                 expect(selector).to_be_visible()
+                selector.select_option('btc')
+                expect(selector).to_have_value('btc')
                 selector.select_option('usdtbsc')
                 page.get_by_role('button',name='Continue to crypto payment').click()
                 expect(page.get_by_role('alert').filter(has_text='at least USD 101')).to_be_visible()

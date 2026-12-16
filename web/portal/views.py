@@ -1614,7 +1614,9 @@ def account_automation(request,account_id):
             from .recovery_feedback import recovery_feedback
             feedback=recovery_feedback(message)
             message=('Recovery did not complete. ' if action=='resume' else 'Activation did not complete. ')+feedback['message']+' '+feedback['hint']
-        message = account_message(message)
+        from operations.execution_readiness import activation_issue
+        issue = activation_issue(getattr(exc, 'code', None), owner=request.user.is_superuser)
+        message = '. '.join(issue) if issue else account_message(message)
         if request.headers.get('X-Requested-With')=='XMLHttpRequest':
             return JsonResponse({'error':message},status=409)
         messages.error(request,message)
