@@ -1,6 +1,25 @@
+## 16 December · Phases 3 and 8.6g · Verify remote check limits and freshness
+
+**Current server** · The Linux gateway enforces the concurrent login limit from `b65a241` and includes retry priority from `43073cc`. These entries supersede the original observations on overlap below. Keep the Windows worker paired at version 1.4. Leave the ten owner demos and their trading switches unchanged. No worker command, database migration or reinstallation is needed for these scheduling changes.
+
+1. Sign in as the owner. Open **Windows hosting → Windows terminal limits**. Confirm **10/10** in use, **1** concurrent check, no cleanup and a recent heartbeat. In **Account setup requests**, check that all ten are connected. Under **Accounts**, confirm verified demo logins and automation off between rechecks.
+2. In **Trades & reports**, check each account and the combined view over at least two complete rechecks per account. A new successful snapshot must follow each recheck. Reconcile funding separately from trading results. Check that report age remains below 120 seconds and no fresh position or order appears. A brief in-progress state should resolve. A repeated delay or failed check means hold the batch and review event times before increasing capacity.
+3. Compare host login start and finish events with the actual successful snapshot receipts. Count in-flight login leases, excluding expired leases. Measure report age from the previous broker observation through the next receipt. A stale report can occur even if the HTTP request itself was fast. Review Windows Task Manager for sustained CPU pressure and memory growth during the same period.
+
+**Isolated regression run** · In VS Code open `trade_ai`, select `web\.venv\Scripts\python.exe` and open a PowerShell terminal at the repository root. This machine has the existing isolated PostgreSQL cluster on loopback port 55438. Check its status first. Start only if stopped and stop only if you started it for the run. The test runner uses disposable databases.
+
+```powershell
+.\web\.venv\Scripts\python.exe web/scripts/local_postgres.py status --bin E:\Software\PostgreSQL18\bin
+.\web\.venv\Scripts\python.exe web/scripts/local_postgres.py start --bin E:\Software\PostgreSQL18\bin
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py operations.test_remote_hosts operations.test_enrollment operations.test_existing_enrollment operations.test_host_setup operations.test_fleet operations.test_host_transfer operations.test_account_auto_recovery operations.test_managed_host_recovery worker_gateway reporting --parallel 3
+.\web\.venv\Scripts\python.exe web/scripts/local_postgres.py stop --bin E:\Software\PostgreSQL18\bin
+```
+
+Expect `OK` after 421 tests at this revision. A connection error means first check the local cluster status. If a second concurrent claim returns `VERIFY` with a one-check host, the host limit is broken. If login checks never resume, inspect the retry and report deferral deadlines.
+
 ## 16 December · Phase 3 · Batch of four additional owner demos
 
-1. **This batch is full at 10/10.** Leave automation off, skip account creation and check the status in **Windows hosting → Windows terminal limits**. Keep the existing worker paired. The concurrent checks setting shows one, but the remote worker can overlap verification tasks.
+1. **This batch is full at 10/10.** Leave automation off, skip account creation and check the status in **Windows hosting → Windows terminal limits**. Keep the existing worker paired. Earlier versions allowed overlapping login checks. Follow the updated checks above.
 2. For a future repeat with free slots, use [Accounts](https://tradehum.com/accounts/) and select **Add account → Exness → Demo** for each demo. Use a distinct login, its exact server and trading password. Count pending and assigned demos toward the ten-account target. Save each once.
 3. Expect ten verified logins and fresh reports for each. Pause if checks repeatedly fail, CPU stays high or report ages exceed two minutes. Stop further submissions first. Reducing the ceiling does not remove running terminals. To reduce actual load, identify the test accounts to retire, verify cleanup and then lower the ceiling within the supported occupancy range.
 

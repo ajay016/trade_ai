@@ -1,8 +1,15 @@
+## 16 December · Phases 3 and 8.6g · Ten-demo gateway retest
+
+- [x] Enforce one outstanding remote login check on the current host, protect due broker reports and reserve a bounded retry opportunity. Reproduced contention locally and passed all 421 targeted regressions.
+- [x] Deploy the two gateway changes and verify the existing ten Windows demo terminals through at least two checks each. The 12-minute acceptance window had 21 successful rechecks, zero overlaps, 114 reconciled snapshots and no report interval above 120 seconds.
+- [x] Pass 1,000 server-side report, snapshot and CSV checks plus all 1,023 nonempty selections. See the [handoff](current_project_handoff.md) for the separate intermediate failure, timings and limits.
+- [ ] Hold at 10/10. Observe a longer run before an incremental test at 12. Track transient Windows failures, CPU burst duration, report ages and actual account health. Trading, order attribution under load and maximum sustainable capacity remain untested.
+
 ## 16 December · Phase 3 · Batch test target of ten demos
 
 - [x] Verify the seventh read-only demo, increase the terminal limit to ten with one concurrent check and confirm fresh reports on all seven existing demos.
 - [x] Verify ten distinct assignments and Windows processes, report completeness, CPU recovery, memory and gateway health during the short batch test. All 150 mixed server-side report reads passed at ten.
-- [ ] Hold at ten read-only demos. Investigate intervals above 120 seconds during login verification and remote checks overlapping despite the setting of one. Verify longer-term stability before another increase. This run excludes trade execution.
+- [x] Investigate report delays and overlapping login checks. See the ten-demo gateway retest above for the fixes and the remaining longer-term observation.
 
 ## 16 December · Phase 3 and 8.6g · Six-demo load and recovery
 
