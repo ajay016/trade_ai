@@ -1,3 +1,8 @@
+## 16 December · Phase 3 · Telegram sign-in
+
+- [x] Verify source settings locations, correct Linux interpreter selection and test the scoped environment and owner browser flow.
+- [ ] Verify the separate production session, reviewed broker settings and channel delivery before demo acceptance. Keep payment testing in sandbox. Configuration and read-only reporting do not demonstrate trading performance.
+
 ## 16 December · Phase 3 · Activation gates and optional Bitcoin
 
 - [x] Distinguish verified login, execution settings and approved policy. Verify three assignments after demo deletion. Add opt-in native BTC for USD invoices and test locally.

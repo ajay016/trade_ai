@@ -1,3 +1,18 @@
+## 16 December · Phase 3 · Owner Telegram connection
+
+**Local PC** — From the repository root in PowerShell, use the running local web container and the project's existing isolated PostgreSQL test cluster. These checks use fixtures. The browser test simulates Telegram responses. Expect 3 and 52 tests respectively with `OK`.
+
+```powershell
+docker compose exec -T web python -B web/manage.py test operations.test_linux_collector --noinput -v 2
+web\.venv\Scripts\python.exe web/scripts/local_postgres.py start --bin E:\Software\PostgreSQL18\bin
+web\.venv\Scripts\python.exe web/scripts/test_product.py portal.test_browser.TemplateBrowserTests.test_owner_telegram_login_through_panel operations.test_account_configuration operations.test_fallback_service operations.test_fallback_api --parallel 1 -v 1
+web\.venv\Scripts\python.exe web/scripts/local_postgres.py stop --bin E:\Software\PostgreSQL18\bin
+```
+
+**Live server** — The [owner Telegram connection page](https://tradehum.com/controllers/telegram/) uses the active Linux interpreter for sign-in. The root `.env` supplies the five P2 fields on Windows. On Linux the sign-in child accepts only those five collector settings from the process or the dedicated collector file. A disconnected result is expected before a separate Telegram sign-in. A publisher additionally requires approved routes. From the web directory with the virtual environment active, `python manage.py product_publisher_setup --owner ajay` is the publisher preparation action and can issue a scoped key. It is not a status check.
+
+**Payment + email** — Leave NOWPayments in sandbox. Neither suite requires live payment or email keys.
+
 ## 16 December · Phase 3 · Automatic Windows process status
 
 In VS Code, open `trade_ai`, select `web\.venv\Scripts\python.exe` and open PowerShell at the repository root. The temporary test database name below separates these checks from the application database. Use local PostgreSQL with the project's test dependencies and Chromium installed.

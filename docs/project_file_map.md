@@ -1,3 +1,7 @@
+## 16 December · Phase 3 · Telegram process launch
+
+`web/operations/publisher_setup.py` owns interpreter selection and filtering of Telegram variables for two callers, `validate_collector` and `web/portal/telegram_login.py:run_step`. The single owner page in `web/portal/templates/portal/telegram_connection.html` shows the portable command. The local Windows publisher in `web/operations/managed_host.py` still supplies publisher settings dynamically. Linux's separate launcher is `deploy/central.py`. No schema, billing, approval, routing or customer screen changes. Regression coverage lives in `web/operations/test_linux_collector.py`, the portal browser journey and the account configuration suite. Actual Telegram login remains an external check.
+
 ## 16 December · Phase 3 · Windows process monitoring
 
 Two owner screens use `web/operations/host_setup.py::slot_inventory_rows`. The callers are `web/portal/hosting_overview.py::server_detail` and `web/portal/views.py::host_setup` (terminals only). Their GETs read state. Their CSRF-protected `refresh-processes` POSTs refresh only the current filtered page. `web/operations/server_health.py` shares one pending challenge per host and rechecks freshness under a host lock. Only complete, current observations covering the assignment can establish a closed remote process.

@@ -13,6 +13,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
+from dotenv import dotenv_values
 from worker_gateway.models import Worker, Credential
 from worker_gateway.security import issue_key
 from .account_supervisor import private_env
@@ -21,18 +22,31 @@ from .models import AccountConfiguration, InterpretationBinding, LiveSignalRoute
 from .services import _root
 
 
+COLLECTOR_SETTINGS = Path('/etc/tradehum/collector.env')
+TELEGRAM_FIELDS = ('P2_API_ID', 'P2_API_HASH', 'P2_CHANNELS', 'P2_RETENTION_DAYS', 'P2_TERMS_REVIEWED_ON')
+
+
+def telegram_process():
+    """Run the Telegram client with just its own application and channel settings."""
+    env = private_env()
+    if os.name == 'nt':
+        return str(settings.BASE_DIR.parent / 'venv/Scripts/python.exe'), env
+    # Linux uses the web virtualenv. An installed collector can have publisher
+    # keys too. Never pass those, or the Django environment, to a login step.
+    values = dotenv_values(COLLECTOR_SETTINGS, interpolate=False) if COLLECTOR_SETTINGS.is_file() else {}
+    for name in TELEGRAM_FIELDS:
+        value = os.environ.get(name, values.get(name))
+        if value is not None:
+            env[name] = value
+    return sys.executable, env
+
+
 def validate_collector(mapping, origin, key_id):
     root=settings.BASE_DIR.parent
     with TemporaryDirectory() as folder:
         routes=Path(folder)/'routes.json'
         routes.write_text(json.dumps(mapping),encoding='utf8')
-        interpreter = str(root/'venv/Scripts/python.exe') if os.name == 'nt' else sys.executable
-        env = private_env()
-        if os.name != 'nt':
-            env['PYTHONPATH'] = str(root/'src')
-            for key in ('P2_API_ID', 'P2_API_HASH', 'P2_CHANNELS', 'P2_RETENTION_DAYS', 'P2_TERMS_REVIEWED_ON'):
-                if key in os.environ:
-                    env[key] = os.environ[key]
+        interpreter, env = telegram_process()
         command=[interpreter,'-m','trading_app.services.p2_product_collector',
                  'validate','--routes',str(routes),'--origin',origin,'--key-id',str(key_id)]
         try:

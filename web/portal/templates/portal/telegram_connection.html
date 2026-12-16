@@ -10,7 +10,7 @@
 {% for message in messages %}<p role="{% if message.level >= 40 %}alert{% else %}status{% endif %}">{{ message }}</p>{% endfor %}
 <p data-publisher-result aria-live="polite"></p>
 <form method="post" data-publisher-prepare>{% csrf_token %}<button class="primary" name="action" value="prepare_publisher">Prepare publisher transport</button></form>
-<details><summary>Equivalent server command</summary><pre>.\web\.venv\Scripts\python.exe web/manage.py product_publisher_setup --owner {{ request.user.username }}</pre></details></section>
+<details><summary>Equivalent server command</summary><p>From the web folder with the project virtual environment active</p><pre>python manage.py product_publisher_setup --owner {{ request.user.username }}</pre></details></section>
 <script defer src="{% static 'portal/telegram_connection.js' %}?v=2"></script>
 </main></div>
 {% endblock %}

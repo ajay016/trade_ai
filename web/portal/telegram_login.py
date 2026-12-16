@@ -12,7 +12,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import sensitive_post_parameters, sensitive_variables
 from django.views.decorators.http import require_http_methods
 
-from operations.account_supervisor import private_env
+from operations.publisher_setup import telegram_process
 from .views import allowed
 
 
@@ -41,10 +41,11 @@ MESSAGES = {
 def run_step(action, flow, value):
     root = settings.BASE_DIR.parent
     try:
+        interpreter, env = telegram_process()
         result = subprocess.run(
-            [str(root / "venv/Scripts/python.exe"), "-m", "trading_app.services.product_telegram_login"],
+            [interpreter, "-m", "trading_app.services.product_telegram_login"],
             input=json.dumps({"action": action, "flow": flow, "value": value}).encode(),
-            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, cwd=root, env=private_env(),
+            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, cwd=root, env=env,
             timeout=45, check=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
         status = json.loads(result.stdout)["status"]

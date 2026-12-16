@@ -1,3 +1,11 @@
+## 16 December · Phase 3 · Telegram sign-in and configuration audit
+
+**Local PC** — The five Telegram application and source fields are in the repository root `.env`. Django reads `web/.env`. The Windows publisher derives its own route file, gateway address and publisher credential from approved settings. The Linux sign-in launcher now uses the active interpreter and shares the publisher validator's five-field allowlist. Three Docker tests and 52 isolated PostgreSQL tests passed, including the mocked Telegram browser journey. The test cluster was stopped.
+
+**Live server** — Before the code rollout the sign-in page referenced an absent Windows executable. Both web environments were grouped without changing any effective value. The last live file had grants enabled on disk but the running processes had not picked up the edit. Gateway signal intake was enabled in the running processes. There were no approved presets, active routes or automation. A synthetic AI proposal timed out once then passed on retry. AI execution was not enabled. The Linux host's public gateway path returned HTTP 403 while the loopback TLS probe reached the application. A real Telegram login, publisher authorization, delivery and execution acceptance remain outstanding.
+
+**Payment + email** — Sandbox retained. No credential values changed, payment made, customer alert sent or order submitted. Production checkout is deferred by the owner.
+
 ## 16 December · Phase 3 · Read-only operation and merchant preparation
 
 The activation failure was a platform configuration gate. The web process had native grants off. The dedicated gateway had both native grants and live signals off. There were no broker presets, signal streams, routes or running requests. The old Windows-specific exception went through the generic infrastructure filter. Keep real execution disabled. A connected, reporting account is not evidence of order readiness. Owner review of the trading policy and feed is outstanding.
