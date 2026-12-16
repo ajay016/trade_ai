@@ -307,12 +307,24 @@ def _claim_with_reason(actor, account_id, *, activation=False, remote=False):
         # and the new lease in that transaction, including for older agents.
         in_progress = BrokerEnrollment.objects.filter(
             host_id=row.host_id, token__isnull=False, lease_until__gt=now)
-        if in_progress.count() >= row.host.concurrency:
+        free_checks = row.host.concurrency - in_progress.count()
+        if free_checks <= 0:
             return None, 'Your login is queued for verification.'
         if not existing and login_verified(worker.account, row):
             from reporting.remote import report_before_recheck
+            from .deletion_check import pending as pending_deletions
+            from .remote_hosts import assigned
             if report_before_recheck(row, now):
                 return None, 'Your login will be verified automatically.'
+            # A failed recheck suspends reporting until a successful retry.
+            # Protect its next polling turn, including the short initial backoff.
+            # An absent observer must not hold up the host indefinitely.
+            retries = assigned(row.host).filter(
+                code__in=TRANSIENT, verified_at__isnull=False, token__isnull=True,
+                next_attempt_at__range=(now - timedelta(seconds=45), now + timedelta(seconds=15)),
+            ).exclude(pk__in=pending_deletions().values('account_id'))
+            if retries.count() >= free_checks:
+                return None, 'Your login is queued for verification.'
     target = prep.slot.terminal_path if remote else safe_path(prep.slot.terminal_path if existing else account_path(row.host_id, account_id))
     if (str(target).casefold() != prep.slot.terminal_path or prep.slot.host_id != row.host_id or
         worker.slot_id not in (None, prep.slot_id) or prep.slot.fingerprint != worker.account.enrollment_fingerprint):

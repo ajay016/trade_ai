@@ -36,6 +36,42 @@ class RemoteClaimTests(PreparationFixtures, TransactionTestCase):
         body = json.dumps(dict(action='credentials', account=str(account.pk))).encode()
         return sync(self.h.pk, self.worker, body)
 
+    def finish_check(self, account, status='DEMO_LOGIN_VERIFIED'):
+        job = self.claim(account)
+        self.assertEqual(job['status'], 'VERIFY')
+        result = dict(status=status, orders_sent=0, snapshot=dict(positions=0, pending=0))
+        sync(self.h.pk, self.worker, json.dumps(dict(action='observation', account=job['account'],
+            version=job['version'], token=job['token'], result=result)).encode())
+
+    def interrupt_recheck(self):
+        for account in (self.a, self.b):
+            self.finish_check(account)
+        BrokerEnrollment.objects.filter(pk__in=[self.a.pk, self.b.pk]).update(next_attempt_at=timezone.now())
+        self.finish_check(self.a, 'ENROLLMENT_CHECK_FAILED')
+        self.assertEqual(BrokerEnrollment.objects.get(pk=self.a.pk).code, 'ENROLLMENT_CHECK_FAILED')
+
+    def test_periodic_verification_leaves_a_turn_for_a_transient_retry(self):
+        self.interrupt_recheck()
+        self.assertEqual(self.claim(self.a), {'status':'IDLE'})  # Backoff is still mandatory.
+        self.assertEqual(self.claim(self.b), {'status':'IDLE'})
+        BrokerEnrollment.objects.filter(pk=self.a.pk).update(next_attempt_at=timezone.now()-timedelta(seconds=2))
+        self.assertEqual(self.claim(self.b), {'status':'IDLE'})
+        self.finish_check(self.a)
+        self.assertEqual(self.claim(self.b)['status'], 'VERIFY')
+
+    def test_missing_retry_does_not_block_other_accounts_indefinitely(self):
+        self.interrupt_recheck()
+        BrokerEnrollment.objects.filter(pk=self.a.pk).update(next_attempt_at=timezone.now()-timedelta(minutes=1))
+        self.assertEqual(self.claim(self.b)['status'], 'VERIFY')
+
+    def test_retry_leaves_spare_capacity_for_routine_checks(self):
+        self.interrupt_recheck()
+        self.h.concurrency = 2
+        self.h.save(update_fields=['concurrency'])
+        self.assertEqual(self.claim(self.b)['status'], 'VERIFY')
+        BrokerEnrollment.objects.filter(pk=self.a.pk).update(next_attempt_at=timezone.now())
+        self.assertEqual(self.claim(self.a)['status'], 'VERIFY')
+
     def test_simultaneous_requests_share_one_host_budget_and_release_after_finish(self):
         from concurrent.futures import ThreadPoolExecutor
         from threading import Barrier
