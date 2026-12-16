@@ -133,9 +133,10 @@ def check_destination(agent,account,terminal,ticket,binding):
     prepare_file(terminal,Path(agent.data['template']),probe['sha256'])
     probe['protected_secret']=base64.b64encode(seal(probe.pop('credentials'),account,probe['host'],probe['version'])).decode()
     probe.update(recovery=True,existing_observer=False,workspace=manifest['workspace'])
-    result=subprocess.run([sys.executable,'-m','operations.trading_terminal_probe'],input=json.dumps(probe),
+    result=subprocess.run([sys.executable,'-m','operations.trading_terminal_probe','--account',account],input=json.dumps(probe),
         text=True,capture_output=True,check=True,timeout=110,creationflags=subprocess.CREATE_NO_WINDOW)
-    if json.loads(result.stdout).get('code')!='ACCOUNT_TERMINAL_TRADING_READY':
+    from .worker_diagnostics import terminal_failure
+    if terminal_failure(result):
         raise ValueError('TRANSFER_BROKER_VERIFICATION_FAILED')
     path=ticket/'manifest.json'
     path.write_text(json.dumps(manifest),encoding='utf-8')
@@ -143,8 +144,8 @@ def check_destination(agent,account,terminal,ticket,binding):
     secrets=dict(identity=binding['identity'],identity_proof=binding['proof'],transport='0'*64)
     if 'ledger_secret' in binding:
         secrets['ledger_secret']=binding['ledger_secret']
-    result=subprocess.run([sys.executable,'-m','trading_app.services.p2_account_worker','reconcile',
-        '--config',str(path),'--secrets-stdin'],input=json.dumps(secrets),text=True,capture_output=True,
+    result=subprocess.run([sys.executable,'-m','operations.terminal_worker','reconcile',
+        '--account',account,'--transfer',str(UUID(ticket.name))],input=json.dumps(secrets),text=True,capture_output=True,
         check=True,timeout=90,creationflags=subprocess.CREATE_NO_WINDOW)
     if len(result.stdout)>32768:
         raise ValueError('TRANSFER_RECONCILIATION_TOO_LARGE')

@@ -42,6 +42,7 @@ class RemoteClaimTests(PreparationFixtures, TransactionTestCase):
         result = dict(status=status, orders_sent=0, snapshot=dict(positions=0, pending=0))
         sync(self.h.pk, self.worker, json.dumps(dict(action='observation', account=job['account'],
             version=job['version'], token=job['token'], result=result)).encode())
+        return job
 
     def interrupt_recheck(self):
         for account in (self.a, self.b):
@@ -58,6 +59,71 @@ class RemoteClaimTests(PreparationFixtures, TransactionTestCase):
         self.assertEqual(self.claim(self.b), {'status':'IDLE'})
         self.finish_check(self.a)
         self.assertEqual(self.claim(self.b)['status'], 'VERIFY')
+
+    def test_only_verified_dedicated_slots_can_restore_a_saved_login(self):
+        self.assertNotIn('restore_verified_login', self.finish_check(self.a))
+        BrokerEnrollment.objects.filter(pk=self.a.pk).update(next_attempt_at=timezone.now())
+        self.assertIs(self.claim(self.a)['restore_verified_login'],True)
+
+    def test_paired_activity_requires_current_lease_revision_and_publisher(self):
+        from unittest.mock import patch
+        from .models import RuntimeControlEvent
+        from .account_activity import activities
+        from .remote_runtime import record_runtime
+        from .services import acquire_lease
+        from worker_gateway.models import Worker
+        self.finish_check(self.a)
+        agent=Worker.objects.create(host_agent_id=self.worker,label='runtime')
+        agent.accounts.add(self.a)
+        now=timezone.now()
+        lease=acquire_lease(self.a,agent.pk,at=now)
+        control=AccountRuntimeControl.objects.create(account=self.a,desired='running',revision=5)
+        RuntimeControlEvent.objects.create(account=self.a,actor=self.root,action='resume',
+                                           request_id=uuid4(),revision=5,source='web',reason='test')
+        account=str(self.a.pk)
+        observed=dict(account_id=account,epoch=lease.epoch,state='RUNNING',heartbeat_at=now.isoformat())
+        for invalid in (dict(epoch=True),dict(epoch=lease.epoch+1),dict(account_id=str(self.b.pk)),
+                        dict(heartbeat_at=(now-timedelta(seconds=46)).isoformat()),dict(secret='private')):
+            record_runtime(self.a.pk,self.worker,5,{**observed,**invalid},now)
+        record_runtime(self.a.pk,uuid4(),5,observed,now)
+        lease.refresh_from_db()
+        self.assertIsNone(lease.remote_status)
+        expires=lease.expires_at
+        record_runtime(self.a.pk,self.worker,5,observed,now)
+        lease.refresh_from_db()
+        self.assertEqual(lease.remote_status,dict(observed,revision=5))
+        self.assertEqual(lease.expires_at,expires)
+        publisher=dict(state='COLLECTING',heartbeat_at=now.isoformat(),routes={'chat':1})
+        with patch('operations.account_activity.read_private',return_value=publisher), \
+                patch('operations.publisher_setup.reviewed_routes',return_value=({}, {self.a.pk:{1}},set(),[])):
+            def status():
+                return activities([self.a],include_access=False)[account]
+            self.assertTrue(status()['execution_connected'])
+            self.assertFalse(status()['resume_pending'])
+            publisher['routes']={}
+            self.assertEqual(status()['state'],'Waiting for Telegram publisher')
+            publisher['routes']={'chat':1}
+            control.revision=6
+            control.save()
+            self.assertFalse(status()['execution_connected'])
+            lease.expires_at=now
+            lease.save()
+            self.assertIsNone(acquire_lease(self.a,agent.pk).remote_status)
+
+    def test_remote_failure_after_115s_is_recorded_instead_of_reclaimed(self):
+        from unittest.mock import patch
+        job = self.claim(self.a)
+        later = timezone.now() + timedelta(seconds=118)
+        with patch('django.utils.timezone.now', return_value=later):
+            row = BrokerEnrollment.objects.get(pk=self.a.pk)
+            self.assertGreater(row.lease_until, later)
+            sync(self.h.pk, self.worker, json.dumps(dict(action='observation', account=job['account'],
+                 version=job['version'], token=job['token'],
+                 result={'status':'ENROLLMENT_TIMEOUT','orders_sent':0})).encode())
+            row.refresh_from_db()
+            self.assertEqual(row.code,'ENROLLMENT_TIMEOUT')
+            self.assertIsNone(row.token)
+            self.assertGreater(row.next_attempt_at, later)
 
     def test_missing_retry_does_not_block_other_accounts_indefinitely(self):
         self.interrupt_recheck()

@@ -1,3 +1,9 @@
+## 17 December · Paired Windows activation
+
+- `web/operations/terminal_desktop.py`, `terminal_worker.py`, `trading_terminal_probe.py`, `transfer_agent.py` and `remote_agent.py` select the account desktop and verify the assigned manifest. `worker_diagnostics.py` and `account_configuration.py` preserve bounded failure codes for `web/portal/recovery_feedback.py`.
+- `web/operations/enrollment.py` and `enrollment_probe.py` handle remote login timeouts and scoped restart. `runtime_observation.py` limits telemetry. `remote_runtime.py`, `models.py`, migration 0046, `services.py` and `account_activity.py` bind observations to the active lease and revision. `automation.py` distinguishes paired recovery from local supervisor recovery.
+- `web/operations/readiness.py` and `management/commands/product_readiness.py` expose the owner diagnostic. `deploy/windows/publish.py` and `deploy/phase2/package_worker.py` build a private release in a separate staging area. See [checks and acceptance](paired_worker_recovery.md).
+
 ## 17 December · Phase 3 · Private configuration transfer
 
 `deploy/transfer_trading.py` connects Docker and PuTTY without an export file. `web/operations/management/commands/product_trading_transfer.py` handles the private command pipes. `web/operations/trading_transfer.py` validates the schema, compares active owner-reviewed sources, validates the matching host and Telegram configuration, and inserts only missing data. `automation.validate_broker_policy` retains the original offline worker checks for owner uploads and the transfer. `worker_release.apply_reviewed_preset` preserves an explicit server scope on a dedicated template for later hosts. Rule selection, risk limits and order handling are unchanged.

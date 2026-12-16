@@ -56,7 +56,7 @@ def acquire_lease(account, worker, *, at=None, seconds=30, purpose='runtime', cl
         lease.save(update_fields=["expires_at"])
         return lease
     epoch = lease.epoch + 1 if lease else 1
-    lease, _ = AccountLease.objects.update_or_create(account=account, defaults={"worker": worker, "epoch": epoch, "expires_at": now + timedelta(seconds=seconds), 'purpose':purpose, 'close_command_id':close_command})
+    lease, _ = AccountLease.objects.update_or_create(account=account, defaults={"worker": worker, "epoch": epoch, "expires_at": now + timedelta(seconds=seconds), 'purpose':purpose, 'close_command_id':close_command, 'remote_status':None})
     # A process can die after a submission but before persisting its result. Its
     # successor must reconcile, never automatically replay the unknown submission.
     for command in ExecutionCommand.objects.select_for_update().filter(account=account, state="dispatching"):

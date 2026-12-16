@@ -29,8 +29,16 @@ def connect(mt5, job, credentials, start, process_check):
         fresh=not (terminal.parent/'Config'/'accounts.dat').exists()
         if start is start_terminal:
             from operations.terminal_start_file import login_config
-            # Only a virgin, account-specific installation may receive blind startup credentials.
-            if fresh:
+            # A stopped, verified portable installation retains accounts.dat
+            # but no password. Reopen it with the same protected, scoped login.
+            restore = job.get('restore_verified_login') is True
+            if restore:
+                from operations.remote_agent import assigned_path
+                from types import SimpleNamespace
+                assigned_path(job['account'],terminal)
+                if not identity_matches(SimpleNamespace(server=job['server'],login=credentials['login']),job):
+                    raise ValueError('PORTABLE_LOGIN_TARGET_MISMATCH')
+            if fresh or restore:
                 with login_config(terminal,credentials,job['server'],'[Experts]'+CONFIG.split('[Experts]',1)[1]) as cfg:
                     process=start(terminal,dict(job,config=cfg.name))
                     with deferred_startup_update(process):
@@ -38,7 +46,7 @@ def connect(mt5, job, credentials, start, process_check):
                         # The supplied directory may already know this server.
                         # A background task must not depend on an interactive
                         # wizard just to prove a valid, exact broker login.
-                        result=attach(mt5,terminal,job,credentials,existing,fresh)
+                        result=attach(mt5,terminal,job,credentials,existing,True)
                         if result['status'] in ('MT5_CONNECTION_FAILED','MT5_DISCONNECTED') and process_check(terminal):
                             # The first IPC timeout can precede broker directory
                             # synchronization. Retry the same running executable

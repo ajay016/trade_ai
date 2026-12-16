@@ -36,6 +36,16 @@ def failure_code(error, fallback):
     return value if re.fullmatch(r'(?:P2|PRODUCT|ACCOUNT)_[A-Z0-9_]{1,55}',value) else fallback
 
 
+def require_check_status(result, expected):
+    """A failed probe carries no position journal. Only validate proof on success."""
+    from .worker_diagnostics import CHECK_FAILURES
+    status = result.get('status') if isinstance(result, dict) else None
+    if status != expected:
+        if isinstance(status, str) and status in CHECK_FAILURES:
+            raise ValidationError(status)
+        raise ValueError
+
+
 def runtime_root():
     path=Path(getattr(settings,'ACCOUNT_RUNTIME_ROOT',settings.BASE_DIR.parent/'data/product_platform/account_runtime'))
     if not path.is_absolute() or path.resolve()!=path.absolute():
@@ -181,7 +191,8 @@ def prepare(actor,account_id,configuration_id,*,runner=read_only_prepare):
     code='ACCOUNT_PREPARE_FAILED_CHECK_TERMINAL';result=None
     try:
         result=runner(value,secret)
-        if (result.get('status')!='ACCOUNT_PREPARED_NO_ORDERS' or result.get('account_id')!=str(account_id)
+        require_check_status(result, 'ACCOUNT_PREPARED_NO_ORDERS')
+        if (result.get('account_id')!=str(account_id)
             or result.get('settings_digest')!=value['settings_digest'] or type(result.get('orders_sent')) is not int
             or result['orders_sent']!=0 or len(result.get('account_key',''))!=64
             or any(c not in '0123456789abcdef' for c in result['account_key'])):raise ValueError
@@ -312,9 +323,9 @@ def reconcile(actor,account_id,configuration_id,*,runner=None,activate_terminal=
         else:
             result=(runner or (lambda value,secret:read_only_command('reconcile',value,secret)))(value,secret)
         from .recovery_evidence import validate_closes
+        require_check_status(result, 'ACCOUNT_RECONCILED_START_SEPARATELY')
         validate_closes(account_id,result)
-        if (result.get('status')!='ACCOUNT_RECONCILED_START_SEPARATELY'
-            or result.get('account_id')!=str(account_id) or result.get('settings_digest')!=value['settings_digest']
+        if (result.get('account_id')!=str(account_id) or result.get('settings_digest')!=value['settings_digest']
             or result.get('account_key')!=account_key or type(result.get('orders_sent')) is not int or result['orders_sent']!=0
             or any(type(result.get(k)) is not int or result[k]<0 for k in ('open_position_count','pending_order_count'))):
             raise ValueError
@@ -333,5 +344,5 @@ def reconcile(actor,account_id,configuration_id,*,runner=None,activate_terminal=
             # without arming orders. A saved PID alone never permits this update.
             AccountProcess.objects.filter(account=account).update(state='RECONCILED',
                 code=code,pid=None,observed_at=timezone.now())
-        row.save();ConfigurationEvent.objects.create(configuration=row,actor=actor,action='reconcile',code=code)
+        row.save();ConfigurationEvent.objects.create(configuration=row,actor=actor,action='reconcile',code=row.code)
         return row

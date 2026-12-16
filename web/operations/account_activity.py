@@ -13,7 +13,21 @@ def timestamp(value):
     except (ValueError,TypeError,OverflowError):return None
 
 
-def activities(accounts, *, viewer=None, include_access=True):
+def publisher_snapshot():
+    """Use the same collecting heartbeat and stream evidence in the UI and operator report."""
+    from django.conf import settings
+    path=settings.BASE_DIR.parent/'data/product_platform/telegram_collector/outbox.status.json'
+    try:publisher=read_private(path)
+    except ValidationError:publisher={}
+    stamp=timestamp(publisher.get('heartbeat_at'))
+    fresh=bool(stamp and timezone.is_aware(stamp) and timedelta(0)<=timezone.now()-stamp<timedelta(seconds=45))
+    healthy=fresh and publisher.get('state')=='COLLECTING' and isinstance(publisher.get('routes'),dict)
+    # Stream IDs are positive integers. Strings and booleans are not subscriptions.
+    published={value for value in publisher['routes'].values() if type(value) is int and value>0} if healthy else set()
+    return publisher, fresh, published
+
+
+def activities(accounts, *, viewer=None, include_access=True, publisher_status=None):
     accounts=list(accounts)
     keys=[a.pk for a in accounts]
     now=timezone.now()
@@ -23,34 +37,32 @@ def activities(accounts, *, viewer=None, include_access=True):
     controls = {key: (state, revision, resumed) for key, state, revision, resumed in
                 AccountRuntimeControl.objects.filter(pk__in=keys).annotate(resumed=Exists(current_resume))
                 .values_list('pk', 'desired', 'revision', 'resumed')}
-    leases=dict(AccountLease.objects.filter(account_id__in=keys,expires_at__gt=now).values_list('pk','epoch'))
+    leases={key:(epoch,status,paired) for key,epoch,status,paired in
+            AccountLease.objects.filter(account_id__in=keys,expires_at__gt=now).values_list(
+                'pk','epoch','remote_status','account__brokerenrollment__host__hostconnection__worker_id')}
     processes={p.account_id:p for p in AccountProcess.objects.filter(account_id__in=keys)}
     from django.db.models import Count
     deliveries=dict(LiveSignalDelivery.objects.filter(account_id__in=keys,state='done').values_list('account_id').annotate(n=Count('pk')))
-    from django.conf import settings
     from .publisher_setup import reviewed_routes
-    path=settings.BASE_DIR.parent/'data/product_platform/telegram_collector/outbox.status.json'
-    try:publisher=read_private(path)
-    except ValidationError:publisher={}
-    stamp=timestamp(publisher.get('heartbeat_at'))
-    publisher_read_at=timezone.now()
-    publisher_fresh=stamp and timezone.is_aware(stamp) and timedelta(0)<=publisher_read_at-stamp<timedelta(seconds=45)
-    healthy=publisher_fresh and publisher.get('state')=='COLLECTING' and isinstance(publisher.get('routes'),dict)
+    publisher,publisher_fresh,published=publisher_status or publisher_snapshot()
     try:_,routes,_,_=reviewed_routes(keys)
     except ValidationError:routes={}
-    # Collector routes and reviewed DB routes both use positive integer stream
-    # IDs. Do not treat arbitrary strings or booleans as a subscribed stream.
-    published={value for value in publisher['routes'].values() if type(value) is int and value>0} if healthy else set()
     results = {}
     for account in accounts:
         key = account.pk
         desired, revision, resumed = controls.get(key, ('stopped', 0, False))
         process = processes.get(key)
-        result = activity(account, now, desired == 'running', key in leases, process, deliveries.get(key, 0),
-                          routes.get(key, set()), published, desired_state=desired, expected_epoch=leases.get(key))
+        epoch, status, paired = leases.get(key, (None, None, None))
+        remote = None
+        if paired:
+            remote = status if isinstance(status,dict) and status.get('revision') == revision else {}
+        result = activity(account, now, desired == 'running', key in leases, None if paired else process, deliveries.get(key, 0),
+                          routes.get(key, set()), published, desired_state=desired, expected_epoch=epoch,
+                          remote=remote)
         # A blocked observation from the previous worker cannot settle the new request.
-        result['resume_pending'] = bool(desired == 'running' and resumed and
-            (not process or process.revision < revision or process.state in ('STARTING', 'STOPPING')))
+        awaiting = (not result['heartbeat_fresh'] if paired else
+                    not process or process.revision < revision or process.state in ('STARTING', 'STOPPING'))
+        result['resume_pending'] = bool(desired == 'running' and resumed and awaiting)
         if result['state'] == 'Waiting for Telegram publisher':
             result['message'] = 'Your account is connected. New signals are temporarily unavailable. We’ll reconnect automatically.'
             if publisher_fresh and publisher.get('state') == 'WAITING_FOR_GATEWAY':
@@ -80,13 +92,13 @@ def activities(accounts, *, viewer=None, include_access=True):
     return results
 
 
-def activity(account,now,desired,lease,proc,deliveries,routes,published,*,desired_state=None,expected_epoch=None):
+def activity(account,now,desired,lease,proc,deliveries,routes,published,*,desired_state=None,expected_epoch=None,remote=None):
     folder=runtime_root()/'workspaces'/str(account.pk)
     def saved(name):
         try:return read_private(folder/name)
         except ValidationError:return {}
-    runtime=saved('runtime.json')
-    report=saved('controller.json')
+    runtime=saved('runtime.json') if remote is None else remote
+    report=saved('controller.json') if remote is None else {}
     heartbeat=timestamp(runtime.get('heartbeat_at'))
     # The worker may publish between the request's initial clock sample and this
     # file read. Compare with the read completion time, not the earlier request
@@ -97,7 +109,8 @@ def activity(account,now,desired,lease,proc,deliveries,routes,published,*,desire
         fresh=fresh and runtime.get('account_id')==str(account.pk) and type(runtime.get('epoch')) is int and runtime['epoch']==expected_epoch
     if desired_state=='close_only':state='Closing positions only'
     elif not desired:state='Disabled'
-    elif report.get('execution_paused') and fresh:state='Execution paused'
+    elif fresh and (report.get('execution_paused') or runtime.get('state')=='EXECUTION_PAUSED'):state='Execution paused'
+    elif fresh and remote is not None and runtime.get('state') in ('FAILED','STOPPED'):state='Needs attention'
     elif proc and proc.state in ('BLOCKED','ORPHANED','EXITED'):state='Needs attention'
     elif proc and proc.state=='RECOVERING':state='Recovering connection'
     elif proc and proc.state=='RECOVER_WAIT':

@@ -93,6 +93,30 @@ class RuntimeControlTests(NativeAuthorizationFixtures,TestCase):
             self.assertIn('already requested',resume_automation(self.user,self.a.pk,uuid4()))
         self.assertEqual(RuntimeControlEvent.objects.get().action,'resume')
 
+    @override_settings(WORKER_GATEWAY_ENABLED=True)
+    def test_paired_resume_uses_authenticated_host_instead_of_local_supervisor_files(self):
+        from unittest.mock import patch
+        from types import SimpleNamespace
+        from worker_gateway.models import Worker,HostConnection
+        from .automation import resume_automation
+        host=self.approval.slot.host
+        agent=Worker.objects.create(label='paired')
+        HostConnection.objects.create(host=host,worker=agent)
+        preset=SimpleNamespace(template=SimpleNamespace(host=host),actor=self.root)
+        AccountLease.objects.filter(pk=self.a.pk).update(expires_at=self.now)
+        with patch('operations.automation.preset_for',return_value=preset), \
+                patch('operations.managed_host.observed') as local:
+            agent.active=False
+            agent.save()
+            with self.assertRaisesMessage(ValidationError,'Recovery is temporarily unavailable'):
+                resume_automation(self.user,self.a.pk,uuid4())
+            agent.active=True
+            agent.save()
+            self.assertIn('Resume requested',resume_automation(self.user,self.a.pk,uuid4()))
+            self.assertIn('already requested',resume_automation(self.user,self.a.pk,uuid4()))
+            local.assert_not_called()
+        self.assertEqual(RuntimeControlEvent.objects.get().action,'resume')
+
     def test_resume_remains_pending_until_host_observes_new_revision(self):
         from .account_activity import activities
         from .models import AccountProcess

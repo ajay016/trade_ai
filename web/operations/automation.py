@@ -236,13 +236,22 @@ def _resume_locked(actor, account_id, request_id, *, source, reason='Resume requ
     if not AccountRuntimeControl.objects.filter(account=account,desired='running').exists():
         raise ValidationError('Choose Activate trading first. This account is currently disabled.')
     enrollment.require_verified_enrollment(account)
-    if not AccountProcess.objects.filter(account=account).exists():
+    from .remote_runtime import connection
+    paired = connection(account.pk)
+    if not paired and not AccountProcess.objects.filter(account=account).exists():
         raise ValidationError('Activation is still in progress. Your trading status will update automatically.')
     require_execution_services()
     preset=preset_for(account)
     ensure_host(preset.template.host,preset.actor)
     from .managed_host import observed
-    if observed(preset.template.host.pk).get('account_resume_supported') is not True:
+    if paired:
+        # A paired agent sees the committed revision through signed work polls.
+        # It never creates a native supervisor file or AccountProcess on Linux.
+        supported = (paired.host_id == preset.template.host.pk and paired.worker_id
+                     and paired.worker.active and preset.template.host.enabled)
+    else:
+        supported = observed(preset.template.host.pk).get('account_resume_supported') is True
+    if not supported:
         raise ValidationError('Recovery is temporarily unavailable. Please contact support.')
     status=activities([account])[str(account.pk)]
     if status.get('resume_pending'):

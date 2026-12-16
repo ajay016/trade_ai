@@ -590,6 +590,21 @@ class ConnectionProbeTests(SimpleTestCase):
                 patch.object(probe,'wait_config'):
             return probe.connect(self.mt5,self.job,{'login':'123','password':'fixture'},starter,self.running)
 
+    def test_stopped_verified_profile_can_restore_only_the_bound_login(self):
+        self.job.update(restore_verified_login=True, account='fixture')
+        with patch.object(Path,'exists',return_value=True), patch('operations.remote_agent.assigned_path') as assigned:
+            self.assertEqual(self.fresh_start()['status'],'DEMO_LOGIN_VERIFIED')
+            assigned.assert_called_once_with('fixture',self.path)
+            self.assertEqual(self.mt5.initialize.call_args.kwargs['login'],123)
+            self.mt5.initialize.reset_mock()
+            self.job['fingerprint']='different'
+            with self.assertRaisesRegex(ValueError,'PORTABLE_LOGIN_TARGET_MISMATCH'):
+                self.fresh_start()
+            self.mt5.initialize.assert_not_called()
+            self.job['existing_observer']=True
+            self.assertEqual(self.fresh_start()['status'],'MT5_CONNECTION_FAILED')
+            self.mt5.initialize.assert_not_called()
+
     def test_no_wizard_dependency_for_known_server_or_rejected_password(self):
         self.job['discover_server']=True
         with patch('operations.mt5_directory.discover') as wizard:

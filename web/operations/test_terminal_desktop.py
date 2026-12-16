@@ -28,7 +28,7 @@ assert sys.argv[-1]=='--desktop-child'
 d.start_probe(target,'verify',child=True)
 print(json.dumps([d.current_name(),sys.stdin.read(),sys.argv]))
 """
-            for module in ('remote_agent.py','enrollment_probe.py'):
+            for module in ('remote_agent.py','enrollment_probe.py','trading_terminal_probe.py','terminal_worker.py'):
                 (ops / module).write_text(helper)
             driver = """
 import sys
@@ -44,7 +44,7 @@ assert d.current_name()==d.name_for(other)
 d.start_probe(target,sys.argv[3])
 raise AssertionError('Did not start a probe')
 """
-            for action in ('observe','report','verify'):
+            for action in ('observe','report','verify','activate','prepare','reconcile'):
                 with self.subTest(action=action):
                     key, marker = uuid4().hex, uuid4().hex
                     result = subprocess.run([sys.executable,'-B','-c',driver,key,uuid4().hex,action],

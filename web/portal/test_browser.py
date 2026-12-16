@@ -533,9 +533,11 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         expect(self.page.locator('[data-name-match]')).to_contain_text('Name matches')
         expect(self.page.get_by_role('button', name='Permanently delete account')).to_be_enabled()
 
+    @override_settings(WORKER_GATEWAY_ENABLED=True, NATIVE_GRANTS_ENABLED=True, LIVE_SIGNALS_ENABLED=True)
     def test_remote_lookup_failure_and_success_refresh_without_activation(self):
         from operations.fleet import register_host
-        from operations.models import BrokerEnrollment
+        from operations.models import (AccountRuntimeControl, BrokerAutomationPreset, BrokerEnrollment,
+                                       BrokerTerminalTemplate, TerminalPreparation, TerminalSlot)
         from worker_gateway.models import HostConnection, Worker
         def seed():
             host=register_host('pc2','mt5_readonly',1,1)
@@ -544,10 +546,16 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
             HostConnection.objects.create(host=host,worker=Worker.objects.create(label=host.name))
             account=TradingAccount.objects.create(owner=self.owner,label='Remote real',environment='live',
                 broker='Exness',server='Exness-MT5Real24',masked_login='***1234')
+            template=BrokerTerminalTemplate.objects.create(host=host,broker='exness',actor=self.owner,
+                                                           size=100,sha256='a'*64)
+            slot=TerminalSlot.objects.create(host=host,name='remote',terminal_path='C:/fixture/terminal64.exe',
+                                             broker=account.broker,server=account.server)
+            TerminalPreparation.objects.create(account=account,template=template,slot=slot,
+                actor=self.owner,code='PREPARED_AWAITING_VERIFIED_LOGIN')
             BrokerEnrollment.objects.create(account=account,host=host,protected_secret=b'fixture',
                 failures=3,next_attempt_at=timezone.now()+timedelta(minutes=3),code='PORTABLE_DIRECTORY_UNAVAILABLE')
-            return account.pk
-        pk=self.db(seed)
+            return account.pk, template.pk, account.server.lower()
+        pk,template_id,server=self.db(seed)
         self.login('owner')
         self.go('/accounts/')
         card=self.page.locator('.broker-card').filter(has_text='Remote real')
@@ -560,13 +568,25 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
             expect(card.locator('[data-account-health]')).to_be_hidden()
             expect(button).to_be_disabled()
             self.assertTrue(card.evaluate('el=>el.scrollWidth<=el.clientWidth+1'))
-        self.db(lambda:BrokerEnrollment.objects.filter(pk=pk).update(code='LIVE_LOGIN_VERIFIED',
-                verified_at=timezone.now(),failures=0,next_attempt_at=None))
+        # A verified login clears the lookup error, independently of activation prerequisites.
+        with self.settings(NATIVE_GRANTS_ENABLED=False):
+            self.db(lambda:BrokerEnrollment.objects.filter(pk=pk).update(code='LIVE_LOGIN_VERIFIED',
+                    verified_at=timezone.now(),failures=0,next_attempt_at=None))
+            self.page.evaluate('refreshAutomationCards()')
+            expect(card.locator('[data-login-status]')).to_have_text('Real MT5 login verified')
+            expect(card.locator('[data-access-title]')).to_have_text('Trading activation is disabled')
+            expect(button).to_be_disabled()
+        self.page.evaluate('refreshAutomationCards()')
+        expect(card.locator('[data-access-title]')).to_have_text('Trading setup is incomplete')
+        expect(button).to_be_disabled()
+        self.db(lambda:BrokerAutomationPreset.objects.create(template_id=template_id,actor=self.owner,
+                                                              server=server,policy={}))
         self.page.evaluate('refreshAutomationCards()')
         expect(card.locator('[data-login-status]')).to_have_text('Real MT5 login verified')
         expect(card.locator('[data-account-access]')).to_be_hidden()
         expect(card.get_by_text('Automation is off',exact=True)).to_be_visible()
         expect(button).to_be_enabled()
+        self.assertFalse(self.db(lambda:AccountRuntimeControl.objects.filter(account_id=pk,desired='running').exists()))
 
     def test_smaller_package_account_preferences_across_pages(self):
         from billing.models import PackageChange

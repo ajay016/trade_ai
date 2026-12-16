@@ -1,3 +1,7 @@
+## 17 December · Paired activation and runtime status
+
+Start with the [1.5 upgrade and verification steps](paired_worker_recovery.md). From the Linux web directory with the project environment active, `python manage.py product_readiness --trading --owner OWNER` reports the current collector prerequisites, runtime counts and payment environment without creating credentials, starting accounts or submitting orders. Substitute the active owner username. Rerun after a worker upgrade and after demo activation. A healthy website or verified login alone is insufficient.
+
 ## 17 December · Phase 3 · Transfer trading settings
 
 **Local PC** — Open the repository folder in VS Code, choose the repository's `venv\Scripts\python.exe`, and use PowerShell at its root. The usual Docker Compose web container must be running. This one-time operator tool reads the same reviewed broker settings as the owner panel and the five P2 fields in the local root `.env`. A local check never connects to the VPS.

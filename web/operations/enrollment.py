@@ -329,7 +329,11 @@ def _claim_with_reason(actor, account_id, *, activation=False, remote=False):
     if (str(target).casefold() != prep.slot.terminal_path or prep.slot.host_id != row.host_id or
         worker.slot_id not in (None, prep.slot_id) or prep.slot.fingerprint != worker.account.enrollment_fingerprint):
         raise ValidationError('Managed terminal identity or location changed')
-    row.token, row.lease_until = uuid.uuid4(), now+timedelta(seconds=135 if prep.template.broker=='*' else 90)
+    # The remote agent allows 115 seconds for the probe, plus file verification
+    # and the signed round trip. Expiring at 90s discarded legitimate failures
+    # and immediately repeated the same check without recording a backoff.
+    seconds = 150 if remote else (135 if prep.template.broker=='*' else 90)
+    row.token, row.lease_until = uuid.uuid4(), now+timedelta(seconds=seconds)
     row.code = 'LIVE_LOGIN_CHECKING' if worker.account.environment == 'live' else 'DEMO_LOGIN_CHECKING'
     row.save()
     # Block observer claims during the login check, including recovery after an
@@ -345,10 +349,14 @@ def _claim_with_reason(actor, account_id, *, activation=False, remote=False):
             code__in=('LIVE_LOGIN_VERIFIED', 'DEMO_LOGIN_VERIFIED')).exists())
     update = {}
     if not existing and row.verified_at and worker.slot_id == prep.slot_id:
+        if remote and prep.slot.enabled and prep.slot.fingerprint == worker.account.identity_fingerprint:
+            # Only this verified, dedicated installation may restore the same
+            # login after a cold stop. Never apply this to user-owned terminals.
+            update['restore_verified_login'] = True
         from .terminal_activation import accepts_vendor_update
         from .provisioning import template_path
         if accepts_vendor_update(account_id):
-            update = {'accept_vendor_update': True} if remote else {'update_reference': str(template_path(prep.template))}
+            update.update({'accept_vendor_update': True} if remote else {'update_reference': str(template_path(prep.template))})
     return dict(account=str(account_id), host=str(row.host_id), version=str(row.version), token=str(row.token),
                 initial_login=initial_login,
                 terminal_path=str(target), existing_observer=existing, discover_server=not existing and prep.template.broker=='*', sha256=prep.template.sha256, broker=worker.account.broker,

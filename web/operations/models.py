@@ -37,6 +37,8 @@ class AccountLease(models.Model):
     epoch = models.PositiveBigIntegerField(default=1)
     expires_at = models.DateTimeField()
     purpose = models.CharField(max_length=12, default='runtime')
+    # Display evidence only. It never extends a lease or grants permission.
+    remote_status = models.JSONField(null=True, blank=True)
     close_command = models.ForeignKey('ExecutionCommand', null=True, on_delete=models.PROTECT, related_name='+')
 
 

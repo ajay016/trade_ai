@@ -8,6 +8,19 @@ from .recovery_feedback import recovery_feedback
 
 @override_settings(REQUIRE_ROOT_MFA=False,REQUIRE_VERIFIED_EMAIL=False)
 class RecoveryFeedbackTests(TestCase):
+    def test_activation_error_explains_failed_stage_without_leaking_internals(self):
+        from django.core.exceptions import ValidationError
+        from unittest.mock import patch
+        self.client.force_login(self.account.owner)
+        for code,text in [('ACCOUNT_TERMINAL_UNAVAILABLE','prepare MT5 for automated trading'),
+                          ('ACCOUNT_REMOTE_CHECK_FAILED','verify the trading state in MT5'),
+                          ('ACCOUNT_CLOSE_RECOVERY_EVIDENCE_REQUIRED','history of close requests')]:
+            with patch('operations.automation.set_automation',side_effect=ValidationError(code)):
+                response=self.client.post(f'/accounts/{self.account.pk}/automation/',{'action':'activate'},HTTP_X_REQUESTED_WITH='XMLHttpRequest')
+                self.assertEqual(response.status_code,409)
+                self.assertIn(text,response.json()['error'])
+                self.assertNotIn(code,response.json()['error'])
+
     def setUp(self):
         self.owner=get_user_model().objects.create_superuser('owner','owner@example.test','fixture-pass')
         self.customer=get_user_model().objects.create_user('customer','customer@example.test','fixture-pass')

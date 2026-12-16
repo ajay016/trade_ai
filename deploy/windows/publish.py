@@ -20,9 +20,10 @@ def publish(terminal, wheel_dir, destination, retired_host=None):
     wheels = sorted(wheel_dir.glob('*.whl'))
     if not wheels:
         raise ValueError('Windows Python 3.13 wheels are required.')
-    package_worker((build, terminal.parent / 'config/servers.dat'))
     destination.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=destination) as temp:
+        payload = Path(temp) / 'windows-worker.zip'
+        package_worker((build, terminal.parent / 'config/servers.dat'), output=payload)
         path = Path(temp) / 'worker.zip'
         with ZipFile(path, 'w', ZIP_DEFLATED) as archive:
             archive.write(Path(__file__).with_name('Install-Worker.ps1'), 'Install-Worker.ps1')
@@ -30,7 +31,7 @@ def publish(terminal, wheel_dir, destination, retired_host=None):
                 archive.write(Path(__file__).with_name(helper), helper)
             if retired_host:
                 archive.writestr('retired-host.txt', str(UUID(str(retired_host))))
-            archive.write(ROOT / 'deploy/phase2/private/windows-worker.zip', 'windows-worker.zip')
+            archive.write(payload, 'windows-worker.zip')
             archive.write(terminal, 'broker/terminal64.exe')
             archive.write(terminal.parent / 'config/servers.dat', 'broker/config/servers.dat')
             archive.writestr('terminal.sha256', build)

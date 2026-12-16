@@ -228,8 +228,20 @@ if __name__=='__main__':
     diagnostic={}
     try:
         from reporting.mt5_source import running_terminal
+        from operations.terminal_desktop import join, start_probe
+        target = None
+        if '--account' in sys.argv:
+            from uuid import UUID
+            from operations.remote_agent import assigned_path, TERMINALS
+            account = UUID(sys.argv[sys.argv.index('--account')+1])
+            target = assigned_path(str(account), TERMINALS/account.hex/'terminal64.exe')
+            try:
+                start_probe(target, 'activate', child='--desktop-child' in sys.argv)
+            except OSError:
+                raise ValueError('ACCOUNT_DESKTOP_UNAVAILABLE') from None
         job = json.load(sys.stdin)
-        from operations.terminal_desktop import join
+        if target and (target != Path(job['terminal_path']) or str(account) != job['account']):
+            raise ValueError('ACCOUNT_TERMINAL_PATH_MISMATCH')
         join(job['terminal_path'])
         import MetaTrader5
         result=prepare_terminal(job,MetaTrader5,running_terminal)

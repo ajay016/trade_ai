@@ -8,6 +8,28 @@ from .account_activity import activity, activities
 
 
 class ActivityClockTests(SimpleTestCase):
+    def test_remote_observation_redacts_private_data_and_rejects_stale_or_wrong_identity(self):
+        import json
+        from tempfile import TemporaryDirectory
+        from uuid import uuid4
+        from .runtime_observation import observation
+        key=str(uuid4())
+        now=datetime.now(timezone.utc)
+        data=dict(account_id=key,state='RUNNING',epoch=3,heartbeat_at=now.isoformat())
+        with TemporaryDirectory() as temp:
+            root=Path(temp).resolve()
+            path=root/'workspaces'/key/'runtime.json'
+            path.parent.mkdir(parents=True)
+            self.assertIsNone(observation(root,key,now))
+            path.write_text(json.dumps(dict(data,last_error='private')))
+            self.assertEqual(observation(root,key,now),data)
+            self.assertIsNone(observation(root,key,now+timedelta(seconds=45)))
+            self.assertIsNone(observation(root,key,now-timedelta(seconds=1)))
+            path.write_text(json.dumps(dict(data,account_id=str(uuid4()))))
+            self.assertIsNone(observation(root,key,now))
+            path.write_text('{')
+            self.assertIsNone(observation(root,key,now))
+
     def test_collector_integer_routes_match_reviewed_streams_only_when_fresh(self):
         now=datetime(2026,11,8,16,tzinfo=timezone.utc)
         account=SimpleNamespace(pk='fixture')
@@ -33,7 +55,7 @@ class ActivityClockTests(SimpleTestCase):
                      {'heartbeat_at':now.isoformat(),'state':'RUNNING','account_id':'fixture','epoch':2},
                      {'execution_paused':False}]):
                 controls.filter.return_value.annotate.return_value.values_list.return_value=[('fixture','running',8,True)]
-                leases.filter.return_value.values_list.return_value=[('fixture',2)]
+                leases.filter.return_value.values_list.return_value=[('fixture',2,None,None)]
                 processes.filter.return_value=[SimpleNamespace(account_id='fixture',state='RUNNING',revision=8,code='PROCESS_ALIVE_READINESS_SEPARATE')]
                 deliveries.filter.return_value.values_list.return_value.annotate.return_value=[]
                 result=activities([account],include_access=False)['fixture']

@@ -127,7 +127,7 @@ def _launch(path, args, name, *, pipes=None, cwd=None):
     return Child(kernel, info)
 
 
-def start_probe(path, action, *, child=False):
+def start_probe(path, action, *, child=False, transfer=None):
     """Select the terminal desktop before MT5 or any of its IPC threads load.
 
     Only called inside the dedicated, single-use helper before reading stdin.
@@ -136,7 +136,8 @@ def start_probe(path, action, *, child=False):
     name = name_for(path)
     if not name:
         return
-    if action not in ('observe', 'report', 'verify'):
+    limits = {'verify':106, 'observe':17, 'report':23, 'activate':90, 'prepare':40, 'reconcile':40}
+    if action not in limits:
         raise ValueError('Invalid probe')
     if current_name() == name:
         return
@@ -152,12 +153,19 @@ def start_probe(path, action, *, child=False):
         # A pre-upgrade process is still on the service default desktop, or
         # the first login has not yet created a dedicated desktop.
         return
+    if not desk:
+        raise c.WinError(c.get_last_error())
     try:
         import msvcrt
         base = [sys.executable, '-E', '-s', '-m']
-        args = base + (['operations.enrollment_probe'] if action == 'verify'
-                       else ['operations.remote_agent', action])
-        args += ['--account', Path(path).parent.name, '--desktop-child']
+        if action in ('prepare', 'reconcile'):
+            args = base + ['operations.terminal_worker', action, '--account', Path(path).parent.name, '--desktop-child']
+            if transfer:
+                args.extend(['--transfer',str(transfer)])
+        else:
+            module = {'verify':'operations.enrollment_probe', 'activate':'operations.trading_terminal_probe'}.get(action)
+            args = base + ([module] if module else ['operations.remote_agent', action])
+            args += ['--account', Path(path).parent.name, '--desktop-child']
         pipes = [msvcrt.get_osfhandle(s.fileno()) for s in (sys.stdin, sys.stdout, sys.stderr)]
         original = [os.get_handle_inheritable(h) for h in pipes]
         try:
@@ -168,7 +176,7 @@ def start_probe(path, action, *, child=False):
             for h, flag in zip(pipes, original):
                 os.set_handle_inheritable(h, flag)
         kernel = proc.kernel
-        limit = {'verify': 106, 'observe': 17, 'report': 23}[action]
+        limit = limits[action]
         if kernel.WaitForSingleObject(proc.handle, limit * 1000) != 0:
             kernel.TerminateProcess.argtypes = [w.HANDLE, w.UINT]
             kernel.TerminateProcess(proc.handle, 54)

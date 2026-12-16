@@ -72,6 +72,25 @@ def terminal_activation(row):
             'existing_observer':False,'credentials':open_remote(row)}
 
 
+def record_runtime(account_id, host_agent, revision, evidence, now):
+    """Display only a current runtime lease's signed, account-scoped observation."""
+    from worker_gateway.models import Worker
+    from .models import AccountLease
+    from .runtime_observation import valid
+    if not valid(evidence, account_id, now) or set(evidence) != {'account_id','epoch','state','heartbeat_at'}:
+        return
+    scoped = Worker.objects.filter(active=True, host_agent_id=host_agent, accounts=account_id)
+    lease = AccountLease.objects.filter(pk=account_id, worker__in=scoped.values('pk'),
+        epoch=evidence['epoch'], purpose='runtime', expires_at__gt=now)
+    previous = lease.values_list('remote_status', flat=True).first()
+    if valid(previous, account_id, now) and previous.get('revision') == revision:
+        from datetime import datetime
+        delta = datetime.fromisoformat(evidence['heartbeat_at']) - datetime.fromisoformat(previous['heartbeat_at'])
+        if delta <= timedelta(0) or (previous['state'] == evidence['state'] and delta < timedelta(seconds=10)):
+            return
+    lease.update(remote_status=dict(evidence,revision=revision))
+
+
 def work(row, worker_id, data):
     now=timezone.now()
     jobs=HostCheck.objects.filter(worker_id=worker_id,config__account=row.account,
@@ -111,6 +130,8 @@ def work(row, worker_id, data):
             if config:
                 marker=f'{control.revision}:{config.digest}'
                 if data.get('running')==marker:
+                    if control.desired == 'running' and 'runtime' in data:
+                        record_runtime(row.pk,worker_id,control.revision,data['runtime'],now)
                     return {'action':'continue','revision':marker}
                 from .models import AccountLease
                 if AccountLease.objects.filter(account=row.account,expires_at__gt=now).exists():

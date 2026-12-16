@@ -413,3 +413,22 @@ class AccountConfigurationTests(EntryAccessFixtures,TestCase):
             checked=service.reconcile(self.root,self.a.pk,row.pk,runner=runner)
             self.assertEqual(checked.recovery_result['failure_code'],expected)
             self.assertNotIn('password',json.dumps(checked.recovery_result))
+
+    def test_failure_is_not_misreported_as_missing_close_history(self):
+        row = self.approve(self.prepare(self.stage()))
+        for code in ('ACCOUNT_TERMINAL_UNAVAILABLE','ACCOUNT_REMOTE_CHECK_FAILED',
+                     'ACCOUNT_TERMINAL_IPC_UNAVAILABLE','P2_DEMO_TERMINAL_ALGO_TRADING_OFF',
+                     'ACCOUNT_PRIVATE_TEXT', 'password', None, []):
+            with self.subTest(code=code):
+                checked=service.reconcile(self.root,self.a.pk,row.pk,runner=lambda *_:{'status':code})
+                expected = code if code in ('ACCOUNT_TERMINAL_UNAVAILABLE','ACCOUNT_REMOTE_CHECK_FAILED',
+                    'ACCOUNT_TERMINAL_IPC_UNAVAILABLE','P2_DEMO_TERMINAL_ALGO_TRADING_OFF') else 'ACCOUNT_RECONCILIATION_BLOCKED'
+                self.assertEqual(checked.code,expected)
+                self.assertEqual(checked.recovery_result['failure_code'],expected)
+                self.assertEqual(checked.events.latest('pk').code,expected)
+        # A claimed success still requires the original full proof.
+        result = self.recovery_result()
+        del result['close_evidence']
+        checked = service.reconcile(self.root,self.a.pk,row.pk,runner=lambda *_:result)
+        self.assertEqual(checked.code,'ACCOUNT_CLOSE_RECOVERY_EVIDENCE_REQUIRED')
+        self.assertFalse(AccountRuntimeControl.objects.filter(account=self.a,desired='running').exists())

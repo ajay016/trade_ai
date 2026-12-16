@@ -46,7 +46,7 @@ def health_snapshot(template):
         opened = sorted(found) if complete and len(found)<=300 else None
     except (OSError, ValueError, CaptureError):
         pass
-    return {'agent':'1.4', 'python':platform.python_version(), 'template_sha256':digest, 'open_accounts':opened}
+    return {'agent':'1.5', 'python':platform.python_version(), 'template_sha256':digest, 'open_accounts':opened}
 
 
 def trusted_origin(origin):
@@ -225,19 +225,32 @@ class Agent:
     def check_login(self,account,job):
         try:
             result=probe(job,Path(self.data['template']))
+        except subprocess.TimeoutExpired:
+            result={'status':'ENROLLMENT_TIMEOUT','orders_sent':0}
         except Exception:
             result={'status':'ENROLLMENT_CHECK_FAILED','orders_sent':0}
         self.post('observation',account=account,version=job['version'],token=job['token'],result=result)
 
     def launch(self,account,job):
         from operations.provisioning_files import verify_managed_release
+        from operations.worker_diagnostics import read_check, terminal_failure
         manifest=job['manifest']
         if (manifest['binding']['account_id']!=account or manifest['origin'].rstrip('/')!=self.data['origin'].rstrip('/')
                 or Path(manifest['workspace'])!=ROOT/'workspaces'):
             raise ValueError('Native worker binding changed')
         target=assigned_path(account,manifest['binding']['terminal_path'])
         reference = self.data['template'] if job.get('accept_vendor_update') is True else None
-        verify_managed_release(target,job['sha256'],reference)
+        try:
+            verify_managed_release(target,job['sha256'],reference)
+        except (OSError,ValueError,subprocess.TimeoutExpired) as exc:
+            if 'job' not in job:
+                raise
+            from operations.trading_terminal_probe import failure_code
+            from operations.worker_diagnostics import TERMINAL_FAILURES
+            code = failure_code(exc)
+            self.post('result',account=account,job=job['job'],result={
+                'status':code if code in TERMINAL_FAILURES else 'ACCOUNT_TERMINAL_UNAVAILABLE'})
+            return
         folder=ROOT/'configs'
         folder.mkdir(exist_ok=True)
         path=folder/(account+'.json')
@@ -255,35 +268,37 @@ class Agent:
             details['protected_secret']=base64.b64encode(seal(creds,account,details['host'],details['version'])).decode()
             details.update(recovery=job['action']!='activate',key=job['secrets']['identity'],fingerprint=job['secrets']['identity_proof'],
                            terminal_path=str(target),workspace=manifest['workspace'],sha256=job['sha256'])
-            r=subprocess.run([sys.executable,'-m','operations.trading_terminal_probe'],
-                input=json.dumps(details),text=True,capture_output=True,timeout=95,creationflags=subprocess.CREATE_NO_WINDOW)
-            if r.returncode or json.loads(r.stdout).get('code')!='ACCOUNT_TERMINAL_TRADING_READY':
+            try:
+                r=subprocess.run([sys.executable,'-m','operations.trading_terminal_probe','--account',account],
+                    input=json.dumps(details),text=True,capture_output=True,timeout=95,creationflags=subprocess.CREATE_NO_WINDOW)
+                failure=terminal_failure(r)
+            except subprocess.TimeoutExpired:
+                failure='ACCOUNT_TERMINAL_PROBE_TIMEOUT'
+            except (ValueError, OSError):
+                failure='ACCOUNT_TERMINAL_UNAVAILABLE'
+            if failure:
                 if 'job' in job:
-                    self.post('result',account=account,job=job['job'],result={'status':'ACCOUNT_TERMINAL_UNAVAILABLE'})
-                raise ValueError('Approved terminal unavailable')
+                    self.post('result',account=account,job=job['job'],result={'status':failure})
+                    return
+                raise ValueError(failure)
             if job['action']=='activate':
                 job['action']='reconcile'
-        cmd=[sys.executable,'-m','trading_app.services.p2_account_worker',job['action'],
-             '--config',str(path),'--secrets-stdin']
+        cmd=[sys.executable,'-m','operations.terminal_worker',job['action'],'--account',account]
         if job['action']=='close-all':
             cmd.extend(['--close-command',str(UUID(job['close_command']))])
         if job['action'] in ('prepare','reconcile'):
-            try:
-                r=subprocess.run(cmd,input=json.dumps(job['secrets']),text=True,capture_output=True,
-                                 timeout=45,creationflags=subprocess.CREATE_NO_WINDOW)
-                result=json.loads(r.stdout) if not r.returncode else {'status':'ACCOUNT_REMOTE_CHECK_FAILED'}
-            except (ValueError,OSError,subprocess.TimeoutExpired):
-                result={'status':'ACCOUNT_REMOTE_CHECK_FAILED'}
+            result=read_check(cmd,job['secrets'],subprocess.CREATE_NO_WINDOW)
             self.post('result',account=account,job=job['job'],result=result)
         else:
             # A native session must reconcile durable exposure after service or host loss.
             check=[*cmd[:3],'reconcile',*cmd[4:]]
             if '--close-command' in check:
                 check=check[:check.index('--close-command')]
-            verified=subprocess.run(check,input=json.dumps(job['secrets']),capture_output=True,text=True,
-                                    timeout=45,creationflags=subprocess.CREATE_NO_WINDOW)
-            report=json.loads(verified.stdout) if verified.returncode==0 else {}
-            if (report.get('status')!='ACCOUNT_RECONCILED_START_SEPARATELY' or report.get('orders_sent')!=0
+            report=read_check(check,job['secrets'],subprocess.CREATE_NO_WINDOW)
+            if (report.get('status')!='ACCOUNT_RECONCILED_START_SEPARATELY'
+                    or type(report.get('orders_sent')) is not int or report['orders_sent']!=0
+                    or type(report.get('close_unresolved')) is not int or report['close_unresolved']!=0
+                    or not isinstance(report.get('close_evidence'),list)
                     or report.get('account_key')!=job['account_key'] or report.get('account_id')!=account
                     or report.get('settings_digest')!=manifest['settings_digest']):
                 raise ValueError('Remote worker restart requires reconciliation')
@@ -521,7 +536,13 @@ class Agent:
             self.next_start[account]=time.monotonic()+15
             del self.children[account]
             child=None
-        job=self.post('work',account=account,running=child[0] if child else '')
+        evidence = {}
+        if child:
+            from .runtime_observation import observation
+            value = observation(ROOT, account, datetime.now(timezone.utc))
+            if value:
+                evidence['runtime'] = value
+        job=self.post('work',account=account,running=child[0] if child else '',**evidence)
         if not child and job['action'] in ('run','close-all','prepare','reconcile','activate'):
             if job['action'] in ('prepare','reconcile','activate'):
                 self.checks[account]=self.pool.submit(self.launch,account,job)
@@ -597,6 +618,7 @@ def main():
         import MetaTrader5
         import telethon
         from trading_app.services import p2_account_worker
+        from operations import terminal_worker, trading_terminal_probe, worker_diagnostics, runtime_observation
         if agent.post('idle_release_probe' if args.require_idle else 'release_probe').get('status') != 'READY':
             raise ValueError('Gateway did not confirm this worker.')
         return

@@ -1,3 +1,9 @@
+## 17 December · Windows worker 1.5
+
+- [x] Implement per-account desktop selection, cold login recovery, failure reporting and remote runtime status. No signal parsing, order, sizing or risk policy changes.
+- [ ] Verify migration, release digest and paired Windows upgrade, fresh reports, authenticated demo activation, collector delivery and reconciliation on the servers. See the [acceptance checklist](paired_worker_recovery.md).
+- [ ] Confirm production operating scope and customer eligibility with evidence. Keep sandbox payments separate from trading acceptance.
+
 ## 17 December · Phase 3 · Deployment parity
 
 - [x] Validate the original reviewed configuration locally. Add an idempotent deployment transfer and automated import checks for protected settings, account isolation and server scope.

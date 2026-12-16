@@ -97,6 +97,50 @@ class BackupGuardTests(SimpleTestCase):
 @override_settings(REQUIRE_ROOT_MFA=False)
 @override_settings(REQUIRE_VERIFIED_EMAIL=False)
 class ReadinessAccessTests(TestCase):
+    @override_settings(NOWPAYMENTS_ENVIRONMENT='sandbox', SIGNAL_FALLBACK_MODE='demo')
+    def test_trading_report_distinguishes_prerequisites_from_connected_accounts(self):
+        import json
+        User = get_user_model()
+        root = User.objects.create_superuser('owner', 'owner@example.test')
+        customer = User.objects.create_user('customer', 'customer@example.test')
+        from .test_fleet import account
+        account(customer, 101)
+        with self.assertRaises(CommandError):
+            call_command('product_readiness', trading=True, owner=customer.username)
+        out = io.StringIO()
+        with patch('operations.management.commands.product_signal_collector.readiness',
+                   return_value=('prepared', 'private-secret')):
+            call_command('product_readiness', trading=True, owner=root.username, stdout=out)
+        data = json.loads(out.getvalue())
+        self.assertEqual(data['collector_prerequisites'], 'prepared')
+        self.assertEqual(data['states'], {'Disabled':1})
+        self.assertEqual(data['listening'], 0)
+        self.assertEqual(data['nowpayments_environment'], 'sandbox')
+        self.assertNotIn('private-secret', out.getvalue())
+        self.assertNotIn(customer.email, out.getvalue())
+
+    @override_settings(LOCAL_COMPOSE_CONTAINER=True)
+    def test_local_report_uses_host_publisher_and_shows_only_known_failure_codes(self):
+        from .test_fleet import account
+        from .readiness import trading_report
+        owner = get_user_model().objects.create_superuser('owner', 'owner@example.test')
+        first, second = account(owner, 101), account(owner, 102)
+        blocked = dict(state='Needs attention', requested_state='running', execution_connected=False)
+        rows = {str(first.pk): dict(blocked, worker_reason='ACCOUNT_TERMINAL_BUILD_CHANGED'),
+                str(second.pk): dict(blocked, worker_reason='private-error')}
+        with patch('operations.management.commands.product_signal_collector.readiness') as check, \
+             patch('operations.account_activity.publisher_snapshot',return_value=({},True,{123})), \
+             patch('operations.account_activity.activities',return_value=rows):
+            result = trading_report(owner)
+        check.assert_not_called()
+        self.assertEqual(result['collector_prerequisites'], 'managed_on_local_windows_host')
+        self.assertTrue(result['publisher_heartbeat_fresh'])
+        self.assertEqual(result['collecting_streams'], 1)
+        self.assertEqual(result['requested_running'], 2)
+        self.assertEqual(result['listening'], 0)
+        self.assertEqual(result['worker_issues'], {'ACCOUNT_TERMINAL_BUILD_CHANGED': 1})
+        self.assertNotIn('private-error', str(result))
+
     @patch('trading.exness_report.read_page')
     def test_partner_check_cli_and_panel_are_read_only_and_owner_scoped(self, read):
         User = get_user_model()
