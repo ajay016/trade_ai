@@ -407,6 +407,7 @@ class RemoteHostTests(PreparationFixtures,TestCase):
         HostConnection.objects.filter(host=self.h).update(invitation_expires=timezone.now()-timedelta(seconds=1))
         with self.assertRaises(Rejected): enroll_host(self.h.pk,token)
 
+    @override_settings(WORKER_GATEWAY_ENABLED=True,NATIVE_GRANTS_ENABLED=True,LIVE_SIGNALS_ENABLED=True)
     def test_remote_real_directory_error_blocks_activation_until_verified(self):
         from django.conf import settings
         from django.urls import reverse
@@ -454,6 +455,8 @@ class RemoteHostTests(PreparationFixtures,TestCase):
         job=self.post(action='credentials',account=account)
         self.post(action='observation',account=account,version=job['version'],token=job['token'],
                   result={'status':'LIVE_LOGIN_VERIFIED','orders_sent':0,'snapshot':{'positions':0,'pending':0}})
+        with self.settings(NATIVE_GRANTS_ENABLED=False):
+            self.assertIn('WEB_NATIVE_GRANTS_ENABLED',state()['access_notice']['message'])
         recovered=state()
         self.assertTrue(recovered['login_verified'])
         self.assertTrue(recovered['access_notice']['blocked'])

@@ -1,3 +1,29 @@
+## 16 December · Phase 3 · Linux signal delivery
+
+**Local PC** — Open the repository in VS Code, select `web\.venv\Scripts\python.exe` and use PowerShell at the repository root. The Linux tests use the existing Compose project. Start the isolated local PostgreSQL test cluster only if it is stopped. Stop only the instance you started. These checks have no live trading or Telegram dependency.
+
+```powershell
+web\.venv\Scripts\python.exe -B -m unittest deploy.linux.test_service_units
+docker compose exec -T web python -B web/manage.py test operations.test_linux_collector --noinput -v 1
+web\.venv\Scripts\python.exe web/scripts/local_postgres.py start --bin E:\Software\PostgreSQL18\bin
+web\.venv\Scripts\python.exe web/scripts/test_product.py operations.test_account_configuration operations.test_remote_hosts operations.test_worker_release operations.test_host_transfer portal.test_browser.TemplateBrowserTests.test_activation_readiness_failure_demo_real portal.test_browser.TemplateBrowserTests.test_owner_telegram_login_through_panel --parallel 3 -v 1
+web\.venv\Scripts\python.exe web/scripts/local_postgres.py stop --bin E:\Software\PostgreSQL18\bin
+```
+
+**Live server** — Read-only checks on the Linux host in PuTTY. A running service can be waiting for configuration.
+
+```bash
+cd /opt/tradehum/web
+source ../.venv/bin/activate
+python manage.py check --deploy
+python manage.py product_signal_collector --check
+systemctl is-active tradehum_web tradehum_worker_gateway tradehum_signal_collector
+```
+
+The collector checks for the five approved Telegram fields, then the separate sign-in under **Connections & delivery → Telegram connection**, then authorized account routes, then the owner's **Prepare publisher transport** action. Use the owner page to sign in privately. A missing broker policy is managed under **Windows hosting → Terminal provisioning**. Do not insert account routes manually. The equivalent publisher command is `python manage.py product_publisher_setup --owner <owner-username>` and its output contains private route IDs. The prepared state only confirms prerequisites. Confirm the collector receives and delivers approved messages separately. See [Linux deployment](linux_central_phase1.md).
+
+**Payment + email** — No changes. Keep NOWPayments in sandbox.
+
 ## 16 December · Phase 3 · Owner Telegram connection
 
 **Local PC** — From the repository root in PowerShell, use the running local web container and the project's existing isolated PostgreSQL test cluster. These checks use fixtures. The browser test simulates Telegram responses. Expect 3 and 52 tests respectively with `OK`.

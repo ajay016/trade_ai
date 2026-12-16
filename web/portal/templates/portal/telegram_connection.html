@@ -6,7 +6,7 @@
 <main id="content">
 <p><a class="button" href="{% url 'legacy-demo-console' %}">Open original demo controller →</a></p>
 <div data-telegram-login>{% include 'portal/telegram_fields.html' %}</div>
-<section class="panel"><h2>Product publisher setup</h2><p>Validate the channels in the approved account manifests and prepare a credential restricted to publishing messages. This step does not start a collector or authorize orders.</p>
+<section class="panel"><h2>Product publisher setup</h2><p>Check the approved channels and prepare a key that can only publish signals. A running Linux collector can then start forwarding messages to eligible accounts automatically. Each account needs its own trading approval.</p>
 {% for message in messages %}<p role="{% if message.level >= 40 %}alert{% else %}status{% endif %}">{{ message }}</p>{% endfor %}
 <p data-publisher-result aria-live="polite"></p>
 <form method="post" data-publisher-prepare>{% csrf_token %}<button class="primary" name="action" value="prepare_publisher">Prepare publisher transport</button></form>

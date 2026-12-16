@@ -166,6 +166,22 @@ class AccountConfigurationTests(EntryAccessFixtures,TestCase):
                 install_broker_policy(self.root,self.template.pk,json.dumps(dict(policy,key_id='unexpected')))
         self.assertFalse(AccountExecutionApproval.objects.exists())
 
+    def test_one_reviewed_server_family_keeps_demo_and_real_settings(self):
+        from .automation import preset_for
+        from .models import BrokerAutomationPreset
+        policy = dict(version=1, settings={'broker_name':self.a.broker,'expected_server':'Fixture-Trial14'},
+                      settings_digest='a'*64,providers={'-123':'fxtradingvision_vip'},
+                      origin='https://localhost:8443',source_clock='utc',retention_days=10)
+        preset = BrokerAutomationPreset.objects.create(template=self.template, actor=self.root,
+                                                       server='fixture-trial14', policy=policy)
+        for environment, server in [('demo','Fixture-Trial17'), ('live','Fixture-Real7')]:
+            self.a.environment, self.a.server = environment, server
+            self.assertEqual(preset_for(self.a), preset)
+        self.a.server = 'Other-Real7'
+        with self.assertRaises(ValidationError):
+            preset_for(self.a)
+        self.assertFalse(AccountExecutionApproval.objects.exists())
+
     def test_shared_base_publishes_distinct_server_and_default_policies(self):
         from .automation import publish_preset,preset_for
         from .provisioning import import_template
@@ -215,9 +231,11 @@ class AccountConfigurationTests(EntryAccessFixtures,TestCase):
         self.assertFalse(SignalRoute.objects.exists())
         self.assertFalse(AccountExecutionApproval.objects.exists())
 
+    @override_settings(REMOTE_WORKER_ORIGIN='https://localhost:8443')
     def test_publisher_uses_only_reviewed_streams_and_never_account_scopes(self):
-        from .publisher_setup import prepare as prepare_publisher
+        from .publisher_setup import prepare as prepare_publisher, prepared_publisher
         from worker_gateway.models import Credential
+        self.assertEqual(prepared_publisher(), ('waiting_for_routes',None))
         self.value.update(providers={'-123':'fxtradingvision_vip'},origin='https://localhost:8443')
         row=self.prepare(self.stage())
         self.approve(row)
@@ -226,6 +244,10 @@ class AccountConfigurationTests(EntryAccessFixtures,TestCase):
             prepare_publisher(self.user,validator=lambda *_:None)
         from .models import LiveSignalRoute
         valid=LiveSignalRoute.objects.get(account=self.a)
+        self.assertEqual(prepared_publisher(), ('waiting_for_owner',None))
+        with self.settings(REMOTE_WORKER_ORIGIN='https://different.invalid'):
+            self.assertEqual(prepared_publisher(), ('gateway_mismatch',None))
+        self.assertFalse(Credential.objects.filter(scopes=['signals.publish']).exists())
         LiveSignalRoute.objects.create(account=self.b,stream=valid.stream,enabled=True,actor=self.root)
         for _ in range(2):
             result=prepare_publisher(self.root,validator=lambda *_:None)
@@ -235,6 +257,16 @@ class AccountConfigurationTests(EntryAccessFixtures,TestCase):
             self.assertEqual(key.scopes,['signals.publish'])
             self.assertFalse(key.worker.accounts.exists())
         self.assertEqual(Credential.objects.filter(scopes=['signals.publish']).count(),1)
+        status,(mapping,prepared_key)=prepared_publisher()
+        self.assertEqual(status,'prepared')
+        self.assertEqual(mapping,result['routes'])
+        self.assertEqual(prepared_key.pk,key.pk)
+        key.worker.accounts.add(self.b)
+        self.assertEqual(prepared_publisher(),('scope_mismatch',None))
+        key.worker.accounts.remove(self.b)
+        key.active=False
+        key.save(update_fields=['active'])
+        self.assertEqual(prepared_publisher(),('waiting_for_owner',None))
 
     def test_full_review_prepare_approve_export_revoke_no_start(self):
         row=self.stage();self.assertEqual(self.stage().pk,row.pk)

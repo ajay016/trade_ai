@@ -1,3 +1,9 @@
+## 16 December · Phase 3 · Local and production parity
+
+- [x] Compare the local owner's approved demo and real settings and signal providers. They matched after excluding the assigned server name. Retain the original policy logic.
+- [x] Validate the Linux publisher lookup, wait states and credential revocation offline.
+- [ ] Verify authorized production configuration, separate Telegram login and actual end-to-end delivery. Passing MT5 permission checks and current reports alone do not establish execution. Keep payments in sandbox.
+
 ## 16 December · Phase 3 · Telegram sign-in
 
 - [x] Verify source settings locations, correct Linux interpreter selection and test the scoped environment and owner browser flow.

@@ -1,3 +1,11 @@
+## 16 December · Phase 3 · Existing Exness rules and Linux publisher
+
+**Local PC** — Read-only inspection confirmed both local owner accounts had valid approvals with matching settings (except the assigned server), providers and digest checks. The original unscoped Trial14 family preset served both. The retained local database had signal-attributed demo deals and no trade rows for the currently registered real accounts. The proposed additional policy restriction was discarded. The original policy validated offline for the production gateway with zero orders. Earlier testing caught a CLI path problem in the discarded change and a disabled-switch assumption in a test. The final run passed 90 isolated Django tests, 5 Linux collector tests and 2 service definition tests. The browser test simulates Telegram responses.
+
+**Live server** — On the pre-deployment check web and gateway had loaded the saved three switches. Celery still needed a restart. Broker reports were caught up on all three accounts. None had a matching policy and there were zero active routes, approvals, publisher keys or running requests. No production Telegram settings or session were installed at that check. Linux can now use the existing owner-prepared publisher automatically. Check the service's actual status with [project commands](project_commands.md). Verify an authorized policy import, owner sign-in, actual delivery and reconciliation before declaring readiness.
+
+**Payment + email** — Sandbox unchanged. No payments, customer messages or trading orders were part of this check.
+
 ## 16 December · Phase 3 · Telegram sign-in and configuration audit
 
 **Local PC** — The five Telegram application and source fields are in the repository root `.env`. Django reads `web/.env`. The Windows publisher derives its own route file, gateway address and publisher credential from approved settings. The Linux sign-in launcher now uses the active interpreter and shares the publisher validator's five-field allowlist. Three Docker tests and 52 isolated PostgreSQL tests passed, including the mocked Telegram browser journey. The test cluster was stopped.

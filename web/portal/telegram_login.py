@@ -72,7 +72,9 @@ def connection(request):
         from django.contrib import messages
         try:
             report=prepare(request.user)
-            message = f"Publisher configuration validated for {report['account_routes']} account routes. No collector was started."
+            message = (f"Publisher configuration validated for {report['account_routes']} account routes. "
+                       "A running collector can use these routes once Telegram is signed in. "
+                       "Signal delivery is still unconfirmed.")
             success = True
         except ValidationError as exc:
             message, success = ' '.join(exc.messages), False

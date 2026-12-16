@@ -13,6 +13,7 @@ CELERY_ROLES = ("celery_beat", *("celery_" + q for q in CELERY_QUEUES))
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--prepared-publisher", action="store_true")
     parser.add_argument("service", choices=("web", "gateway", "billing", "interpreter", "migrate", "collector", *CELERY_ROLES))
     args = parser.parse_args()
     os.chdir(ROOT / "web")
@@ -42,6 +43,9 @@ def main():
             queue = args.service.removeprefix("celery_")
             command += ["worker", "--queues", queue, "--concurrency", "1", "--hostname", queue + "@%h",
                         "--without-gossip", "--without-mingle", "--loglevel=WARNING"]
+    elif args.service == "collector" and args.prepared_publisher and not any(
+            os.environ.get(k) for k in ("TRADEHUM_PUBLISHER_KEY_ID", "PRODUCT_PUBLISHER_HMAC_SECRET")):
+        command = ["manage.py", "product_signal_collector"]
     elif args.service == "collector":
         command = ["-m", "trading_app.services.p2_product_collector", "run",
                    "--routes", os.environ["TRADEHUM_COLLECTOR_ROUTES"],

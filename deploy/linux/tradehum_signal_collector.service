@@ -9,9 +9,10 @@ Type=simple
 User=tradehum
 Group=tradehum
 WorkingDirectory=/opt/tradehum
-EnvironmentFile=/etc/tradehum/collector.env
+EnvironmentFile=-/etc/tradehum/collector.env
+BindReadOnlyPaths=-/etc/tradehum/collector-hosts:/etc/hosts
 Environment=PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
-ExecStart=/opt/tradehum/.venv/bin/python /opt/tradehum/deploy/central.py collector
+ExecStart=/opt/tradehum/.venv/bin/python /opt/tradehum/deploy/central.py collector --prepared-publisher
 Restart=on-failure
 RestartSec=5
 UMask=0077

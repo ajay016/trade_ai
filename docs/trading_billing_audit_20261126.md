@@ -1,3 +1,9 @@
+## 16 December · Signal publisher and existing broker policy
+
+Reviewed the two publisher identity consumers (owner preparation and Linux supervisor), one owner Telegram screen, and zero new customer or billing paths. The service only reads an existing publish-only credential for the exact reviewed stream set. It cannot create a trading approval or issue a key. Configuration checks and automatic delivery are separate. Revocation, wrong origin and unexpected account scope have regression coverage. A real Telegram sign-in, channel receipt and delivery require separate acceptance.
+
+The two local owner configurations use the same approved settings on different demo and real servers. Existing policy selection and risk calculations are unchanged. Verified sibling-server matching in the account configuration suite. A broker login alone does not prove an order was filled.
+
 ## 14 December · Activation feedback for verified logins
 
 Reviewed the three customer surfaces that render trading controls (directory, detail and MT5 connection). Both available-package choices and already-covered stopped accounts must withhold activation when the recorded MT5 permission check is negative. The existing connection form performs a read-only recheck. An already-pending paid choice retains the ability to cancel. Eligibility checks, payment amounts, activation grants and scheduled jobs are unchanged.

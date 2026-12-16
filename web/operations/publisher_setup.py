@@ -85,6 +85,32 @@ def reviewed_routes(account_ids=None):
     return mapping,eligible,origins,unavailable
 
 
+def publisher_identity(ids):
+    return uuid5(NAMESPACE_URL,'signaldesk:publisher:'+','.join(map(str,sorted(ids))))
+
+
+def prepared_publisher():
+    """Read only. Only the owner's separate prepare action can create a credential."""
+    routes, _, origins, _ = reviewed_routes()
+    if not routes:
+        return 'waiting_for_routes', None
+    if origins != {settings.REMOTE_WORKER_ORIGIN} or not settings.REMOTE_WORKER_ORIGIN:
+        return 'gateway_mismatch', None
+    ids = sorted(routes.values())
+    worker = Worker.objects.filter(pk=publisher_identity(ids), active=True, host_agent=None).first()
+    if not worker:
+        return 'waiting_for_owner', None
+    if worker.accounts.exists() or sorted(worker.streams.values_list('pk', flat=True)) != ids:
+        return 'scope_mismatch', None
+    active = Credential.objects.filter(worker=worker, active=True, expires_at__gt=timezone.now())
+    if active.exclude(scopes=['signals.publish']).exists():
+        return 'scope_mismatch', None
+    key = active.order_by('-expires_at').first()
+    if not key:
+        return 'waiting_for_owner', None
+    return 'prepared', (routes, key)
+
+
 @transaction.atomic
 def prepare(actor, *, validator=validate_collector):
     _root(actor)
@@ -92,7 +118,7 @@ def prepare(actor, *, validator=validate_collector):
     if not mapping or len(origins)!=1:
         raise ValidationError('A single reviewed gateway origin and at least one channel are required.')
     ids=sorted(mapping.values())
-    identity=uuid5(NAMESPACE_URL,'signaldesk:publisher:'+','.join(map(str,ids)))
+    identity=publisher_identity(ids)
     worker,created=Worker.objects.select_for_update().get_or_create(pk=identity,defaults={'label':'Reviewed Telegram publisher'})
     if created:
         worker.streams.set(ids)

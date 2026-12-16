@@ -24,10 +24,13 @@ class NativeServiceTests(unittest.TestCase):
                 unit = configparser.ConfigParser(interpolation=None)
                 unit.read(UNITS / f"{name}.service", encoding="utf-8")
                 service = unit["Service"]
-                self.assertEqual(service["EnvironmentFile"], f"/etc/tradehum/{'web' if role.startswith('celery_') else role}.env")
+                prefix = "-" if role == "collector" else ""
+                self.assertEqual(service["EnvironmentFile"], f"{prefix}/etc/tradehum/{'web' if role.startswith('celery_') else role}.env")
                 self.assertEqual(service["ExecStart"].split(), [
                     "/opt/tradehum/.venv/bin/python", "/opt/tradehum/deploy/central.py", role,
-                ])
+                ] + (["--prepared-publisher"] if role == "collector" else []))
+                if role == "collector":
+                    self.assertEqual(service["BindReadOnlyPaths"], "-/etc/tradehum/collector-hosts:/etc/hosts")
                 self.assertEqual(service["User"], "tradehum")
                 self.assertEqual(service["Group"], "tradehum")
                 self.assertEqual(service["ProtectSystem"], "strict")
