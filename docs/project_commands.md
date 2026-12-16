@@ -1,3 +1,10 @@
+## 16 December · Phase 3 · Add the sixth demo on the existing Windows host
+
+1. From the production owner workspace, open **Windows hosting → Windows terminal limits**. The existing paired server should be accepting assignments with **5/6 in use**, one free, no reservations and no pending cleanup. Check for assignment changes if these numbers differ. Leave the setting for concurrent login checks at one. No worker installation, pairing, restart or manual limit change is needed.
+2. In [Accounts](https://tradehum.com/accounts/), choose **Add account**, Exness and Demo. Supply a distinct sixth demo, its exact MT5 server and its trading password privately. Save once. Leave automation off on all accounts.
+3. Expect **Demo login verified**, one new funding entry under that demo's **Reports** if it was funded, and **6/6 in use**. Preserve any failed setup for diagnosis. Pause further additions if verification stalls or reporting fails to advance.
+4. Before testing a higher limit, verify six distinct processes, two scheduled login checks and fresh reports per demo. Check CPU peaks and how quickly utilization drops between checks, report intervals, coverage and gateway errors. The five-demo run showed brief CPU bursts. Leave the ceiling unchanged if checks fall behind or utilization stays high.
+
 ## 16 December · Phase 3 · Fifth demo on the existing Windows host
 
 1. In the production owner workspace, open **Windows hosting → Windows terminal limits**. At the last check the paired host was accepting assignments with **4/5 in use**, one free, no reservations and no cleanup. If that has changed, check the existing assignments first. Leave concurrent checks at one. Skip installation, pairing, restarts and resizing.

@@ -1,3 +1,9 @@
+## 16 December · Phase 3 and 8.6g · Five-demo load and recovery
+
+- [x] Verify five connected read-only demos through repeated login checks and a controlled gateway restart. All 64 snapshots matched, with no accounting gaps. All 31 account selections passed. The bounded 125-read run and the corrected two-minute 125-operation run passed. See the handoff for the initial mixed test's position-list assertion failure.
+- [x] Verify rejection at the full limit and recheck all five assignments and reports after opening one more slot. Occupancy is 5/6. Windows CPU briefly approached 85% and then dropped. The measurement window was about 13 minutes.
+- [ ] Add one sixth demo. Repeat reporting, resource and recovery checks. Monitor CPU burst duration, reporting delays and headroom before testing more slots. The production ceiling, performance during trading and attribution remain unverified.
+
 ## 16 December · Phase 3 and 8.6g · Four-demo load and recovery
 
 - [x] Confirm four authenticated read-only owner demos for about 15 minutes. All passed two or more scheduled verification cycles and sent fresh reports after the gateway restart and after resizing. All 57 snapshots reconciled. All 100 concurrent-batch report reads and all 15 account selections passed.

@@ -1,3 +1,9 @@
+## 16 December · Phase 3 and 8.6g · Five-demo diagnostics
+
+**Account state** · In `web/operations/remote_hosts.py`, a worker heartbeat checks the assigned login, path, server and environment. Its snapshot stores counts for positions and pending orders. In `web/reporting/models.py`, `BrokerSnapshot.positions` stores a list. When testing flat demos, expect zero for the worker position count and an empty list in the report. In `web/reporting/views.py`, compare `reports`, `broker_snapshots` and `export` for the same account selection. Check that funding stays separate from trades.
+
+**Load** · In `web/operations/remote_agent.py`, the agent schedules observations on a 30-second cycle and has a four-thread pool. The machine's configured login check limit of one does not serialize every operation. Record both the Windows CPU graph and report arrival times as the account count grows. A coincident CPU peak alone does not establish its cause. The Windows-only local collector in `web/operations/terminal_resources.py` cannot measure a separate Windows host from Linux.
+
 ## 16 December · Phase 3 and 8.6g · Four-demo checks
 
 The production test exercised `seat_for_registration` in `web/operations/capacity.py` at the full limit and inside a rolled-back five-slot trial. The committed change used `resize_host` in `web/operations/host_setup.py` with the previous limit of four. Check `machine_counts` for available seats and `web/operations/server_health.py` for matching open account identities before and after resizing. Changing the limit alone did not install a terminal.
