@@ -302,6 +302,17 @@ def _claim_with_reason(actor, account_id, *, activation=False, remote=False):
     if remote != HostConnection.objects.filter(host_id=row.host_id).exists():
         return None, 'Your login will be verified automatically.'
     existing=prep.code=='EXISTING_OBSERVER_PREPARED'
+    if remote:
+        # sync() locks this host before dispatching the request. Keep the count
+        # and the new lease in that transaction, including for older agents.
+        in_progress = BrokerEnrollment.objects.filter(
+            host_id=row.host_id, token__isnull=False, lease_until__gt=now)
+        if in_progress.count() >= row.host.concurrency:
+            return None, 'Your login is queued for verification.'
+        if not existing and login_verified(worker.account, row):
+            from reporting.remote import report_before_recheck
+            if report_before_recheck(row, now):
+                return None, 'Your login will be verified automatically.'
     target = prep.slot.terminal_path if remote else safe_path(prep.slot.terminal_path if existing else account_path(row.host_id, account_id))
     if (str(target).casefold() != prep.slot.terminal_path or prep.slot.host_id != row.host_id or
         worker.slot_id not in (None, prep.slot_id) or prep.slot.fingerprint != worker.account.enrollment_fingerprint):

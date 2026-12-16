@@ -5,7 +5,7 @@ import json
 from uuid import uuid4
 from cryptography.fernet import Fernet
 from django.core.exceptions import PermissionDenied
-from django.test import TestCase, override_settings
+from django.test import TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
 from worker_gateway.models import HostConnection, Credential
 from worker_gateway.security import Rejected, signature, verify
@@ -13,6 +13,65 @@ from .test_provisioning import PreparationFixtures
 from .remote_hosts import invite, revoke, enroll_host, sync
 from . import enrollment, provisioning
 from .models import BrokerEnrollment, AccountRuntimeControl
+
+@override_settings(ACCOUNT_FINGERPRINT_KEY='test-only-key-for-the-remote-host-integration',
+                   WORKER_ENCRYPTION_KEY=Fernet.generate_key().decode())
+class RemoteClaimTests(PreparationFixtures, TransactionTestCase):
+    fixture_local_node = "local-pc"
+
+    def setUp(self):
+        super().setUp()
+        from django.conf import settings
+        invite_token = invite(self.root, self.h.pk).split('.')[1]
+        key = enroll_host(self.h.pk, invite_token)
+        self.worker = Credential.objects.get(pk=key['key_id']).worker_id
+        for account, login in ((self.a, '12345'), (self.b, '12346')):
+            raw = json.dumps([account.broker.lower(), account.server.lower(), login]).encode()
+            account.identity_fingerprint = hmac.new(settings.ACCOUNT_FINGERPRINT_KEY.encode(), raw, hashlib.sha256).hexdigest()
+            account.save()
+            provisioning.prepare(self.root, account.pk, self.template.pk)
+            enrollment.enroll(self.user, account.pk, login, 'fixture-password')
+
+    def claim(self, account):
+        body = json.dumps(dict(action='credentials', account=str(account.pk))).encode()
+        return sync(self.h.pk, self.worker, body)
+
+    def test_simultaneous_requests_share_one_host_budget_and_release_after_finish(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+        from django.db import connections
+        barrier = Barrier(2, timeout=10)
+        def request(account):
+            try:
+                barrier.wait()
+                return self.claim(account)
+            finally:
+                connections.close_all()
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            jobs = list(pool.map(request, (self.a, self.b)))
+        self.assertCountEqual([j['status'] for j in jobs], ['VERIFY', 'IDLE'])
+        held = jobs.index({'status':'IDLE'})
+        account = (self.a, self.b)[held]
+        self.assertFalse(BrokerEnrollment.objects.get(pk=account.pk).token)
+        job = jobs[1-held]
+        result = dict(status='DEMO_LOGIN_VERIFIED', orders_sent=0, snapshot=dict(positions=0,pending=0))
+        sync(self.h.pk, self.worker, json.dumps(dict(action='observation', account=job['account'],
+            version=job['version'], token=job['token'], result=result)).encode())
+        self.assertEqual(self.claim(account)['status'], 'VERIFY')
+
+    def test_expired_lease_does_not_consume_a_check(self):
+        self.assertEqual(self.claim(self.a)['status'], 'VERIFY')
+        self.assertEqual(self.claim(self.b), {'status':'IDLE'})
+        BrokerEnrollment.objects.filter(pk=self.a.pk).update(lease_until=timezone.now()-timedelta(seconds=1))
+        self.assertEqual(self.claim(self.b)['status'], 'VERIFY')
+
+    def test_host_can_allow_two_checks_without_duplicate_claims(self):
+        self.h.concurrency = 2
+        self.h.save(update_fields=['concurrency'])
+        self.assertEqual(self.claim(self.a)['status'], 'VERIFY')
+        self.assertEqual(self.claim(self.a), {'status':'IDLE'})
+        self.assertEqual(self.claim(self.b)['status'], 'VERIFY')
+
 
 @override_settings(ACCOUNT_FINGERPRINT_KEY='test-only-key-for-the-remote-host-integration',
                    WORKER_ENCRYPTION_KEY=Fernet.generate_key().decode())
@@ -467,6 +526,91 @@ class RemoteHostTests(PreparationFixtures,TestCase):
                     account=dict(login=12345, server=self.a.server, currency='USD', environment='demo',
                                  balance=100, equity=100, profit=0, margin=0, margin_free=100, credit=0))
         return dict(action='report', account=key, token=page['token'], capture=data)
+
+    def test_periodic_login_yields_to_due_capture_then_runs_on_the_next_poll(self):
+        from unittest.mock import patch
+        from reporting.models import CollectionProgress
+        body = self.report_job()
+        self.assertEqual(self.post(**body)['status'], 'REPORT_IMPORTED')
+        account = body['account']
+        p = CollectionProgress.objects.get(account_id=account)
+        due = p.next_due_at - timedelta(seconds=5)
+        BrokerEnrollment.objects.filter(pk=account).update(next_attempt_at=due)
+        # The remote agent asks for credentials first. IDLE lets it send the
+        # observation now instead of waiting through another 30-second cycle.
+        with patch('django.utils.timezone.now', return_value=due):
+            self.assertEqual(self.post(action='credentials', account=account), {'status':'IDLE'})
+            facts = dict(server=self.a.server, login='12345', mode=0, positions=0, pending=0,
+                         terminal=self.a.terminalpreparation.slot.terminal_path)
+            ping = dict(action='heartbeat', account=account, observation=facts, reporting=1)
+            page = self.post(**ping)['report']
+            self.assertNotIn('report', self.post(**ping))
+            self.assertEqual(self.post(action='credentials', account=account), {'status':'IDLE'})
+            body['token'] = page['token']
+            body['capture'].update(collection_id=str(uuid4()), observed_at=due.isoformat(),
+                                   window_start=page['start'], window_end=page['end'])
+            self.assertEqual(self.post(**body)['status'], 'REPORT_IMPORTED')
+        with patch('django.utils.timezone.now', return_value=due+timedelta(seconds=32)):
+            self.assertEqual(self.post(action='credentials', account=account)['status'], 'VERIFY')
+
+    def test_slow_reporting_cannot_starve_login_or_override_a_live_capture(self):
+        from unittest.mock import patch
+        from reporting.models import CollectionProgress
+        body = self.report_job()
+        account = body['account']
+        p = CollectionProgress.objects.get(account_id=account)
+        BrokerEnrollment.objects.filter(pk=account).update(next_attempt_at=timezone.now()-timedelta(minutes=3))
+        self.assertEqual(self.post(action='credentials', account=account), {'status':'IDLE'})
+        with patch('django.utils.timezone.now', return_value=p.next_due_at+timedelta(seconds=1)):
+            self.assertEqual(self.post(action='credentials', account=account)['status'], 'VERIFY')
+
+    def test_late_report_precedes_scheduled_recheck_and_failed_capture_keeps_backoff(self):
+        from reporting.models import CollectionProgress
+        body = self.report_job()
+        account = body['account']
+        self.assertEqual(self.post(**body)['status'], 'REPORT_IMPORTED')
+        now = timezone.now()
+        BrokerEnrollment.objects.filter(pk=account).update(next_attempt_at=now)
+        CollectionProgress.objects.filter(account_id=account).update(
+            succeeded_at=now-timedelta(seconds=85), next_due_at=now-timedelta(seconds=25))
+        self.assertEqual(self.post(action='credentials', account=account), {'status':'IDLE'})
+        CollectionProgress.objects.filter(account_id=account).update(
+            status='COLLECTION_FAILED',failure_count=1,next_due_at=now+timedelta(seconds=5))
+        facts = dict(server=self.a.server, login='12345', mode=0, positions=0, pending=0,
+                     terminal=self.a.terminalpreparation.slot.terminal_path)
+        self.assertNotIn('report', self.post(action='heartbeat',account=account,observation=facts,reporting=1))
+        self.assertEqual(self.post(action='credentials',account=account)['status'], 'VERIFY')
+
+    def test_due_request_yields_only_until_bounded_login_deadline(self):
+        from reporting.models import CollectionProgress
+        body = self.report_job()
+        self.assertEqual(self.post(**body)['status'], 'REPORT_IMPORTED')
+        account = body['account']
+        now = timezone.now()
+        CollectionProgress.objects.filter(account_id=account).update(status='REMOTE_REQUESTED')
+        BrokerEnrollment.objects.filter(pk=account).update(next_attempt_at=now)
+        self.assertEqual(self.post(action='credentials', account=account), {'status':'IDLE'})
+        BrokerEnrollment.objects.filter(pk=account).update(next_attempt_at=now-timedelta(seconds=91))
+        self.assertEqual(self.post(action='credentials', account=account)['status'], 'VERIFY')
+
+    def test_new_credentials_do_not_wait_for_the_previous_reporting_cursor(self):
+        body = self.report_job()
+        enrollment.enroll(self.user, self.a.pk, '12345', 'fixture-replacement')
+        self.assertEqual(self.post(action='credentials', account=body['account'])['status'], 'VERIFY')
+        with self.assertRaises(Rejected):
+            self.post(**body)
+
+    def test_normal_heartbeat_does_not_request_a_report_early(self):
+        from unittest.mock import patch
+        from reporting.models import CollectionProgress
+        body = self.report_job()
+        self.assertEqual(self.post(**body)['status'], 'REPORT_IMPORTED')
+        p = CollectionProgress.objects.get(account=self.a)
+        facts = dict(server=self.a.server, login='12345', mode=0, positions=0, pending=0,
+                     terminal=self.a.terminalpreparation.slot.terminal_path)
+        with patch('django.utils.timezone.now', return_value=p.next_due_at-timedelta(seconds=1)):
+            self.assertNotIn('report', self.post(action='heartbeat', account=body['account'],
+                             observation=facts, reporting=1))
 
     def test_remote_reporting_binds_login_imports_cashflow_and_fences_replay(self):
         from reporting.models import BrokerSnapshot, CollectionProgress, Deal
