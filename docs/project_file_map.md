@@ -1,3 +1,9 @@
+## 16 December · Phase 3 and 8.6g · Six-account reporting and recovery checks
+
+**Test window** · Confirm the owner demo count and creation order in `web/trading/models.py` before each run. Use the latest demo's actual creation timestamp. Exclude its initial verification from the scheduled recheck count. Compare the worker observation timestamp in `web/operations/remote_hosts.py` and the successful report timestamp in `web/reporting/models.py` against the restart time. The account, slot and enrollment version must remain unchanged.
+
+**Report scope** · Test single and combined selections with `scope`, `deal_query`, `reports`, `broker_snapshots` and `export` in `web/reporting/views.py`. Record query timings separately from browser checks. Use `web/reporting/reconciliation.py` for coverage. Two six-way query runs showed different maximum latencies, so record both the slowest request and the 95th percentile. The load tests use the Django report functions directly. Only interactive checks exercise the live browser session.
+
 ## 16 December · Phase 3 and 8.6g · Five-demo diagnostics
 
 **Account state** · In `web/operations/remote_hosts.py`, a worker heartbeat checks the assigned login, path, server and environment. Its snapshot stores counts for positions and pending orders. In `web/reporting/models.py`, `BrokerSnapshot.positions` stores a list. When testing flat demos, expect zero for the worker position count and an empty list in the report. In `web/reporting/views.py`, compare `reports`, `broker_snapshots` and `export` for the same account selection. Check that funding stays separate from trades.

@@ -1,3 +1,9 @@
+## 16 December · Phase 3 and 8.6g · Six-demo load and recovery
+
+- [x] Confirm six unique running terminals and six verified owner demos with automation off. Reconcile 77 report snapshots and all 63 nonempty account selections. Pass 450 server-side report reads, including exports. The slowest read took 1.15 seconds and the repeat peaked at 369 ms.
+- [x] Verify all six reports advanced within 62 seconds of a controlled gateway restart. Open a seventh test slot and confirm unchanged assignments, subsequent reports and a single concurrent login check.
+- [ ] Add one seventh Exness demo for a monitored run. Watch the duration of CPU peaks, gateway recovery and report intervals. Six demos showed brief CPU peaks near 90%. Establish sustainable capacity with longer monitoring. Trade attribution and actual execution were outside this test.
+
 ## 16 December · Phase 3 and 8.6g · Five-demo load and recovery
 
 - [x] Verify five connected read-only demos through repeated login checks and a controlled gateway restart. All 64 snapshots matched, with no accounting gaps. All 31 account selections passed. The bounded 125-read run and the corrected two-minute 125-operation run passed. See the handoff for the initial mixed test's position-list assertion failure.
