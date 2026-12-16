@@ -1,3 +1,11 @@
+## 17 December · Phase 3 · Deployment transfer
+
+**Local PC** — The private deployment command read the two equivalent active Exness sources in Docker and validated their channel mapping against the five P2 fields on the PC. No customer data, Telegram session, passwords, API keys for other systems or account approvals are exported. The operator preview and repeatable deployment are in [project commands](project_commands.md). The final local Linux run passed 54 tests with the real offline worker validator, including an additional paired host with the same scope. The Windows regression selection passed 115 tests and the deployment wrapper and unit checks passed 5. Test groups overlap. Use the isolated Windows commands below with `operations.test_fallback_service operations.test_fallback_api` also in the selection.
+
+**Live server** — Preflight on the previous revision confirmed three verified logins with no matching policy, no active approvals or routes and no collector settings. The synthetic interpreter API check timed out once and passed on retry. No approval, order or live signal delivery is inferred. Check the deployment report for import results and unresolved runtime differences.
+
+**Payment + email** — NOWPayments stayed in sandbox. No payment or message delivery was part of these checks.
+
 ## 16 December · Phase 3 · Existing Exness rules and Linux publisher
 
 **Local PC** — Read-only inspection confirmed both local owner accounts had valid approvals with matching settings (except the assigned server), providers and digest checks. The original unscoped Trial14 family preset served both. The retained local database had signal-attributed demo deals and no trade rows for the currently registered real accounts. The proposed additional policy restriction was discarded. The original policy validated offline for the production gateway with zero orders. Earlier testing caught a CLI path problem in the discarded change and a disabled-switch assumption in a test. The final run passed 90 isolated Django tests, 5 Linux collector tests and 2 service definition tests. The browser test simulates Telegram responses.

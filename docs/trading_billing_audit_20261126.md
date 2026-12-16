@@ -1,3 +1,7 @@
+## 17 December · Trading settings transfer
+
+Three callers share the offline broker validation rules, the original upload, the operator transfer and copying an explicit scope to another worker. Reviewed Terminal provisioning and Telegram connection, with no new customer screen. The transfer is limited to owner-reviewed broker settings and the five source fields. It preserves server scope, does not import account approvals, and refuses mismatched destination files or policies. The deployment check reports AI differences without authorizing execution. Tests cover idempotence, rejection, rollback and scope. Broker reports, signal delivery and a live order are separate evidence.
+
 ## 16 December · Signal publisher and existing broker policy
 
 Reviewed the two publisher identity consumers (owner preparation and Linux supervisor), one owner Telegram screen, and zero new customer or billing paths. The service only reads an existing publish-only credential for the exact reviewed stream set. It cannot create a trading approval or issue a key. Configuration checks and automatic delivery are separate. Revocation, wrong origin and unexpected account scope have regression coverage. A real Telegram sign-in, channel receipt and delivery require separate acceptance.

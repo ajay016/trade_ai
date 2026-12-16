@@ -62,7 +62,7 @@ def inherit_main_configuration(host):
 
 @transaction.atomic
 def apply_reviewed_preset(actor, host_id, preset_id):
-    from .automation import install_broker_policy
+    from .automation import install_broker_policy, validate_broker_policy
     from .models import WorkerHost, BrokerAutomationPreset
     from .remote_hosts import pin_template
     from .services import _root
@@ -74,7 +74,11 @@ def apply_reviewed_preset(actor, host_id, preset_id):
     broker = source.policy.get('settings', {}).get('broker_name', '').casefold()
     target_scope = (source.policy['settings']['expected_server'].casefold()
                     if source.template.broker == '*' and broker != '*' else '*')
-    if target_scope != source.server:
+    # A deployed server-family policy may sit on a dedicated broker template.
+    # Preserve its explicit scope when copying to a newly paired host.
+    exact = (source.server != '*' and source.template.broker == broker and broker != '*'
+             and source.server == source.policy['settings'].get('expected_server', '').casefold())
+    if target_scope != source.server and not exact:
         raise ValidationError('This preset requires a separately reviewed server scope.')
     template = pin_template(actor, host, source.template.broker, source.template.sha256, source.template.size)
     policy = {**source.policy, 'origin':settings.REMOTE_WORKER_ORIGIN}
@@ -83,6 +87,10 @@ def apply_reviewed_preset(actor, host_id, preset_id):
         if existing.policy != policy or existing.renew_while_active != source.renew_while_active:
             raise ValidationError('This machine has a different policy for that server. Review it before making changes.')
         return existing
+    if exact:
+        validate_broker_policy(actor, template.pk, json.dumps(policy))
+        return BrokerAutomationPreset.objects.create(template=template, server=source.server,
+            actor=actor, policy=policy, renew_while_active=source.renew_while_active)
     return install_broker_policy(actor, template.pk, json.dumps(policy), renew=source.renew_while_active)
 
 

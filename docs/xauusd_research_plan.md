@@ -1,3 +1,8 @@
+## 17 December · Phase 3 · Deployment parity
+
+- [x] Validate the original reviewed configuration locally. Add an idempotent deployment transfer and automated import checks for protected settings, account isolation and server scope.
+- [ ] Verify the target database, collector login and actual signal delivery independently. A configuration comparison and a synthetic AI result are separate from broker execution evidence. Retain sandbox payments.
+
 ## 16 December · Phase 3 · Local and production parity
 
 - [x] Compare the local owner's approved demo and real settings and signal providers. They matched after excluding the assigned server name. Retain the original policy logic.

@@ -54,6 +54,14 @@ def publish_preset(actor,row,*,renew=False,scope='server'):
 
 def install_broker_policy(actor,template_id,raw,*,renew=False):
     """Publish a reviewed account-independent policy, without an admin trading account."""
+    template,scope,policy=validate_broker_policy(actor,template_id,raw)
+    preset,_=BrokerAutomationPreset.objects.update_or_create(template=template,server=scope,
+        defaults=dict(policy=policy,actor=actor,renew_while_active=renew))
+    return preset
+
+
+def validate_broker_policy(actor,template_id,raw):
+    """Shared offline inspection for owner uploads and deployment previews."""
     _root(actor)
     template=BrokerTerminalTemplate.objects.select_related('host').get(pk=template_id,host__enabled=True)
     policy=config.parse(raw)
@@ -81,9 +89,7 @@ def install_broker_policy(actor,template_id,raw,*,renew=False):
         scope=policy['settings']['expected_server'].casefold()
         if scope==provisioning.SHARED_BASE:
             raise ValidationError('Use the exact server in a broker-specific policy on the shared base.')
-    preset,_=BrokerAutomationPreset.objects.update_or_create(template=template,server=scope,
-        defaults=dict(policy=policy,actor=actor,renew_while_active=renew))
-    return preset
+    return template,scope,policy
 
 
 def connection_template(account):

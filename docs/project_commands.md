@@ -1,3 +1,32 @@
+## 17 December · Phase 3 · Transfer trading settings
+
+**Local PC** — Open the repository folder in VS Code, choose the repository's `venv\Scripts\python.exe`, and use PowerShell at its root. The usual Docker Compose web container must be running. This one-time operator tool reads the same reviewed broker settings as the owner panel and the five P2 fields in the local root `.env`. A local check never connects to the VPS.
+
+```powershell
+venv\Scripts\python.exe -B deploy/transfer_trading.py local
+```
+
+**Live server** — First deploy the same revision to Linux, connect via verified shared PuTTY, and pair the Windows worker. Check the worker name and approved broker template in [Terminal provisioning](https://tradehum.com/controllers/provisioning/). Use the destination owner username, Linux hostname from `hostname -s`, VPS host, and independently verified SSH host key. The SSH key here is the public PuTTY server fingerprint. Keep private values out of command arguments. Use the deployment reference outside the repository for site-specific values.
+
+```powershell
+$destination = @('--target','<Linux-host>','--machine','<Linux-hostname>','--host-key','SHA256:<verified-fingerprint>','--worker','<worker-name>','--owner','<owner-username>','--broker','Exness')
+venv\Scripts\python.exe -B deploy/transfer_trading.py check @destination
+venv\Scripts\python.exe -B deploy/transfer_trading.py apply @destination
+```
+
+Both remote actions transfer the reviewed rules, private channel mapping and five Telegram settings in memory through SSH. Use them only for an authorized destination. The first is read-only. The second performs its own preflight, applies missing settings once and compares again. Expect the final check to report zero new policies and no new Telegram file. Review runtime differences individually. A conflict, existing automation during a change, or a different destination owner requires review. Existing values are never silently replaced. The command preserves broker and server scope, targets the approved local gateway, and deliberately excludes active session files, execution consent, trades and account bindings. There is no need to repeat this on a normal code update.
+
+In the owner panel use [Telegram connection](https://tradehum.com/controllers/telegram/) to sign in privately on the new host. Check the collector's prerequisites as described below. Account activation, route creation, publisher approval and live execution remain separate. A successful transfer alone cannot establish signal delivery.
+
+**Payment + email** — The transfer requires sandbox NOWPayments, leaves the web environment untouched and sends no notifications.
+
+**Offline verification** — The operator and systemd tests run with `venv\Scripts\python.exe -B -m unittest deploy.test_transfer_trading deploy.linux.test_service_units`. Run the integration tests below with the development database role that can create an isolated test database. Look for `OK` and destruction of the test database.
+
+```powershell
+$testDb = 'WEB_TEST_DB_NAME=test_tradehum_transfer_' + [guid]::NewGuid().ToString('N')
+docker compose exec -T -e $testDb -e DJANGO_SETTINGS_MODULE=config.test_settings -e WEB_IDENTITY_EMAIL_ENABLED=0 -e WEB_BILLING_EMAIL_ENABLED=0 -e WEB_NOWPAYMENTS_ENABLED=0 -e WEB_SIGNAL_FALLBACK_MODE=off -e WEB_NATIVE_GRANTS_ENABLED=0 -e WEB_LIVE_SIGNALS_ENABLED=0 -e WEB_WORKER_GATEWAY_ENABLED=0 web python -B web/manage.py test operations.test_trading_transfer operations.test_linux_collector operations.test_account_configuration operations.test_worker_release --noinput -v 1
+```
+
 ## 16 December · Phase 3 · Linux signal delivery
 
 **Local PC** — Open the repository in VS Code, select `web\.venv\Scripts\python.exe` and use PowerShell at the repository root. The Linux tests use the existing Compose project. Start the isolated local PostgreSQL test cluster only if it is stopped. Stop only the instance you started. These checks have no live trading or Telegram dependency.
