@@ -1,7 +1,8 @@
 ## 17 December · Phase 3 · Deployment parity
 
 - [x] Validate the original reviewed configuration locally. Add an idempotent deployment transfer and automated import checks for protected settings, account isolation and server scope.
-- [ ] Verify the target database, collector login and actual signal delivery independently. A configuration comparison and a synthetic AI result are separate from broker execution evidence. Retain sandbox payments.
+- [x] Deployed the checked bundle, verified the imported settings on a second comparison and validated the configurations and reports for two demos and one real account. Confirmed the running interpreter is restricted to the two owner demos. Retained sandbox payments.
+- [ ] Complete private Telegram sign-in. Verify routing, actual message delivery, demo management and recovery independently before live AI rollout. A synthetic AI result is separate from broker execution evidence.
 
 ## 16 December · Phase 3 · Local and production parity
 

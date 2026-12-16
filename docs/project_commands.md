@@ -27,6 +27,25 @@ $testDb = 'WEB_TEST_DB_NAME=test_tradehum_transfer_' + [guid]::NewGuid().ToStrin
 docker compose exec -T -e $testDb -e DJANGO_SETTINGS_MODULE=config.test_settings -e WEB_IDENTITY_EMAIL_ENABLED=0 -e WEB_BILLING_EMAIL_ENABLED=0 -e WEB_NOWPAYMENTS_ENABLED=0 -e WEB_SIGNAL_FALLBACK_MODE=off -e WEB_NATIVE_GRANTS_ENABLED=0 -e WEB_LIVE_SIGNALS_ENABLED=0 -e WEB_WORKER_GATEWAY_ENABLED=0 web python -B web/manage.py test operations.test_trading_transfer operations.test_linux_collector operations.test_account_configuration operations.test_worker_release --noinput -v 1
 ```
 
+The Windows regression run used the following selection. The fallback tests use simulated broker fixtures. The Windows product tests need the local test cluster described below and use the web interpreter. Keep that cluster separate from Docker.
+
+```powershell
+venv\Scripts\python.exe -B -m unittest discover -s tests -p 'test_p2_fallback*.py'
+web\.venv\Scripts\python.exe web/scripts/test_product.py operations.test_account_configuration operations.test_remote_hosts operations.test_fallback_service operations.test_fallback_api operations.test_worker_release operations.test_host_transfer portal.test_browser.TemplateBrowserTests.test_activation_readiness_failure_demo_real portal.test_browser.TemplateBrowserTests.test_owner_telegram_login_through_panel --parallel 3 -v 1
+```
+
+After deployment check the site in PuTTY. Each service should report `active` for this installation. Look for HTTP 200. A collector waiting for Telegram login needs a separate private sign-in. Once signed in, an installation without approved account routes should report `waiting_for_routes`.
+
+```bash
+cd /opt/tradehum/web
+source /opt/tradehum/.venv/bin/activate
+python manage.py check --deploy
+python manage.py migrate --check
+python manage.py product_signal_collector --check
+systemctl is-active tradehum_web tradehum_worker_gateway tradehum_signal_collector tradehum_signal_interpreter
+curl -sS --max-time 8 -o /dev/null -w 'health %{http_code}\n' https://tradehum.com/api/v1/health/
+```
+
 ## 16 December · Phase 3 · Linux signal delivery
 
 **Local PC** — Open the repository in VS Code, select `web\.venv\Scripts\python.exe` and use PowerShell at the repository root. The Linux tests use the existing Compose project. Start the isolated local PostgreSQL test cluster only if it is stopped. Stop only the instance you started. These checks have no live trading or Telegram dependency.

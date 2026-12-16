@@ -4,6 +4,8 @@
 
 Reviewed two owner screens, Terminal provisioning and Telegram connection. There are no new customer controls or scheduled jobs. The collector can detect the installed file and waits for a separate login, approved routes and publisher. See `deploy/test_transfer_trading.py`, `web/operations/test_trading_transfer.py`, the account configuration suite and worker release tests.
 
+The installed `tradehum_signal_interpreter` uses the existing demo-only checks in `operations/live_signals.py` and the worker's `p2/demo/account_messages.py`. No interpreter enrollment is copied by the transfer. The running deployment scope and remaining acceptance work are recorded in the [handoff](current_project_handoff.md).
+
 ## 16 December · Phase 3 · Linux Telegram collector
 
 `web/operations/publisher_setup.py` derives the publisher identity and checks the reviewed streams, publish-only credential, expiry, gateway origin and account isolation. Two consumers use this identity, the owner preparation action and the Linux collector. `web/operations/management/commands/product_signal_collector.py` checks prerequisites, passes only the publisher key and selected Telegram fields to the existing client, and stops it on revocation or route changes. `deploy/central.py` and `deploy/linux/tradehum_signal_collector.service` launch the supervisor. Existing static deployments retain their explicit publisher configuration. The owner page in `web/portal/telegram_login.py` and `web/portal/templates/portal/telegram_connection.html` describes automatic pickup. No new customer pages, migrations, order rules, account activation, Celery tasks or key issuance.
