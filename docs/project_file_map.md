@@ -1,3 +1,7 @@
+## 16 December · Phase 3 · Overnight production evidence
+
+The signed agent response in `web/operations/server_health.py` identifies the currently open terminals. `web/operations/enrollment.py` records scheduled login checks and worker-ready events. The heartbeat handler in `web/operations/remote_hosts.py` updates the last observation in place. The time between worker-ready events therefore measures login cadence, not the time between heartbeats. Use gateway sync timestamps, enrollment outcomes and `BrokerSnapshot.received_at` together to assess overnight continuity. Check both the accounting interval and snapshot freshness. No application code changed.
+
 ## 16 December · Phase 3 · Owner server access
 
 - `web/portal/urls.py`, `hosting_overview.server_access` and `web/portal/navigation.py` add **Windows hosting → Server access** to owner navigation, mobile links and search. The GET-only view uses the existing session and MFA checks, requires a superuser and prevents caching. The customer/worker guide links to the new page for a returning operator.

@@ -1,3 +1,8 @@
+## 16 December · Phase 3 and 8.6g · Three-demo overnight observation
+
+- [x] Check nearly 12 hours with three connected read-only owner demos on worker 1.4. All 410 scheduled checks succeeded. All 2,046 snapshots reconciled. No report coverage gaps were detected. Confirm all three identities on Windows and fresh reports afterward.
+- [ ] Add one distinct fourth demo without changing the four-slot limit. Repeat sustained checks before increasing load. No results for four or more terminals, execution, or trade attribution follow from these flat accounts.
+
 ## 16 December · Phase 3 and 8.6g · Returning operator
 
 - [x] Add and locally test a dedicated owner-only guide for restoring Linux and Windows operator access without pairing again.

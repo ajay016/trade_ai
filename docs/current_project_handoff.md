@@ -1,3 +1,11 @@
+## 16 December · Phase 3 and 8.6g · Overnight production check passed
+
+**Live server** · From 15 December 22:03:54 to 16 December 10:00:50 UTC the three owner demos in creation order passed 137, 137 and 136 login rechecks. They delivered 683, 682 and 681 snapshots. Median spacing was 62.9 seconds for each. The longest interval was 95.78 seconds. All 2,046 windows advanced and reconciled against stored accounting data, balance and margin. No failed verification was recorded. The deployed `product_report_audit` and overnight interval audit returned `COVERED_ACCOUNTING_MATCHED` on every demo. The owner report filters each selected one distinct cash flow and zero trades. No trade attribution or execution was exercised.
+
+The gateway and web service stayed up from the previous checkpoint. The longest gap in gateway sync logs was 7.01 seconds. All seven scheduled jobs were healthy. A signed health response on worker 1.4 confirmed the approved template, three matching terminals and no observation issues. All three reported again and were verified, read-only and caught up at 10:02:31 UTC. The final availability probe used active pairing and heartbeat time after correcting a diagnostic reference to a nonexistent model attribute. The server was accepting assignments with 3/4 in use, one free, and no reservations, cleanup or pending setup. Periodic checks cannot rule out brief disconnects between observations.
+
+**Next** · Add a fourth distinct owner demo and leave automation off. No production service, account or limit changes were made. The separate owner guide remains a local change pending deployment. No payments, notifications or orders were initiated.
+
 ## 16 December · Phase 3 · Owner server access guide
 
 **Local PC** · Added **Windows hosting → Server access** at `/controllers/hosting/access/`. The page distinguishes a shared Plink console from manual PuTTY and Remote Desktop access. It includes identity checks, copy controls and safe disconnect instructions. The local ignored `web/.env` has only six new display references for these servers. The SSH fingerprint came from the previous transfer instructions and the Windows thumbprint from the earlier certificate screenshot. Both references matched the rendered commands and guide text. No fresh remote identity check was performed.

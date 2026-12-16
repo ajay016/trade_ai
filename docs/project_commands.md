@@ -1,3 +1,7 @@
+## 16 December · Phase 3 · Fourth demo ready for the owner
+
+After reconnecting, the three existing owner demos passed the overnight login and accounting checks. With 3/4 still in use and one available, open **Accounts → Add account** and add a single distinct Exness MT5 demo. Keep automation off. The fourth-demo checklist below covers placement and verification. Skip installation, pairing and resizing. Check current availability again if time has elapsed.
+
 ## 16 December · Phase 3 · Reconnect from the main Windows PC
 
 Open **Windows hosting → Server access** (`/controllers/hosting/access/`) in the owner workspace. Reconnecting to a paired server does not require a new installation or pairing command.
