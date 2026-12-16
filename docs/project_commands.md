@@ -1,3 +1,10 @@
+## 16 December · Phase 3 · Fifth demo on the existing Windows host
+
+1. In the production owner workspace, open **Windows hosting → Windows terminal limits**. At the last check the paired host was accepting assignments with **4/5 in use**, one free, no reservations and no cleanup. If that has changed, check the existing assignments first. Leave concurrent checks at one. Skip installation, pairing, restarts and resizing.
+2. Open [Accounts](https://tradehum.com/accounts/) → **Add account**. Choose Exness and Demo, enter one new demo login, its exact MT5 server and its trading password privately, then save once. Leave automation off on every account.
+3. Check that the fifth demo reaches **Demo login verified**. Check **Reports** for the correct account and its funding activity. Expect **5/5 in use** after assignment. If a check fails, keep the original entry for diagnostics and pause further additions.
+4. Before any higher limit, match five distinct terminals in a fresh signed health check, verify two scheduled rechecks and fresh reports after them for every demo, and repeat coverage, load and resource checks. A login badge alone does not verify reporting.
+
 ## 16 December · Phase 3 · Fourth demo ready for the owner
 
 After reconnecting, the three existing owner demos passed the overnight login and accounting checks. With 3/4 still in use and one available, open **Accounts → Add account** and add a single distinct Exness MT5 demo. Keep automation off. The fourth-demo checklist below covers placement and verification. Skip installation, pairing and resizing. Check current availability again if time has elapsed.

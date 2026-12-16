@@ -1,3 +1,17 @@
+## 16 December · Phase 3 and 8.6g · Four connected demos
+
+**Live server** · From 10:04:55 to 10:19:42 UTC on 16 December 2026, the fourth Exness demo joined the existing three on worker 1.4. Its login verified in about 30 seconds and the first report arrived in about 40 seconds. All four passed at least two scheduled rechecks and reported again. The final audit covered 57 snapshots (14, 15, 14, 14 in creation order). All advanced, matched accounting data and had no gaps. The full report audit also passed for each demo. Each owner Reports link selected the correct account and showed its single funding row. With no trades or positions, execution and trade attribution remain untested.
+
+The server completed 100 of 100 report reads at four concurrent requests (median 78 ms, 95th percentile 118 ms, maximum 139 ms). This measured server-side queries and serialization. All 15 nonempty account selections passed the report and export checks. During a controlled gateway restart at 10:11:43 UTC the website stayed up. All four accounts sent observations within 32 seconds and new reports within 60 seconds. The 553-second monitor saw no failure samples. The largest sampled report age was 94 seconds.
+
+Windows showed roughly 521 MB combined for four MT5 processes, with 37–38% total memory use in spot checks. The Processes tab displayed “Suspended” on one row. Repeated Details checks showed all four distinct PIDs running, including after resizing. Signed health matched all four terminals and reporting continued. The reason for the conflicting label is unknown. This short run cannot rule out brief interruptions or establish maximum production capacity.
+
+At 4/4 the allocation test rejected overflow. A fifth reservation fit on the same host in a rolled-back transaction. The subsequent audited limit change from four to five kept concurrency at one and all four assignments unchanged. Signed health passed before and after the change. The final check found four installed, one available, no reservations or cleanup, all reports caught up and all seven jobs healthy. **Next** · Add one distinct fifth owner demo only. Leave automation off. No installation or pairing is needed.
+
+**Local PC** · Documentation only. Production application code remained at `7555726`. The separate owner server access guide remains pending deployment.
+
+**Payment + email** · No payments, customer messages or orders initiated. Live signals and execution grants stayed disabled.
+
 ## 16 December · Phase 3 and 8.6g · Overnight production check passed
 
 **Live server** · From 15 December 22:03:54 to 16 December 10:00:50 UTC the three owner demos in creation order passed 137, 137 and 136 login rechecks. They delivered 683, 682 and 681 snapshots. Median spacing was 62.9 seconds for each. The longest interval was 95.78 seconds. All 2,046 windows advanced and reconciled against stored accounting data, balance and margin. No failed verification was recorded. The deployed `product_report_audit` and overnight interval audit returned `COVERED_ACCOUNTING_MATCHED` on every demo. The owner report filters each selected one distinct cash flow and zero trades. No trade attribution or execution was exercised.

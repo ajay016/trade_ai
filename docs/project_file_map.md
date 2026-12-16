@@ -1,3 +1,9 @@
+## 16 December · Phase 3 and 8.6g · Four-demo checks
+
+The production test exercised `seat_for_registration` in `web/operations/capacity.py` at the full limit and inside a rolled-back five-slot trial. The committed change used `resize_host` in `web/operations/host_setup.py` with the previous limit of four. Check `machine_counts` for available seats and `web/operations/server_health.py` for matching open account identities before and after resizing. Changing the limit alone did not install a terminal.
+
+For each demo, compare enrollment events in `web/operations/enrollment.py`, worker observations in `web/operations/remote_hosts.py`, report filters in `web/reporting/views.py` and coverage in `web/reporting/reconciliation.py`. Windows Task Manager's **Details** view filtered to `terminal64.exe` showed all four processes running. Verify continuing observations and advancing reports when the Processes tab displays a conflicting status. No application files changed.
+
 ## 16 December · Phase 3 · Overnight production evidence
 
 The signed agent response in `web/operations/server_health.py` identifies the currently open terminals. `web/operations/enrollment.py` records scheduled login checks and worker-ready events. The heartbeat handler in `web/operations/remote_hosts.py` updates the last observation in place. The time between worker-ready events therefore measures login cadence, not the time between heartbeats. Use gateway sync timestamps, enrollment outcomes and `BrokerSnapshot.received_at` together to assess overnight continuity. Check both the accounting interval and snapshot freshness. No application code changed.

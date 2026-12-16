@@ -1,3 +1,9 @@
+## 16 December · Phase 3 and 8.6g · Four-demo load and recovery
+
+- [x] Confirm four authenticated read-only owner demos for about 15 minutes. All passed two or more scheduled verification cycles and sent fresh reports after the gateway restart and after resizing. All 57 snapshots reconciled. All 100 concurrent-batch report reads and all 15 account selections passed.
+- [x] Verify the full host rejects overflow, then open the fifth test slot only. Current occupancy is 4/5 with one concurrent check. Four distinct processes showed Running in Details despite one conflicting Processes label.
+- [ ] Add a fifth distinct demo and repeat sustained observations, reporting and host checks. Monitor MT5 process status and report delays as load rises. A longer soak and representative broker activity are still needed before establishing a production limit. No trading permissions changed.
+
 ## 16 December · Phase 3 and 8.6g · Three-demo overnight observation
 
 - [x] Check nearly 12 hours with three connected read-only owner demos on worker 1.4. All 410 scheduled checks succeeded. All 2,046 snapshots reconciled. No report coverage gaps were detected. Confirm all three identities on Windows and fresh reports afterward.
