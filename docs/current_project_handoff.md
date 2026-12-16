@@ -1,3 +1,15 @@
+## 16 December · Phase 3 · Owner server access guide
+
+**Local PC** · Added **Windows hosting → Server access** at `/controllers/hosting/access/`. The page distinguishes a shared Plink console from manual PuTTY and Remote Desktop access. It includes identity checks, copy controls and safe disconnect instructions. The local ignored `web/.env` has only six new display references for these servers. The SSH fingerprint came from the previous transfer instructions and the Windows thumbprint from the earlier certificate screenshot. Both references matched the rendered commands and guide text. No fresh remote identity check was performed.
+
+**Verification** · The isolated test cluster needed extra startup time for recovery. Six focused tests passed and the expanded run passed all ten tests, including those six. The Django system check found no issues. The expanded local command from the repository root was
+
+```powershell
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py portal.test_hosting_guide portal.test_browser.TemplateBrowserTests.test_server_access_copy_navigation_and_mobile_layout portal.test_browser.TemplateBrowserTests.test_connection_guide_owner_lookup_and_mobile_navigation portal.test_browser.TemplateBrowserTests.test_owner_sidebar_scrollbar_on_windows_hosting portal.test_browser.TemplateBrowserTests.test_page_finder_layout_and_keyboard_navigation portal.test_browser.TemplateBrowserTests.test_page_finder_customer_destinations_and_appearance portal.test_browser.TemplateBrowserTests.test_shared_navigation_on_operational_panels --parallel 1 -v 1
+```
+
+**Live server** · Page deployment pending. Use only the six guide references on the production host, collect static files and restart the web service with the deployed version. The last confirmed test limit was 3/4 in use. Check overnight continuity and current availability before adding one demo. No live account, trading, pairing, payment or email changes were made.
+
 ## 16 December · Phase 3 and 8.6g · Three authenticated demos passed on worker 1.4
 
 **Production check** · From the third Exness demo's creation at 21:52:01 UTC on 15 December to 22:03:54 UTC, each demo delivered 11 new snapshots. The new demo verified in about 27 seconds and reported in 38. All three passed two scheduled rechecks in this interval. The new demo's second recheck completed at 22:03:16 and its next capture arrived at 22:03:42. Signed worker checks showed the approved build, exactly the same three active terminal identities and no observation issues. No login failures or report failures were recorded. Trading and automation stayed off.

@@ -63,7 +63,8 @@ urlpatterns += [path("controllers/hosting/servers/<uuid:machine_id>/", server_de
                 path("controllers/hosting/accounts/<uuid:account_id>/transfer/", transfer_account, name="hosting-transfer")]
 urlpatterns += [path("controllers/hosting/requests/", setup_requests, name="host-setup-requests")]
 urlpatterns += [path('controllers/hosts/windows-installer/', windows_installer, name='main-windows-installer')]
-from .hosting_overview import overview as hosting_overview, placement_review, connection_guide
+from .hosting_overview import overview as hosting_overview, placement_review, connection_guide, server_access
+urlpatterns += [path('controllers/hosting/access/', server_access, name='server-access')]
 urlpatterns += [path('controllers/hosting/guide/', connection_guide, name='hosting-guide')]
 urlpatterns += [path('controllers/hosting/placement/<int:notice_id>/', placement_review, name='hosting-placement')]
 urlpatterns += [path('controllers/hosting/', hosting_overview, name='hosting-overview')]

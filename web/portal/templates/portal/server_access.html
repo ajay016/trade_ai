@@ -1,0 +1,108 @@
+{% extends 'portal/panel_base.html' %}{% load static %}
+{% block page_styles %}{{ block.super }}
+<link rel="stylesheet" href="{% static 'portal/hosting_guide.css' %}?v=2">
+<script defer src="{% static 'portal/hosting_guide.js' %}"></script>
+<script defer src="{% static 'portal/server_access.js' %}"></script>
+{% endblock %}
+{% block panel_body %}
+<main class="hosting-guide" id="content">
+  <header class="guide-intro" id="start">
+    <span>Windows hosting / Owner only</span>
+    <h1>Server access</h1>
+    <p>Start on your own Windows PC. Use Plink for the Linux console and Remote Desktop for the Windows VPS. If both are open, go straight to the checks.</p>
+    <nav aria-label="Choose a starting point">
+      <a href="#linux">Linux · Plink <b>01 ↓</b></a>
+      <a href="#windows">Windows · Remote Desktop <b>02 ↓</b></a>
+      <a href="#checks">Both connected <b>03 ↓</b></a>
+    </nav>
+  </header>
+  <div class="guide-layout">
+    <nav class="guide-index" aria-label="Server access steps">
+      <strong>Connect from your PC</strong>
+      <a href="#linux">01 &nbsp; Linux SSH</a>
+      <a href="#windows">02 &nbsp; Windows VPS</a>
+      <strong>Check and finish</strong>
+      <a href="#checks">03 &nbsp; Verify TradeHum</a>
+      <a href="#disconnect">04 &nbsp; Disconnect safely</a>
+      <a href="#start">↑ Back to start</a>
+    </nav>
+    <div class="guide-steps">
+      <section id="linux">
+        <header><span>01</span><h2>Open the Linux console</h2></header>
+        <p class="guide-location">Main PC · Windows PowerShell</p>
+        {% if linux %}
+        <p class="guide-note"><b>{{ linux.hostname }}</b> · {{ linux.ip }} · SSH port 22 · User <code>root</code></p>
+        {% else %}
+        <p class="guide-note"><b>Linux details unavailable.</b> Check the address and hostname in your provider panel and confirm the SSH fingerprint from a trusted server console. Use the PuTTY steps below until the guide is configured.</p>
+        {% endif %}
+        <p>Already connected with Plink? Keep that window open and check sharing below. A regular PuTTY session is sufficient for manual work.</p>
+        {% if linux %}
+        <ol>
+          <li>Press <kbd>Win</kbd> + <kbd>R</kbd>, enter <code>powershell</code> and press <kbd>Enter</kbd>.</li>
+          <li>Paste this entire command into PowerShell and press <kbd>Enter</kbd>. Plink checks the saved Linux host key and enables connection sharing.
+            <pre data-copy><code>plink.exe -ssh -share -P 22 -hostkey "{{ linux.fingerprint }}" root@{{ linux.ip }}</code></pre>
+          </li>
+          <li>At the password prompt enter the Linux root password privately and press <kbd>Enter</kbd>. No characters appear while typing. If asked to press Return to begin the session, press <kbd>Enter</kbd> once more.</li>
+          <li>Run <code>hostname</code> at the Linux prompt. Expect <b>{{ linux.hostname }}</b>. Leave this window open.</li>
+        </ol>
+        <p class="guide-location">Main PC · Second Windows PowerShell window</p>
+        <p>Press <kbd>Win</kbd> + <kbd>R</kbd>, enter <code>powershell</code> and press <kbd>Enter</kbd> again. Run these two lines together to check sharing.</p>
+        <pre data-copy><code>plink.exe -shareexists -ssh -P 22 root@{{ linux.ip }}
+$LASTEXITCODE</code></pre>
+        <p class="guide-note"><b>0 means sharing is ready.</b> Close only the second window. Any other number means no usable shared session was found. Check the first window is still at the Linux prompt and both windows use the same Windows user and privilege level.</p>
+        <details><summary>Plink is missing or reports a host key mismatch</summary>
+          <p>If Windows cannot find Plink, use <code>Get-Command plink.exe</code> to check your PATH or use PuTTY below. If the host key differs, stop. Confirm the current fingerprint independently in your provider’s server console before making any change.</p>
+        </details>
+        {% endif %}
+        <details{% if not linux %} open{% endif %}><summary>Use PuTTY instead for a manual session</summary>
+          <ol>
+            <li>On your PC open <b>PuTTY → Session</b>. Enter {% if linux %}<code>root@{{ linux.ip }}</code>{% else %}the Linux VPS address{% endif %} in <b>Host Name</b>. Select <b>SSH</b>, port <b>22</b>, then <b>Open</b>.</li>
+            <li>If PuTTY prompts for the host key, compare its fingerprint with {% if linux %}<code>{{ linux.fingerprint }}</code>{% else %}the independently verified Linux fingerprint{% endif %}. Stop if it differs.</li>
+            <li>Sign in as <code>root</code> with the Linux password and run <code>hostname</code>. Confirm {% if linux %}<b>{{ linux.hostname }}</b>{% else %}the Linux VPS hostname{% endif %}. For shared command access use Plink with sharing enabled.</li>
+          </ol>
+        </details>
+        <a href="#windows">Continue to the Windows VPS →</a>
+      </section>
+      <section id="windows">
+        <header><span>02</span><h2>Open the Windows desktop</h2></header>
+        <p class="guide-location">Main PC · Remote Desktop Connection</p>
+        {% if windows %}
+        <p class="guide-note"><b>{{ windows.hostname }}</b> · {{ windows.ip }} · User <code>Administrator</code></p>
+        {% else %}
+        <p class="guide-note"><b>Windows details unavailable.</b> Find the Windows VPS address in the provider panel. Confirm the certificate through a trusted console before accepting a warning.</p>
+        {% endif %}
+        <ol>
+          <li>Minimize the Linux window. On your own PC press <kbd>Win</kbd> + <kbd>R</kbd>. {% if windows %}Paste this command and press <kbd>Enter</kbd>.
+            <pre data-copy><code>mstsc /v:{{ windows.ip }} /prompt</code></pre>
+          {% else %}Enter <code>mstsc</code>, press <kbd>Enter</kbd>, enter the Windows VPS address in <b>Computer</b> and click <b>Connect</b>.{% endif %}</li>
+          <li>If Windows offers your Microsoft account, choose <b>More choices → Use a different account</b>. Enter <code>Administrator</code> and the Windows VPS password. Click <b>OK</b>.</li>
+          <li>If a certificate warning appears, open <b>View certificate → Details → Thumbprint</b>.
+            {% if windows %}<p>Previously seen on <b>{{ windows.hostname }}</b></p><pre><code>{{ windows.fingerprint }}</code></pre>{% endif %}
+            Compare the entire thumbprint with a trusted reference. Ignore spaces and letter case. If it matches and the certificate is current, click <b>OK</b> then <b>Yes</b>. If it differs, is expired or you cannot verify it, cancel and check with the provider.</li>
+          <li>Inside the remote desktop, open <b>Start → Windows PowerShell</b> and run <code>hostname</code>. Expect {% if windows %}<b>{{ windows.hostname }}</b>{% else %}the Windows VPS hostname{% endif %}.</li>
+        </ol>
+        <p>Already paired? Reopening Remote Desktop needs no new worker command. MT5 can run in the background without an open terminal window.</p>
+        <a href="#checks">Check the running services →</a>
+      </section>
+      <section id="checks">
+        <header><span>03</span><h2>Check TradeHum before adding accounts</h2></header>
+        <p class="guide-location">Linux console · Read-only checks</p>
+        <pre data-copy><code>systemctl is-active tradehum_web tradehum_worker_gateway</code></pre>
+        <p>Expect two lines reading <b>active</b>. If either service is down, review its status before continuing.</p>
+        <p class="guide-location">Main PC · TradeHum owner workspace</p>
+        <ol>
+          <li>Open <a href="{% url 'host-setup' %}#section-machines">Windows terminal limits</a>. Check for an online machine, a recent heartbeat and an available slot. Reserved slots and slots awaiting cleanup are unavailable.</li>
+          <li>If the machine is offline, follow <a href="{% url 'hosting-guide' %}#reconnect">Restore an existing connection</a>. Use <a href="{% url 'hosting-guide' %}#register-server">Register a server</a> only for a new machine.</li>
+          <li>Open <a href="/accounts/">Accounts</a>. Confirm each login is verified. Open each <b>Reports</b> link to check the selected account and latest data. For a capacity test, leave automation off and add only one new demo at a time.</li>
+        </ol>
+        <a href="#disconnect">Finish the session →</a>
+      </section>
+      <section id="disconnect">
+        <header><span>04</span><h2>Disconnect safely</h2></header>
+        <p>Close Remote Desktop with the <b>×</b> on its connection bar and confirm <b>Disconnect</b>. Leave the Windows user signed in. After shared commands finish, type <code>exit</code> at the Linux prompt. Leave both VPS machines powered on.</p>
+        <a href="#start">↑ Back to start</a>
+      </section>
+    </div>
+  </div>
+</main>
+{% endblock %}

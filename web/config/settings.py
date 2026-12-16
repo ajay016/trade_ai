@@ -36,6 +36,13 @@ LOCAL_COMPOSE = os.environ.get("WEB_LOCAL_COMPOSE") == "1" or (
 )
 LOCAL_COMPOSE_CONTAINER = LOCAL_COMPOSE and os.name != "nt"
 ALLOWED_HOSTS = os.environ.get("WEB_ALLOWED_HOSTS", "127.0.0.1,localhost").split(",")
+# Display-only references for the owner guide. These never set a network endpoint.
+GUIDE_LINUX_IP = os.environ.get("WEB_GUIDE_LINUX_IP", "").strip()
+GUIDE_LINUX_HOST = os.environ.get("WEB_GUIDE_LINUX_HOST", "").strip()
+GUIDE_LINUX_HOST_KEY = os.environ.get("WEB_GUIDE_LINUX_HOST_KEY", "").strip()
+GUIDE_WINDOWS_IP = os.environ.get("WEB_GUIDE_WINDOWS_IP", "").strip()
+GUIDE_WINDOWS_HOST = os.environ.get("WEB_GUIDE_WINDOWS_HOST", "").strip()
+GUIDE_WINDOWS_THUMBPRINT = os.environ.get("WEB_GUIDE_WINDOWS_THUMBPRINT", "").strip()
 LOCAL_NGROK_HOST = os.environ.get("WEB_LOCAL_NGROK_HOST", "").strip().lower()
 # Private request metadata set by our local-agent middleware. HTTP request
 # headers enter Django with an HTTP_ prefix and cannot set this key.

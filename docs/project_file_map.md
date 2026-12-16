@@ -1,3 +1,9 @@
+## 16 December · Phase 3 · Owner server access
+
+- `web/portal/urls.py`, `hosting_overview.server_access` and `web/portal/navigation.py` add **Windows hosting → Server access** to owner navigation, mobile links and search. The GET-only view uses the existing session and MFA checks, requires a superuser and prevents caching. The customer/worker guide links to the new page for a returning operator.
+- `web/config/settings.py` reads optional host references documented in `web/.env.example`. The guide validates IPv4 addresses, hostnames and fingerprints before creating commands. Unconfigured machines use manual instructions. `web/portal/templates/portal/server_access.html` reuses the connection guide layout. `web/portal/static/portal/server_access.js` copies the selected block or highlights it for manual copying. No remote operations, database writes, password inputs or pairing changes are introduced by the page.
+- `web/portal/test_hosting_guide.py` and `web/portal/test_browser.py` cover permission boundaries, incomplete configuration, copy behavior, navigation and narrow viewports.
+
 ## 16 December · Phase 3 and 8.6g · Three connected demos
 
 - `web/operations/enrollment.py` and `web/operations/remote_hosts.py` provide scheduled login checks and signed worker health. Rechecked owner cards and distinct terminal assignments across a controlled gateway restart. Windows Task Manager showed three MetaTrader 5 background processes.

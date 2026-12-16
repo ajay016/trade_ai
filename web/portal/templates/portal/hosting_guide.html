@@ -143,6 +143,7 @@
       <section id="reconnect">
         <header><span>07</span><h2>Restore an existing connection</h2></header>
         <p class="guide-location">Already paired · Offline or no response</p>
+        <p>Need to sign in to the VPS first? Open <a href="{% url 'server-access' %}">Server access</a> for Linux and Windows sign-in steps.</p>
         <ol>
           <li><b>Main PC</b> — Open <a href="{% url 'hosting-overview' %}#servers">Windows servers</a> and select the matching name. Check the heartbeat and worker access. For a local installation, check its local services. For disabled or revoked access, resolve the owner’s access decision before proceeding.</li>
           <li><b>Remote Windows server</b> — Confirm it is awake and online. Open Start → <b>Task Scheduler → Task Scheduler Library → TradeHum Remote Worker</b>. If stopped and access is authorized, right-click → <b>Run</b>. Leave a running task alone.</li>

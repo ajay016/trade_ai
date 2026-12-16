@@ -1,3 +1,15 @@
+## 16 December · Phase 3 · Reconnect from the main Windows PC
+
+Open **Windows hosting → Server access** (`/controllers/hosting/access/`) in the owner workspace. Reconnecting to a paired server does not require a new installation or pairing command.
+
+1. On your own PC press **Win + R**, type `powershell`, then press **Enter**. Use **Copy command** under **Open the Linux console**. Paste and run the whole command once, enter the root password only at the private prompt, and run `hostname`. Leave the verified session open.
+2. Open a second ordinary PowerShell window as the same Windows user. Run the guide's sharing check. A zero exit code means the shared session is usable. Close only the second window. A PuTTY window alone is sufficient for manual work but might not provide sharing.
+3. On the main PC use **Win + R** again. Run the Windows command from the guide, select **More choices → Use a different account** if necessary, and sign in using the VPS Administrator account. Verify any certificate warning against a previously trusted thumbprint. Check `hostname` on the remote desktop.
+4. On Linux run `systemctl is-active tradehum_web tradehum_worker_gateway`. Expect two active services. In the owner panel confirm the worker heartbeat, assignments, free slots and fresh account reports. Recheck the three existing demos before continuing with the fourth below.
+5. When finished, close Remote Desktop with **Disconnect**. Leave the VPS user signed in. When shared work has finished, run `exit` in the Linux console.
+
+**One-time guide settings per deployment** · The optional six `WEB_GUIDE_` values in `web/.env.example` are display references. Set them in the ignored `web/.env` locally or `/etc/tradehum/web.env` on Linux. Copy just those six lines from the local file when the machines match. Use numeric IPv4 addresses, hostnames, the Plink SHA256 host key fingerprint and the 40 hexadecimal characters shown under the RDP certificate's Thumbprint field. Never put passwords, private keys or worker commands in those fields. If a reference changes, verify it independently before replacing it. Deploy the code and collect static files, then restart the web service for settings changes. No migration or worker upgrade is needed. Missing or malformed references leave manual directions in place for the affected server.
+
 ## 16 December · Phase 3 and 8.6g · Fourth owner demo on the paired server
 
 The Windows server is paired and runs worker 1.4. The production terminal limit was raised to four with one concurrent check. Skip pairing, installation, restart and resize if the conditions below still hold.

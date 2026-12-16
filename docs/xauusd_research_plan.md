@@ -1,3 +1,8 @@
+## 16 December · Phase 3 and 8.6g · Returning operator
+
+- [x] Add and locally test a dedicated owner-only guide for restoring Linux and Windows operator access without pairing again.
+- [ ] Publish the guide with the verified host references on the live installation. Check the three existing demo histories, worker health and free capacity after reconnecting. Proceed with the fourth demo only if these checks pass. No new capacity result or trading approval follows from the guide tests.
+
 ## 16 December · Phase 3 and 8.6g · Three-terminal acceptance
 
 - [x] Confirm three distinct read-only Exness demos on worker 1.4 with two successful scheduled rechecks each and subsequent snapshots. Match coverage, cash flows, individual and combined reports, and in-memory CSV output. Actual trade history remains untested.

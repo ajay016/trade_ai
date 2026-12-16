@@ -20,6 +20,46 @@ class ConnectionGuideTests(TestCase):
         cls.owner = get_user_model().objects.create(username='guide-owner', email='owner@example.test', is_superuser=True)
         cls.user = get_user_model().objects.create(username='guide-user', email='customer@example.test')
 
+    @override_settings(GUIDE_LINUX_IP='192.0.2.4', GUIDE_LINUX_HOST='ubuntu-example',
+                       GUIDE_LINUX_HOST_KEY='SHA256:' + 'A'*43, GUIDE_WINDOWS_IP='192.0.2.5',
+                       GUIDE_WINDOWS_HOST='win-example', GUIDE_WINDOWS_THUMBPRINT='a'*40)
+    def test_server_access_requires_owner_session_and_has_private_navigation(self):
+        url = reverse('server-access')
+        self.assertRedirects(self.client.get(url), '/login/', fetch_redirect_response=False)
+        self.client.force_login(self.user)
+        for staff in (False, True):
+            self.user.is_staff = staff
+            self.user.save(update_fields=['is_staff'])
+            denied = self.client.get(url)
+            self.assertEqual(denied.status_code, 403)
+            self.assertNotContains(denied, '192.0.2.', status_code=403)
+            self.assertNotContains(self.client.get('/overview/'), url)
+        self.client.force_login(self.owner)
+        with override_settings(REQUIRE_ROOT_MFA=True):
+            self.assertRedirects(self.client.get(url), '/login/', fetch_redirect_response=False)
+        self.assertEqual(self.client.post(url).status_code, 405)
+        page = self.client.get(url, {'host': 'attacker.invalid'})
+        self.assertIn('no-store', page['Cache-Control'])
+        self.assertContains(page, 'plink.exe -ssh -share -P 22 -hostkey "SHA256:' + 'A'*43 + '" root@192.0.2.4')
+        self.assertContains(page, 'plink.exe -shareexists -ssh -P 22 root@192.0.2.4')
+        self.assertContains(page, 'mstsc /v:192.0.2.5 /prompt')
+        self.assertContains(page, 'win-example')
+        self.assertContains(page, 'a'*40)
+        self.assertNotContains(page, 'attacker.invalid')
+        self.assertEqual([i['label'] for i in page.context['panel_nav'] if i['active']], ['Server access'])
+        self.assertContains(self.client.get(self.url), url)
+
+    @override_settings(GUIDE_LINUX_IP='192.0.2.4 | echo invalid', GUIDE_LINUX_HOST='ubuntu-example',
+                       GUIDE_LINUX_HOST_KEY='SHA256:' + 'A'*43, GUIDE_WINDOWS_IP='192.0.2.5',
+                       GUIDE_WINDOWS_HOST='win-example', GUIDE_WINDOWS_THUMBPRINT='')
+    def test_server_access_omits_unsafe_or_incomplete_commands(self):
+        self.client.force_login(self.owner)
+        page = self.client.get(reverse('server-access'))
+        self.assertContains(page, 'Linux details unavailable')
+        self.assertContains(page, 'Windows details unavailable')
+        for text in ('plink.exe -ssh', 'mstsc /v:', 'echo invalid', '192.0.2.5'):
+            self.assertNotContains(page, text)
+
     def test_owner_only_read_only_and_environment_specific(self):
         self.assertEqual(self.client.get(self.url).status_code, 302)
         self.client.force_login(self.user)

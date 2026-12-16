@@ -1,5 +1,7 @@
+import re
 from collections import defaultdict
 from datetime import timedelta
+from ipaddress import IPv4Address
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -19,6 +21,33 @@ from operations.host_setup import machine_counts, machines_with_counts
 from operations.models import CapacityNotice, TerminalSlot, WindowsSeat, WorkerHost
 from .tables import paginate
 from .views import allowed
+
+
+def _guide_server(address, hostname, fingerprint, pattern):
+    # Never put free-form environment or request text into a copyable shell command.
+    try:
+        ip = str(IPv4Address(address))
+    except ValueError:
+        return None
+    if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9.-]{0,252}', hostname) or not re.fullmatch(pattern, fingerprint):
+        return None
+    return dict(ip=ip, hostname=hostname, fingerprint=fingerprint)
+
+
+@never_cache
+@require_GET
+def server_access(request):
+    if not allowed(request):
+        return redirect('/login/')
+    if not request.user.is_superuser:
+        return HttpResponseForbidden('Owner access required.')
+    return render(request, 'portal/server_access.html', {
+        'title': 'Server access',
+        'linux': _guide_server(settings.GUIDE_LINUX_IP, settings.GUIDE_LINUX_HOST,
+                               settings.GUIDE_LINUX_HOST_KEY, r'SHA256:[a-zA-Z0-9+/]{43}'),
+        'windows': _guide_server(settings.GUIDE_WINDOWS_IP, settings.GUIDE_WINDOWS_HOST,
+                                 settings.GUIDE_WINDOWS_THUMBPRINT, r'[A-Fa-f0-9]{40}'),
+    })
 
 
 @never_cache
@@ -152,7 +181,6 @@ def _guide_route(host, counts):
 @never_cache
 @require_GET
 def connection_guide(request):
-    import re
     from billing.customer_access import sandbox_controls_enabled
     from operations.remote_agent import trusted_origin
     if not allowed(request):

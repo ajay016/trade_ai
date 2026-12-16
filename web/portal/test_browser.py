@@ -22,6 +22,37 @@ from accounts.mfa import enroll_root
 @override_settings(DEBUG=True, REQUIRE_ROOT_MFA=False, REQUIRE_VERIFIED_EMAIL=False,
                    PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
 class TemplateBrowserTests(StaticLiveServerTestCase):
+    @override_settings(GUIDE_LINUX_IP='192.0.2.4', GUIDE_LINUX_HOST='ubuntu-example',
+                       GUIDE_LINUX_HOST_KEY='SHA256:' + 'A'*43, GUIDE_WINDOWS_IP='192.0.2.5',
+                       GUIDE_WINDOWS_HOST='win-example', GUIDE_WINDOWS_THUMBPRINT='a'*40)
+    def test_server_access_copy_navigation_and_mobile_layout(self):
+        self.login('owner')
+        self.page.locator('#panel-navigation summary').filter(has_text='Windows hosting').click()
+        self.page.locator('#panel-navigation').get_by_role('link', name='Server access').click()
+        area = self.page.locator('main.hosting-guide')
+        expect(area.get_by_role('heading', name='Server access')).to_be_visible()
+        self.context.grant_permissions(['clipboard-read', 'clipboard-write'])
+        first = area.locator('#linux').get_by_role('button', name='Copy command').first
+        first.click()
+        expect(area.locator('#linux [role=status]').first).to_have_text('Copied')
+        copied = self.page.evaluate('navigator.clipboard.readText()')
+        self.assertEqual(copied, area.locator('#linux pre').first.inner_text())
+        area.locator('.guide-intro a[href="#windows"]').click()
+        expect(area.locator('#windows h2')).to_be_in_viewport()
+        expect(area.locator('.guide-index [aria-current=step]')).to_have_attribute('href', '#windows')
+        self.context.clear_permissions()
+        self.page.evaluate("Object.defineProperty(navigator, 'clipboard', {value:undefined})")
+        area.locator('#windows button').click()
+        expect(area.locator('#windows [role=status]')).to_contain_text('Ctrl+C')
+        self.assertEqual(self.page.evaluate('window.getSelection().toString()'), 'mstsc /v:192.0.2.5 /prompt')
+        for width in (1440, 1024, 390, 320):
+            self.page.set_viewport_size({'width':width,'height':870})
+            self.assertTrue(area.evaluate("e=>e.scrollWidth<=e.clientWidth+1"), width)
+        area.locator('.guide-intro a[href="#checks"]').click()
+        expect(area.locator('#checks h2')).to_be_in_viewport()
+        expect(self.page.locator('#panel-navigation')).to_be_hidden()
+        expect(area.locator('#checks button')).to_be_visible()
+
     @override_settings(LOCAL_COMPOSE_CONTAINER=True, NOWPAYMENTS_ENABLED=True, NOWPAYMENTS_ENVIRONMENT='sandbox',
                        REMOTE_WORKER_ORIGIN='https://gateway.example.test:18445')
     def test_connection_guide_owner_lookup_and_mobile_navigation(self):
