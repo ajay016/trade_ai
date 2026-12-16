@@ -1,3 +1,9 @@
+## 16 December · Phase 3 · Batch test target of ten demos
+
+- [x] Verify the seventh read-only demo, increase the terminal limit to ten with one concurrent check and confirm fresh reports on all seven existing demos.
+- [x] Verify ten distinct assignments and Windows processes, report completeness, CPU recovery, memory and gateway health during the short batch test. All 150 mixed server-side report reads passed at ten.
+- [ ] Hold at ten read-only demos. Investigate intervals above 120 seconds during login verification and remote checks overlapping despite the setting of one. Verify longer-term stability before another increase. This run excludes trade execution.
+
 ## 16 December · Phase 3 and 8.6g · Six-demo load and recovery
 
 - [x] Confirm six unique running terminals and six verified owner demos with automation off. Reconcile 77 report snapshots and all 63 nonempty account selections. Pass 450 server-side report reads, including exports. The slowest read took 1.15 seconds and the repeat peaked at 369 ms.

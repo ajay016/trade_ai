@@ -1,3 +1,9 @@
+## 16 December · Phase 3 · Batch capacity checks
+
+**Remote concurrency** · In the deployed revision, `web/operations/remote_agent.py` uses a shared four-thread pool for observations, health checks and login work. Its `process` method tracks active work per account. The `credentials` response can start a login check in place of the scheduled observation, and `observe` offers a reporting opportunity through the heartbeat. Inspect `web/operations/remote_hosts.py`, `web/operations/enrollment.py` and `web/reporting/remote.py` when comparing verification overlaps and report ages. The host concurrency field used by `web/operations/fleet_runtime.py` does not enforce a one-at-a-time limit here. Check events as well as the configuration. Overlapping check statuses alone do not measure simultaneous broker calls.
+
+The existing `resize_host` function in `web/operations/host_setup.py` checks the previous limit and minimum occupancy, audits the change and signals extra capacity. The limit and concurrent check setting are separate. Check the assigned identities through `web/operations/server_health.py` and reconcile the subsequent reports through `web/reporting/reconciliation.py`. Signed health identifies open accounts and observation issues. It does not include host CPU utilization.
+
 ## 16 December · Phase 3 and 8.6g · Six-account reporting and recovery checks
 
 **Test window** · Confirm the owner demo count and creation order in `web/trading/models.py` before each run. Use the latest demo's actual creation timestamp. Exclude its initial verification from the scheduled recheck count. Compare the worker observation timestamp in `web/operations/remote_hosts.py` and the successful report timestamp in `web/reporting/models.py` against the restart time. The account, slot and enrollment version must remain unchanged.

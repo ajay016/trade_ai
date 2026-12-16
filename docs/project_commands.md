@@ -1,3 +1,11 @@
+## 16 December · Phase 3 · Batch of four additional owner demos
+
+1. **This batch is full at 10/10.** Leave automation off, skip account creation and check the status in **Windows hosting → Windows terminal limits**. Keep the existing worker paired. The concurrent checks setting shows one, but the remote worker can overlap verification tasks.
+2. For a future repeat with free slots, use [Accounts](https://tradehum.com/accounts/) and select **Add account → Exness → Demo** for each demo. Use a distinct login, its exact server and trading password. Count pending and assigned demos toward the ten-account target. Save each once.
+3. Expect ten verified logins and fresh reports for each. Pause if checks repeatedly fail, CPU stays high or report ages exceed two minutes. Stop further submissions first. Reducing the ceiling does not remove running terminals. To reduce actual load, identify the test accounts to retire, verify cleanup and then lower the ceiling within the supported occupancy range.
+
+Optional read-only host check in the production Linux environment, from `/opt/tradehum/web` with the project virtual environment active, is `python manage.py product_host_setup list --owner ajay`. Check the live occupancy in the dashboard before changing anything.
+
 ## 16 December · Phase 3 · Add a seventh demo on the existing Windows host
 
 1. In the owner workspace, open **Windows hosting → Windows terminal limits**. Confirm the paired host accepts bookings, with **6/7 in use**, one free, no reservations and no cleanup. Keep concurrent checks at one. If the counts differ, check assignments before adding another account. No new pairing, installation, restart or manual resize is needed.
