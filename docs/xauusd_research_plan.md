@@ -1,3 +1,7 @@
+## 17 December · After demo removal
+
+Two demo listeners and their reporting remained healthy. Both deleted slots were released. Exported Linux manifests still need account-scoped cleanup after a committed deletion. Check remote and local paths, rollback, retries and preservation of unrelated accounts in regression tests. Independent verification of protected Windows roaming data remains open.
+
 ## 17 December · Four-demo observation
 
 The gateway timed out during account renewals and signal polling. Deployed database connection reuse, a bounded idle poll and separate Linux renewal processes. Three natural channel events reached all four demos once each during the rollout. These acknowledgements give no evidence of order execution or strategy performance. Track any recurrence by slow request scope, heartbeat and lease continuity. Verify removal of Demo 4 and Demo 5 only after the owner deletes them.

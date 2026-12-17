@@ -1,3 +1,7 @@
+## Remote account removal inspection
+
+`web/trading/account_removal.py::_erase_records` removes the database registration and queues Windows cleanup. `web/operations/remote_agent.py::cleanup` and `terminal_process.py::remove_private_files` handle the assigned Windows files. `terminal_cleanup.py::remote_cleanup` accepts the worker confirmation and releases the slot. These steps leave the separate Linux file written by `web/operations/account_configuration.py::write_manifest` outside the remote cleanup path. The owner inventory uses `server_health.py` and `host_setup.py`. Refresh the snapshot before comparing open terminals. No runtime change in this inspection.
+
 ## Account recovery diagnostics
 
 The private gateway launcher in `deploy/central.py` calls `web/worker_gateway/api.py::private_app` to reuse healthy, thread-local database connections for up to 30 seconds. The API limits only the optional wait for an empty queue and logs slow scopes without payloads. On native Linux, `deploy/linux/tradehum_gateway_routes.conf` routes runtime renewals to `deploy/linux/tradehum_gateway_leases.service`. Port 8001 remains the fallback on connection failure and handles publish and claim in one process for immediate wakeups. The renewal process uses the same authenticated handler and validation. Existing leases, subscriptions, execution rules, database schema, Windows client and owner/customer account views are unchanged. Tests live in `deploy/linux/test_service_units.py`, `web/worker_gateway/test_native_grants.py` and `web/worker_gateway/test_live_signals.py`.

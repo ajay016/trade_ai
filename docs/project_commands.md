@@ -1,3 +1,7 @@
+## Verify remote account deletion
+
+Compare the original account and slot IDs with Windows hosting → Windows terminal slots, Windows terminal limits and the current process report. To request a fresh inventory on this Linux VPS from `/opt/tradehum/web`, run `/opt/tradehum/.venv/bin/python manage.py product_host_setup check-worker --owner ajay --name eu-win-01`. This requests a new snapshot and records an audit event. Wait for the response timestamp to advance. Cross-check the worker's terminal directories, configs, workspaces, locks and protected MT5 profiles where readable. Check the Linux `ACCOUNT_RUNTIME_ROOT/configs` directory separately using filenames only. A released slot does not guarantee that all exported Linux files have gone.
+
 ## Four-demo production check
 
 In the owner panel compare Accounts with Windows hosting → Windows terminal slots. Under Trading operations → Account report collection, compare coverage twice and inspect each Account worker status → Open trading controls for the active lease, fresh heartbeat and recorded recovery events. Read the message below the recovery heading to distinguish a gateway wait from an MT5 wait. Leave the controls untouched during observation.

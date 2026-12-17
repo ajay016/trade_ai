@@ -1,3 +1,11 @@
+## 17 December · Post-deletion production check
+
+The owner deleted Demo 4 and Demo 5. At 10:01–10:09 UTC both account IDs and both slot IDs were absent from 185 PostgreSQL UUID columns. No pending deletion or cleanup remained. Both worker keys, worker records, request budgets, security events and nonces were gone. The last HTTP requests from the retiring accounts included authorization refusals around 09:59 UTC. Renewals and signal checks for Demo 2 and Demo 3 continued successfully. Both showed Listening for signals, fresh broker data, zero open positions or pending orders and no entry issues. Both remained RUNNING through 128 samples over 154 seconds with three new reports each and zero collection failures.
+
+The Windows 1.9 process inventory at 10:06:59 UTC replaced an older snapshot and identified the two surviving demos and one customer terminal. Matched the three installation folders in Explorer. The two remaining configurations, workspaces and lock names match the surviving demos. Capacity was 3/10 used, 0 reserved, 0 cleaning and 7 available with bookings enabled. The protected Local Service roaming profile could not be independently inspected without changing permissions. Windows acknowledged cleanup. No additional files were removed, accounts activated or trading actions initiated.
+
+**Open Linux cleanup defect** · Each deleted account left a 1,261-byte mode 0600 JSON manifest in the configured Linux runtime directory. Confirmed the account binding, terminal path and key ID against saved evidence. Neither key exists anymore. Two historical credential-creation audit entries and historical request logs retain identifiers. Keep those separate from operational cleanup. The original pre-deletion inventory remains local and ignored. The procedure and code paths are recorded in the command reference and file map.
+
 ## 17 December · Four demo listeners and a brief gateway interruption
 
 **Live check** · All four owner demos had verified logins and open processes at 08:54 UTC. Report coverage advanced to 09:01–09:02 UTC with zero consecutive failures. Demo 4 finished its startup restart before the 08:44 activation. Demo 3 had no matching disconnect in its MT5 journal. The owner reported recovery on 3 and 4. Independently observed the gateway reconnect message on 2 and 3 around 09:00 UTC. Both returned to listening without intervention. All four showed listening at 09:03 UTC. The new demos had no channel messages in Signal history and their last observed position and pending order counts were zero. No orders or changes to automation during this check.
@@ -10,7 +18,7 @@
 
 **Acceptance on 17 December UTC** · From 09:47:03 to 09:55:31 the final routing served 2,183 renewals and 2,186 signal polls, all HTTP 200. Renewal median fell from 354 to 146 ms and p95 from 742 to 346 ms. The longest observed renewal gap was 2.83 s. Of 1,076 separate machine sync calls one timed out at 09:50:05 under CPU and I/O pressure. The next success followed 2.8 seconds later. From 09:47:22 to 09:55:42 all four demos were RUNNING at epoch 1 in 415 samples each. Each produced eight new reports with zero failures. No recovery was observed. A longer run through the next hourly maintenance window remains unverified. Temporary diagnostic logging and the standby process were removed. The original Nginx listener is backed up at `/root/tradehum-worker-before-leases-20261217.conf`.
 
-**Cleanup pending owner deletion** · Local ignored inventory `data/product_platform/pre-deletion-demo-20261217.json` includes Linux slot IDs for Demo 4 and Demo 5. Profile IDs are calculated locators only. Verify profile ownership separately and preserve the other accounts.
+**Pre-deletion baseline** · Local ignored inventory `data/product_platform/pre-deletion-demo-20261217.json` includes Linux slot IDs for Demo 4 and Demo 5. Profile IDs are calculated locators only.
 
 ## 17 December · Interpreter deadline deployed
 
