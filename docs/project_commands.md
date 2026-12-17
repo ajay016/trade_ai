@@ -1,3 +1,13 @@
+## NOWPayments production review
+
+Run the isolated billing checks from the project root in PowerShell. Expect 63 tests and `OK` for the reviewed revision.
+
+```powershell
+.\web\.venv\Scripts\python.exe -B web/scripts/test_product.py billing.test_nowpayments billing.test_customer_access_pilot billing.test_customer_access_cycle --parallel 1 -v 1
+```
+
+Before switching, check the merchant custody destination and coin list, any outstanding sandbox checkouts and simulated periods. Validate live minimums for each USD payment method with the production key in an isolated process. Keep the running service in sandbox until the owner is ready. The per-invoice IPN address is `https://tradehum.com/payments/nowpayments/ipn/`. A GET returning 405 checks routing only. Verify a signed POST and independently fetched receipt before counting a payment as successful.
+
 ## Gateway connection and public page checks
 
 For a [missed trade](postgresql_gateway_incident.md#confirmed-trading-impact), match the same message and revision across accounts. Compare UTC publication, lease renewals and session changes with the decision code, grant responses, entry deals and subsequent broker snapshots for each leg. Count skips separately from fills even if both deliveries show `done`. Use read-only checks and never replay an old entry for diagnosis.

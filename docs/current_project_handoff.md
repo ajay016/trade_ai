@@ -1,3 +1,11 @@
+## 17 December · NOWPayments production review
+
+**Payment + email** · Checkout remains in sandbox. The production merchant dashboard showed account verification complete, Custody enabled, no external payout wallets, the primary balance step checked, wallet and IP setup outstanding, a production API key and an ungenerated IPN secret. The primary asset was not identifiable from the conversion form. Extra coins and wrong-asset processing were enabled. Check the store-wide effects before narrowing the merchant settings. The owner will enter credentials privately. No key, live setting, withdrawal, email, price or payment was changed.
+
+**Live server** · The active web service reads `/etc/tradehum/web.env`. The public origin is correct. The IPN URL returned HTTP 405 to GET as expected for a POST handler. All three listed plans use USD. There were no outstanding checkouts or in-flight payments. One simulated paid period extended into January 2027. Switching environments alone preserves the entitlement. Review that period before switching and use a fresh invoice for any live test.
+
+**Local PC** · Normalized hashes for the checkout and provider modules matched production. The restricted local database connection timed out before tests ran. [The isolated retry](project_commands.md#nowpayments-production-review) passed 63 tests with two local broken-pipe log entries. These use simulated provider responses. The production minimums, real invoice, signed callback, settlement and withdrawal remain unverified.
+
 ## 17 December · Website database outage and recovery
 
 **Trading impact** · A 52.607-second renewal gap caused one demo to skip the 11:13 UTC entry. The other filled both legs and confirmed only the first follow-up change. See [the timeline](postgresql_gateway_incident.md#confirmed-trading-impact). Check the next fresh signal through broker fills and protection updates on each account.

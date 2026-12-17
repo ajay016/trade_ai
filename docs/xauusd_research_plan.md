@@ -1,3 +1,7 @@
+## 17 December · Merchant review
+
+The [NOWPayments checks](current_project_handoff.md#17-december--nowpayments-production-review) passed locally with simulated provider responses. Production payment verification is pending private credential setup. No trading or research parameters changed.
+
 ## 17 December · Gateway database recovery
 
 The [11:13 UTC production signal](postgresql_gateway_incident.md#confirmed-trading-impact) predates the fix. One demo missed entry and the other confirmed only one of two protection changes. Post-deployment entry and follow-up verification still require a fresh signal.

@@ -1,3 +1,7 @@
+## NOWPayments checkout and settlement
+
+`web/billing/nowpayments.py` selects the environment, allows the configured USDT networks and optional native BTC on USD invoices, checks minimums and verifies IPN signatures. `web/billing/crypto.py` checks the provider receipt against the original invoice, currency and amount. `web/billing/customer_access.py` limits the end-test-period action to sandbox. `web/billing/services.py` checks the paid-through date independently of the gateway mode. See the [production review](current_project_handoff.md#17-december--nowpayments-production-review).
+
 ## Gateway database connections and availability
 
 `web/operations/runtime_lease.py` sets the trading lease duration. `src/trading_app/p2/demo/delivery.py` and `src/trading_app/p2/demo/provisional.py` handle edited signals that predate a new session. See [the missed entry and partial follow-up](postgresql_gateway_incident.md#confirmed-trading-impact).
