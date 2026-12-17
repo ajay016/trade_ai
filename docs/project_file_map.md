@@ -1,3 +1,8 @@
+## Worker 1.7
+
+- `web/operations/terminal_update_recovery.py` recognizes a single stalled updater with a complete private startup and shutdown journal even when the executable copy succeeded. Verify image, process count, launch time and idle state again before stopping that updater. The existing guard still applies to login and activation in the two probes. The cache is preserved. No new callers, screens, background jobs, database migrations or strategy changes.
+- `web/operations/remote_agent.py` reports 1.7 to the owner machine view. `web/operations/test_terminal_liveupdate.py` covers the exact event order, an incomplete or stale journal, active configuration, wrong process start time, duplicates, idle recovery and unrelated Windows processes. See [verification commands](project_commands.md#worker-17-checks).
+
 ## Worker 1.6
 
 - `web/operations/terminal_update_recovery.py` checks the private image, origin, age, expired startup file and journal before stopping stale updater copies. It keeps the interrupted cache for review. A duplicate repair, incomplete scan or uncertain owner blocks startup. `terminal_desktop.py` applies this at one managed startup boundary used by login and activation probes.

@@ -42,6 +42,41 @@ class ManagedStartTests(TestCase):
     def write(self, *rows):
         self.log.write_text('\n'.join(rows), encoding='utf-16')
 
+    def first_handoff(self):
+        return [
+            f'EO\t0\t05:04:37.724\tStartup\tsuccessfully initialized from start config "{self.cfg}"',
+            self.launch.replace('05:05:38.032', '05:04:37.996'),
+            'IR\t0\t05:04:38.727\tTerminal\texit with code 0',
+            'RS\t0\t05:04:38.751\tTerminal\tstopped with 0',
+            'NK\t0\t05:04:38.862\tTerminal\tshutdown with 0',
+        ]
+
+    def test_first_stalled_handoff_requires_process_start_time_and_keeps_cache(self):
+        self.write(*self.first_handoff())
+        self.scan.side_effect = [([str(self.updater)], True), ([], True)]
+        recovery.guard_managed_start(self.path, now=self.now)
+        self.stop.assert_called_once_with(self.path, self.updater, started=datetime(2026,12,17,5,4,37,996000))
+        self.assertTrue((self.saved / 'terminal64.exe').is_file())
+
+    def test_no_single_handoff_repair_without_matching_complete_clean_shutdown(self):
+        rows = self.first_handoff()
+        for bad in (rows[1:], rows[:-1], rows + ['later activity'], rows[:2] + rows[:1] + rows[2:],
+                    [rows[0].replace(self.cfg.name,'other.ini'), *rows[1:]],
+                    [rows[0], rows[1].replace('LiveUpdate','Network'), *rows[2:]],
+                    [*rows[:2], rows[2].replace('code 0','code 1'), *rows[3:]],
+                    [*rows[:-1], rows[-1].replace('05:04','05:06')],
+                    [*rows[:-1], rows[-1].replace('05:04:38','05:04:37')]):
+            with self.subTest(bad=bad):
+                self.write(*bad)
+                self.blocked()
+        self.write(*rows)
+        self.now -= timedelta(minutes=1)
+        self.blocked()
+        self.now += timedelta(minutes=1)
+        self.cfg.touch()
+        self.blocked()
+        self.stop.assert_not_called()
+
     def blocked(self):
         with self.assertRaisesRegex(ValueError, 'PORTABLE_START_NOT_CONFIRMED'):
             recovery.guard_managed_start(self.path, now=self.now)
@@ -142,6 +177,30 @@ class WindowsProcessTests(TestCase):
                           recovery._STOP_STALE_UPDATERS.replace('AddMinutes(-3)','AddMinutes(0)')):
             recovery._stop_stale_updaters(main, updater)
         self.assertTrue(all(p.poll() is not None for p in stale))
+        self.assertIsNone(peer.poll())
+
+    def test_single_recovery_checks_process_start_and_excludes_duplicates_and_other_images(self):
+        main = self.root / uuid4().hex / 'terminal64.exe'
+        updater = self.root / 'liveupdate' / 'terminal64.exe'
+        code = "import time; print('ready',flush=True); time.sleep(45)"
+        peer = self.child(self.root/'other'/'terminal64.exe',code)
+        started = datetime.now()
+        first = self.child(updater,code)
+        with patch.object(recovery, '_STOP_STALE_UPDATERS',
+                          recovery._STOP_STALE_UPDATERS.replace('AddMinutes(-3)','AddMinutes(0)')):
+            with self.assertRaises(subprocess.CalledProcessError) as error:
+                recovery._stop_stale_updaters(main, updater, started=started-timedelta(minutes=8))
+            self.assertEqual(error.exception.returncode, 6)
+            second = self.child(updater,code)
+            with self.assertRaises(subprocess.CalledProcessError) as error:
+                recovery._stop_stale_updaters(main, updater, started=started)
+            self.assertEqual(error.exception.returncode, 6)
+            self.assertIsNone(first.poll())
+            self.assertIsNone(second.poll())
+            second.terminate()
+            second.wait(5)
+            recovery._stop_stale_updaters(main, updater, started=started)
+        self.assertIsNotNone(first.poll())
         self.assertIsNone(peer.poll())
 
     def test_hidden_legacy_window_gets_graceful_close(self):

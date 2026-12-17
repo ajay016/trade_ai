@@ -61,8 +61,37 @@ def expired_update_marker(path, *, now=None):
     return None
 
 
+def _stalled_single_update(rows, index, path, launch, suffix, now):
+    """A first stalled update has no sharing violation. Require the complete exit journal."""
+    if not suffix.startswith('/config:"signaldesk-') or index == 0 or index + 4 != len(rows):
+        return False
+    _, _, at = rows[index]
+    if now - at < timedelta(minutes=5):
+        return False
+    config = path.parent / suffix.split('"')[1]
+    expected = f'successfully initialized from start config "{config}"'
+
+    def matches(row, source, message):
+        _, line, stamp = row
+        fields = line.casefold().split('\t')
+        return (stamp is not None and len(fields) == 5 and fields[1] == '0'
+                and fields[3] == source and fields[4].strip() == message.casefold())
+
+    before = rows[index - 1]
+    if not matches(before, 'startup', expected) or not timedelta(0) <= at-before[2] <= timedelta(seconds=30):
+        return False
+    if not matches(rows[index], 'liveupdate', launch + ' ' + suffix):
+        return False
+    last = at
+    for row, text in zip(rows[index+1:], ('exit with code 0', 'stopped with 0', 'shutdown with 0')):
+        if not matches(row, 'terminal', text) or not last <= row[2] <= at + timedelta(seconds=30):
+            return False
+        last = row[2]
+    return True
+
+
 def _abandoned_handoff(path, updater, now):
-    """Require this exact portable installation and the latest failed handoff."""
+    """Return False for no proof, True for a copy collision, or the single updater's start time."""
     launch = f'start "{updater}" /update /path:"{path.parent}" /portable'.casefold()
     failed = f'failed to create copy {path} -> {updater} [32]'.casefold()
     rows = _journal(path, now)
@@ -77,11 +106,20 @@ def _abandoned_handoff(path, updater, now):
             suffix = text.split(launch, 1)[1].strip()
             if suffix and not re.fullmatch(r'/config:"(?:signaldesk-[a-f0-9]{32}|observer-start)\.ini"', suffix):
                 return False
-            if suffix and (path.parent / suffix.split('"')[1]).exists():
-                return False
-            return any('liveupdate' in row.casefold() and failed in row.casefold() and stamp
-                       and timedelta(0) <= at-stamp <= timedelta(seconds=30)
-                       for _, row, stamp in rows[max(0,index-8):index])
+            if suffix:
+                try:
+                    (path.parent / suffix.split('"')[1]).lstat()
+                except FileNotFoundError:
+                    pass
+                else:
+                    return False
+            if any('liveupdate' in row.casefold() and failed in row.casefold() and stamp
+                   and timedelta(0) <= at-stamp <= timedelta(seconds=30)
+                   for _, row, stamp in rows[max(0,index-8):index]):
+                return True
+            if _stalled_single_update(rows, index, path, launch, suffix, now):
+                return at
+            return False
     return False
 
 
@@ -99,6 +137,22 @@ $stale = @(foreach ($p in [Diagnostics.Process]::GetProcessesByName('terminal64'
     $p
 })
 if (!$stale.Count) { exit 4 }
+if ($env:TRADEHUM_UPDATE_STARTED) {
+    # A clean handoff can be repaired only for the original, idle updater.
+    # A later process at the same path could be a legitimate new update.
+    if ($stale.Count -ne 1) { exit 6 }
+    $expected = [DateTimeOffset]::FromUnixTimeSeconds([long]$env:TRADEHUM_UPDATE_STARTED).UtcDateTime
+    $p = $stale[0]
+    if ([math]::Abs(($p.StartTime.ToUniversalTime() - $expected).TotalSeconds) -gt 10) { exit 6 }
+    $cpu = $p.TotalProcessorTime.Ticks
+    Start-Sleep -Seconds 2
+    $p.Refresh()
+    if ($p.HasExited -or $p.TotalProcessorTime.Ticks -ne $cpu -or $p.Path -ne $env:TRADEHUM_UPDATE_IMAGE) { exit 6 }
+    foreach ($other in [Diagnostics.Process]::GetProcessesByName('terminal64')) {
+        if ($other.HasExited -or $other.Id -eq $p.Id) { continue }
+        if (!$other.Path -or $other.Path -in @($env:TRADEHUM_INSTALL_IMAGE, $env:TRADEHUM_UPDATE_IMAGE)) { exit 6 }
+    }
+}
 foreach ($p in $stale) {
     if (!$p.HasExited) { $p.Kill() }
 }
@@ -108,9 +162,10 @@ foreach ($p in $stale) {
 """
 
 
-def _stop_stale_updaters(path, updater):
+def _stop_stale_updaters(path, updater, *, started=None):
     subprocess.run(['powershell.exe', '-NoProfile', '-NonInteractive', '-Command', _STOP_STALE_UPDATERS],
-                   env={**os.environ, 'TRADEHUM_INSTALL_IMAGE':str(path), 'TRADEHUM_UPDATE_IMAGE':str(updater)},
+                   env={**os.environ, 'TRADEHUM_INSTALL_IMAGE':str(path), 'TRADEHUM_UPDATE_IMAGE':str(updater),
+                        'TRADEHUM_UPDATE_STARTED':str(int(started.timestamp())) if started else ''},
                    check=True, capture_output=True, timeout=15, creationflags=subprocess.CREATE_NO_WINDOW)
 
 
@@ -142,15 +197,20 @@ def guard_managed_start(path, *, now=None):
         for folder in reversed(updater.parents):
             _check_entry(folder.lstat(), directory=True)
         _check_entry(updater.lstat(), directory=False)
-        if (updater.stat().st_nlink != 1 or not _verify_origin(profile, path.parent)
-                or not _abandoned_handoff(path, updater, now or datetime.now())):
-            raise ValueError('Unconfirmed updater ownership or age')
+        if updater.stat().st_nlink != 1 or not _verify_origin(profile, path.parent):
+            raise ValueError('Unconfirmed updater ownership')
+        evidence = _abandoned_handoff(path, updater, now or datetime.now())
+        if not evidence:
+            raise ValueError('Unconfirmed updater handoff')
         # Keep at most one interrupted download for diagnosis. MT5 can
         # acquire a new vendor update normally, with the usual signature checks.
         saved = profile / 'liveupdate.interrupted'
         if os.path.lexists(saved):
             raise ValueError('Previous repair needs review')
-        _stop_stale_updaters(path, updater)
+        if isinstance(evidence, datetime):
+            _stop_stale_updaters(path, updater, started=evidence)
+        else:
+            _stop_stale_updaters(path, updater)
         if images().intersection({path, updater}):
             raise ValueError('Handoff still running')
         cache.rename(saved)

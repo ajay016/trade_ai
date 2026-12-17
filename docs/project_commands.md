@@ -1,3 +1,29 @@
+## Worker 1.7 checks
+
+In VS Code open the repository root and run these PowerShell commands on Windows. The template variable is for the disposable cleanup test. Choose a clean local template if the path differs. These use the isolated project test database and local Python interpreters. The native command includes the source and test directories for this shell only.
+
+```powershell
+$env:SIGNALDESK_TEST_MT5_BASE=(Resolve-Path -LiteralPath 'data\product_platform\terminal_provisioning\templates\075f1818-de61-4d7a-b348-8c439f9449c3\terminal64.exe').Path
+.\web\.venv\Scripts\python.exe -B web/scripts/test_product.py operations.test_terminal_liveupdate operations.test_terminal_update_recovery operations.test_terminal_desktop operations.test_terminal_profile operations.test_startup_handoff operations.test_terminal_activation operations.test_worker_release operations.test_remote_hosts operations.test_terminal_cleanup operations.test_enrollment operations.test_account_configuration operations.test_runtime_controls operations.test_recovery_evidence operations.test_native_authorization operations.test_live_signals portal.test_recovery_feedback --parallel 1 -v 1
+$env:PYTHONPATH='src;tests'
+.\venv\Scripts\python.exe -B -m unittest test_p2_account_terminal_startup test_p2_paired_worker
+```
+
+Look for OK on both suites. The terminal activation tests deliberately submit malformed success records and log rejected fixtures. Review any traceback, failure or unexpected skip. Test results do not confirm the deployed build.
+
+On the paired server use its own update kit. Confirm a new signed agent 1.7 response with the [host checks](#worker-16-checks). Verify advancing broker capture times for each account. An initial stalled update requires at least five minutes of evidence and a subsequent automatic login check. Do not delete caches, repeatedly restart MT5, or use another server's update kit.
+
+For an approved owner demo with automation off, no exposure and no running jobs, the following commands test the terminal separately from starting automation. In Linux substitute the owner username, demo UUID and approved configuration UUID. Review the returned status even when the command exits successfully.
+
+```sh
+cd /opt/tradehum/web
+source /opt/tradehum/.venv/bin/activate
+python manage.py product_account_configuration list --owner OWNER --account DEMO_UUID
+python manage.py product_account_configuration activate-terminal --owner OWNER --account DEMO_UUID --configuration APPROVED_UUID
+```
+
+This can restart the private terminal and prepare its algorithm permissions. Require `ACCOUNT_RECONCILED_START_SEPARATELY`, zero orders sent and fresh position and pending-order counts. A blocked result is a failed check. Confirm a subsequent report separately.
+
 ## Worker 1.6 checks
 
 In VS Code open the repository root and use PowerShell. The web interpreter runs the isolated Django test suite. The optional MT5 case must point to a known clean disposable template. Substitute the local template path as needed. The final command uses the native interpreter with the source and test directories on the current shell's Python path.
