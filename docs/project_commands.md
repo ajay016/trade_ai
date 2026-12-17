@@ -1,5 +1,7 @@
 ## Gateway connection and public page checks
 
+For a [missed trade](postgresql_gateway_incident.md#confirmed-trading-impact), match the same message and revision across accounts. Compare UTC publication, lease renewals and session changes with the decision code, grant responses, entry deals and subsequent broker snapshots for each leg. Count skips separately from fills even if both deliveries show `done`. Use read-only checks and never replay an old entry for diagnosis.
+
 The [PostgreSQL gateway incident](postgresql_gateway_incident.md) remains open for sustained production verification. Record the workload, duration and observed results alongside these checks.
 
 From the project root in PowerShell, run these suites with the local disposable PostgreSQL cluster. The first checks the database budget in three 100-call bursts, signed gateway operations, leases and web health on database failure. The second exercises signed-in account and queue pages. Expect `OK` from each.

@@ -1,5 +1,7 @@
 ## 17 December · Website database outage and recovery
 
+**Trading impact** · A 52.607-second renewal gap caused one demo to skip the 11:13 UTC entry. The other filled both legs and confirmed only the first follow-up change. See [the timeline](postgresql_gateway_incident.md#confirmed-trading-impact). Check the next fresh signal through broker fills and protection updates on each account.
+
 **OPEN at the owner's request.** The fix is deployed. Sustained production verification remains open. Use the [full incident explanation](postgresql_gateway_incident.md) when asked about the 97 occupied connections.
 
 **Live server** · The web journal recorded 18 HTTP 5xx responses between 11:10:34 and 11:18:05 UTC. The homepage and pricing returned 500 while the old database-free probe returned 200. An application-role PostgreSQL connection failed with a reserved-slots error. PostgreSQL had 100 slots, 97 of them occupied by idle TradeHum clients after COMMIT. Unix socket peers mapped 74 to the two lease gateway processes and 23 to the main worker gateway. No advisory locks were present. Released 60 stale sessions and later 9 more, scoped to TradeHum sessions idle after commit for more than ten minutes with no open transaction or locks. Public pages recovered before rollout. The collector restarted during the outage.

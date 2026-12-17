@@ -19,6 +19,16 @@ The mistake was relying on a 30-second connection age check to release idle conn
 - In a controlled local reproduction, six thread-pool shutdowns left six connections open with cyclic garbage collection deferred. Triggering collection released all six. This demonstrated how the old design could accumulate sessions.
 - The signal collector restarted. TradeHum recorded seven signals in the incident window and completed 14 demo deliveries. The original Telegram stream was not reconciled, so these counts cannot establish that every message arrived.
 
+## Confirmed trading impact
+
+The 14 completed deliveries count processing outcomes, including skipped trades. A delivery marked `done` does not establish that an order filled. The following times are UTC on 17 December, before deployment at 11:28.
+
+- At 11:12:25.980 one live demo renewed its 30-second permission to trade. Subsequent renewals received HTTP 503. PostgreSQL recorded connection refusals within milliseconds of the errors at 11:12:26 and 11:12:41. Permission expired around 11:12:56.
+- The SELL was published at 11:13:11 and arrived as an edited message at 11:13:12.793. Renewal succeeded at 11:13:18.587 after a 52.607-second gap. The new session started after publication. Both copies recorded `P2_PROVISIONAL_EDIT_PREDATES_SESSION`. No execution grant or fill followed. The later details recorded `P2_PROVISIONAL_DETAILS_CALL_NOT_EXECUTED`.
+- The other live demo renewed often enough to keep its session. The same signal produced two SELL fills at 11:13:14. The follow-up confirmed the first protection change. The second recorded `TP2_PROTECTION_P2_MANAGEMENT_WAITING_GRANT` and a grant request returned HTTP 503 at 11:13:41 during another database refusal. Both positions still had stops and targets at 11:44:11. The local demo recorded three entry fills and three confirmed changes.
+
+From 11:28:12 through 11:45:18 the two gateway journals recorded 1,960 successful renewals and zero HTTP 5xx responses or tracebacks. At 11:45 both live demos were listening and no deliveries were unfinished. There was no newer signal to verify execution after deployment. Keep this open for a fresh signal and sustained traffic. Check each entry decision, fills and subsequent protection updates. No signal was replayed and no position was changed in this investigation.
+
 ## How service was restored
 
 First, 60 stale sessions were released, followed by nine more during testing. Only TradeHum sessions idle after commit for over ten minutes with no open transaction or locks qualified. This restored the website before the code rollout. Killing idle sessions alone would have left the cause in place.

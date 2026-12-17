@@ -1,5 +1,7 @@
 ## 17 December · Gateway database recovery
 
+The [11:13 UTC production signal](postgresql_gateway_incident.md#confirmed-trading-impact) predates the fix. One demo missed entry and the other confirmed only one of two protection changes. Post-deployment entry and follow-up verification still require a fresh signal.
+
 **OPEN** · Keep [gateway database connection exhaustion](postgresql_gateway_incident.md) open at the owner's request. Verify sustained production traffic and capacity separately from the short rollout checks.
 
 Production release `a456b6f` bounds database sessions across the three Linux gateway processes and checks database access in the health probe. Deployment checks covered public pages, session counts, fresh reports and both demo leases. The incident and verification limits are recorded in the handoff. No strategy, execution policy or research input changed.
