@@ -1,5 +1,17 @@
 ## Standalone checkout and receipts
 
+The local sandbox checkout shows **View invoice** on narrow screens. Expand it for the full summary or use **Print invoice** directly. For a package change compare the remaining charge less the credit with the total due. **Back to invoice** opens the detailed calculation. The checkout button stays disabled until you select a method. A minimum error preserves your choice only while the method remains available.
+
+From `trade_ai`, run these checks in PowerShell with the local product test cluster available. They cover mobile and desktop checkout plus upgrade calculations, commercial journeys including the sandbox upgrade, then server validation, customer access and provider behavior. Each uses a separate temporary database.
+
+```powershell
+.\web\.venv\Scripts\python.exe -B web/scripts/test_product.py billing.test_crypto_browser billing.test_upgrades --parallel 1 -v 1
+.\web\.venv\Scripts\python.exe -B web/scripts/test_product.py billing.test_commercial_browser.BillingBrowserTests.test_upgrade_checkout_and_receipt_layout billing.test_commercial_browser.BillingBrowserTests.test_gateway_independent_daily_bills_and_payment_restoration billing.test_commercial_browser.BillingBrowserTests.test_trial_offer_selection_and_sales_inbox billing.test_commercial_browser.BillingBrowserTests.test_public_package_handoff_and_preview billing.test_commercial_browser.BillingBrowserTests.test_prepaid_downgrade_in_browser_before_and_after_boundary --parallel 1 -v 1
+.\web\.venv\Scripts\python.exe -B web/scripts/test_product.py billing.test_billing_navigation billing.test_nowpayments billing.test_payment_providers billing.test_customer_access_pilot.CustomerAccessPilotTests --parallel 1 -v 1
+```
+
+The test captures are under `data/product_platform/browser/monthly-upgrade` and `data/product_platform/browser/payment-document`. The browser checks require all four marks to load and the whole button to fit at 320 × 568. A disabled button after selection suggests a stale or missing `payment_checkout.js`. Publish the static `payment-marks` directory with the updated stylesheet and script.
+
 **Local PC** · In VS Code open `trade_ai`, select `web\.venv\Scripts\python.exe`, and open a PowerShell terminal at the project root. The first command runs the focused browser check with a disposable database. It writes desktop and phone captures for checkout, failure, pending and success to `data/product_platform/browser/payment-document/`. The second checks providers, invoice access, payment states and navigation. The third covers package changes, renewals, upgrades and customer journeys. These tests use simulated provider responses.
 
 ```powershell

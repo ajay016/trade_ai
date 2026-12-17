@@ -555,6 +555,9 @@ class MerchantCoinTests(TestCase):
         with patch('billing.nowpayments.api', return_value={'selectedCurrencies':['BTC']}) as provider:
             response = self.client.get(self.path)
             self.assertContains(response, 'name="network" value="btc"')
+            missing = self.client.post(self.path, {'action':'create'})
+            self.assertContains(missing, 'Choose a payment currency and network', status_code=400)
+            self.assertFalse(CryptoCheckout.objects.exists())
             provider.return_value = {'selectedCurrencies':['USDTTRC20']}
             response = self.client.post(self.path, {'action':'create','network':'btc'})
             self.assertContains(response, 'Choose an available USDT network', status_code=400)

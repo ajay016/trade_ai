@@ -82,6 +82,7 @@ def payment(request, invoice_id):
     invoice=get_object_or_404(invoices,pk=invoice_id)
     error='';notice=''
     methods_error = ''
+    missing_selection = False
     if request.method=='POST':
         try:
             action = request.POST.get('action')
@@ -104,6 +105,9 @@ def payment(request, invoice_id):
                 # Only the explicit selector submits a method. A direct pay click
                 # asks the adapter to decide whether the customer must choose.
                 network = request.POST.get('network', '') if action == 'create' else ''
+                if (action == 'create' and settings.CRYPTO_PROVIDER == 'nowpayments' and not network
+                        and not CryptoCheckout.objects.filter(invoice=invoice).exists()):
+                    raise PaymentMethodRequired('Choose a payment currency and network to continue.')
                 item=crypto.checkout(request.user, invoice.pk, network=network)
                 if (action == 'pay' or request.POST.get('open_provider')) and item.url and item.state in ('ready', 'pending') and (item.pay_currency or item.provider != 'nowpayments'):
                     if not can_open_hosted_checkout(with_payment_deadline(invoices).get(pk=invoice.pk)):
@@ -128,6 +132,7 @@ def payment(request, invoice_id):
         except PaymentMethodRequired as exc:
             if action == 'pay':
                 return redirect('invoice-checkout', invoice.pk)
+            missing_selection = True
             error = exc.messages[0]
         except PaymentMethodsUnavailable as exc:
             methods_error = exc.messages[0]
@@ -156,6 +161,8 @@ def payment(request, invoice_id):
         if not methods_error:
             try:
                 networks = enabled_networks(invoice.currency, environment=environment)
+                if missing_selection and 'btc' not in networks:
+                    error = 'Choose an available USDT network to continue.'
             except PaymentMethodsUnavailable as exc:
                 methods_error = exc.messages[0]
         available = bool(networks)

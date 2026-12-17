@@ -1,0 +1,1 @@
+The BNB, TRX, ETH, BTC and USDT color marks are from [Cryptocurrency Icons](https://github.com/spothq/cryptocurrency-icons/tree/master/svg/color) ([CC0](https://github.com/spothq/cryptocurrency-icons/blob/master/LICENSE.md)). Network files use the matching NOWPayments currency code. The USDT badge distinguishes the token from the network that carries it.

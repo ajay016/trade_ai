@@ -1,5 +1,7 @@
 ## Customer checkout and receipts
 
+`web/billing/static/billing/payment_checkout.js` handles the mobile invoice disclosure and keeps the submit button in sync with the selected network. `payment-marks/` contains local network icons and a USDT badge. The selector in `crypto.html` and server validation in `crypto_views.payment` apply to the same checkout form. The compact upgrade view in `payment_invoice.html` reads the saved invoice terms. Full timing and previous credit details remain in `upgrade_breakdown.html` on the ordinary invoice.
+
 Two browser routes, `invoice-checkout` and `invoice-result`, render standalone documents. In `web/billing/`, `crypto_views.py` supplies the invoice through `_invoice_details` and `presentation.py` owns the status wording. Under `templates/billing/`, `crypto.html` and `payment_result.html` share `payment_shell.html`, `payment_banner.html` and `payment_invoice.html`. The result and its refresh both render `payment_result_card.html`. Under `static/billing/`, `payment_result.css` handles screen and print, `payment_result.js` refreshes the receipt and title, and `billing.css` no longer styles the retired dashboard checkout. The invoice history screen keeps its existing layout.
 
 See [billing impact](billing_change_impact.md#standalone-checkout-and-receipts) for payment rules, scope and regression coverage and [local verification](project_commands.md#standalone-checkout-and-receipts) for commands.

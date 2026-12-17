@@ -94,11 +94,19 @@ class BillingBrowserTests(StaticLiveServerTestCase):
                 self.assertEqual(self.db(lambda: Subscription.objects.get(pk=sub.pk).package_id), lower.pk)
             browser.close()
 
+    @override_settings(NOWPAYMENTS_ENABLED=True, NOWPAYMENTS_ENVIRONMENT='sandbox',
+                       NOWPAYMENTS_API_KEY='fixture', NOWPAYMENTS_IPN_SECRET='fixture',
+                       NOWPAYMENTS_PUBLIC_URL='https://sandbox.example.test')
     def test_upgrade_checkout_and_receipt_layout(self):
+        from unittest.mock import patch
+        from decimal import Decimal
         from .services import settle_verified_invoice
+        self.enterContext(patch('billing.nowpayments.merchant_currencies',
+                                return_value={'usdtbsc','usdttrc20','usdterc20','btc'}))
         user = get_user_model().objects.create_user('upgrade-viewer','upgrade@example.test')
-        old = PackageVersion.objects.create(name='Single', price=100, mode='fixed')
-        PackageVersion.objects.create(name='Duo', price=150, mode='fixed', bundle_size=2)
+        old = PackageVersion.objects.create(name='Solo', price=55, mode='fixed')
+        PackageVersion.objects.create(name='Duo', price=150, mode='fixed', bundle_size=2,
+            discount_percent=Decimal('50'), discount_reason='christmas', discount_end=timezone.now().date()+timedelta(days=5))
         sub = Subscription.objects.create(owner=user,package=old,slots=1)
         start = timezone.now() - timedelta(days=10)
         initial = issue_invoice(sub.pk, at=start)
@@ -119,9 +127,25 @@ class BillingBrowserTests(StaticLiveServerTestCase):
                 page.set_viewport_size({'width':width,'height':900})
                 for suffix in ('crypto/',''):
                     page.goto(f'{self.live_server_url}/billing/invoices/{bill.pk}/{suffix}')
+                    if suffix:
+                        expect(page.locator('.continue')).to_be_disabled()
+                        expect(page.locator('.continue')).to_be_in_viewport(ratio=1)
+                        if width == 390:
+                            page.set_viewport_size({'width':320,'height':568})
+                            page.screenshot(path=str(folder / 'compact-320.png'), full_page=True)
+                            expect(page.locator('.continue')).to_be_in_viewport(ratio=1)
+                            page.set_viewport_size({'width':390,'height':844})
+                            page.screenshot(path=str(folder / 'compact-390.png'), full_page=True)
+                            page.get_by_role('button', name='View invoice').click()
+                        expect(page.locator('.statement-amount')).to_contain_text(str(bill.amount))
+                        expect(page.locator('.discount')).to_contain_text('50% off')
+                        expect(page.get_by_text('Calculated at (UTC)')).to_have_count(0)
                     ledger = page.get_by_role('region',name='Upgrade calculation')
                     expect(ledger.get_by_text('Unused credit applied')).to_be_visible()
-                    expect(ledger.get_by_text('Upgrade invoice total')).to_be_visible()
+                    expect(ledger.get_by_text('New package for remaining time')).to_be_visible()
+                    if not suffix:
+                        expect(ledger.get_by_text('Upgrade invoice total')).to_be_visible()
+                        expect(ledger.get_by_text('Calculated at (UTC)')).to_be_visible()
                     self.assertTrue(page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
                     if suffix:
                         page.locator('#crypto-checkout').screenshot(
@@ -684,6 +708,7 @@ class BillingBrowserTests(StaticLiveServerTestCase):
                 expect(page.locator('.checkout-identifiers')).to_contain_text(customer.email)
                 self.assertLessEqual(page.evaluate('document.documentElement.scrollWidth'), width)
                 page.screenshot(path=str(folder/f'payment-invoice-{width}.png'), full_page=True, animations='disabled')
+            page.get_by_role('button', name='View invoice').click()
             page.get_by_role('link',name='Back to invoice').click()
             expect(page.get_by_role('link',name='Record verified payment')).to_have_count(0)
             page.get_by_role('button',name='Sign out',exact=True).click();login(root)

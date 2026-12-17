@@ -1,9 +1,20 @@
 {% load presentation %}
 <section class="checkout-statement" aria-label="Invoice summary">
+  {% if not outcome %}
+  <button class="invoice-toggle" type="button" data-invoice-toggle aria-expanded="false" aria-controls="invoice-breakdown">
+    <span>
+      <strong>{% firstof invoice.upgrade_terms.new_name invoice.billed_package.name invoice.get_kind_display %}</strong>
+      <span class="show-invoice">View invoice</span><span class="hide-invoice">Hide invoice</span>
+    </span>
+    <strong>{{ invoice.currency }} {% if invoice.paid_at %}{{ invoice.amount|money }}{% else %}{{ balance|money }}{% endif %}</strong>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+  </button>
+  {% endif %}
+  <div id="invoice-breakdown">
   <h2>Invoice</h2>
   <dl class="checkout-identifiers">
-    <div class="invoice-id"><dt>Invoice reference</dt><dd>{{ invoice.pk }}</dd></div>
-    <div class="invoice-customer"><dt>Billed to</dt><dd>{% if invoice.subscription.owner.get_full_name %}{{ invoice.subscription.owner.get_full_name }}<br>{% endif %}{{ invoice.subscription.owner.email }}</dd></div>
+    <div class="invoice-customer"><dt>Billed to</dt><dd>{% if invoice.subscription.owner.get_full_name %}{{ invoice.subscription.owner.get_full_name }} · {% endif %}{{ invoice.subscription.owner.email }}</dd></div>
+    <div class="invoice-id"><dt>Reference</dt><dd>{{ invoice.pk }}</dd></div>
     {% if invoice.issued_at %}<div><dt>Issued (UTC)</dt><dd>{{ invoice.issued_at|date:"d M Y" }}</dd></div>{% endif %}
     {% if invoice.paid_at %}<div><dt>{% if invoice.test_settlement or invoice.promotion_covered %}Applied{% else %}Paid{% endif %} (UTC)</dt><dd>{{ invoice.paid_at|utcstamp }}</dd></div>
     {% elif deadline %}<div><dt>{% if invoice.withdrawn %}Original deadline{% else %}Due{% endif %} (UTC)</dt><dd>{{ deadline|utcstamp }}</dd></div>
@@ -11,7 +22,25 @@
   </dl>
 
   {% if invoice.upgrade_terms %}
-    {% include 'billing/upgrade_breakdown.html' with terms=invoice.upgrade_terms currency=invoice.currency %}
+    {% with terms=invoice.upgrade_terms currency=invoice.currency %}
+    <section class="invoice-ledger upgrade-breakdown" aria-label="Upgrade calculation">
+      <div class="upgrade-plan">
+        <h3>{{ terms.old_name }} → {{ terms.new_name }}</h3>
+        <small>{{ terms.old_slots }} → {{ terms.new_slots }} trading account{{ terms.new_slots|pluralize }} · {{ terms.left_days|floatformat:"-2" }} of {{ terms.total_days|floatformat:"-2" }} days left</small>
+      </div>
+      {% if terms.discount %}
+        <div class="invoice-ledger-row discount">
+          <span>Monthly rate <b>{{ terms.discount.percent }}% off</b></span>
+          <strong><s>{{ terms.discount.original }}</s> {{ currency }} {{ terms.new_rate }}</strong>
+        </div>
+      {% else %}
+        <div class="invoice-ledger-row"><span>Monthly rate</span><strong>{{ currency }} {{ terms.new_rate }}</strong></div>
+      {% endif %}
+      <div class="invoice-ledger-row"><span>New package for remaining time</span><strong>{{ currency }} {{ terms.charge }}</strong></div>
+      <div class="invoice-ledger-row"><span>Unused credit applied</span><strong>−{{ currency }} {{ terms.credit }}</strong></div>
+      {% if terms.prepaid_end != terms.cycle_end %}<p>Your prepaid package resumes after {{ terms.cycle_end|utcstamp }} UTC.</p>{% endif %}
+    </section>
+    {% endwith %}
   {% else %}
     <div class="invoice-ledger">
       <div class="invoice-ledger-row ledger-label"><span>Description</span><span>Amount</span></div>
@@ -53,9 +82,10 @@
     <div class="invoice-ledger-row"><span>Payments received</span><strong>−{{ invoice.currency }} {{ credited_amount|money }}</strong></div>
   {% endif %}
   <div class="statement-amount">
-    <span>{% if invoice.test_settlement %}Sandbox credit{% elif invoice.promotion_covered %}No payment required{% elif invoice.paid_at %}Amount paid{% elif invoice.withdrawn %}Balance{% elif outcome.watch or outcome.tone == 'review' or invoice.review_required %}Invoice balance{% elif state_key == 'upcoming' %}Next monthly payment{% else %}Amount due{% endif %}</span>
+    <span>{% if invoice.test_settlement %}Sandbox credit applied{% elif invoice.promotion_covered %}No payment required{% elif invoice.paid_at %}Amount paid{% elif invoice.withdrawn %}Balance{% elif outcome.watch or outcome.tone == 'review' or invoice.review_required %}Invoice balance{% elif state_key == 'upcoming' %}Next monthly payment{% else %}Amount due{% endif %}</span>
     <strong><small>{{ invoice.currency }}</small> {% if invoice.paid_at %}{{ invoice.amount|money }}{% else %}{{ balance|money }}{% endif %}</strong>
   </div>
   {% if invoice.test_settlement %}<p class="notice">Sandbox subscription payment · No money collected.</p>{% endif %}
   {% if not outcome %}<a class="invoice-link" href="{% url 'billing-invoice' invoice.pk %}">Back to invoice</a>{% endif %}
+  </div>
 </section>

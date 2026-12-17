@@ -1,5 +1,7 @@
 ## 17 December · Checkout and receipt presentation
 
+Compact checkout uses the workspace colors, an expandable phone invoice and an explicit network selection. Provider verification, trading and account allocation rules remain unchanged. A disconnected host still needs to acknowledge terminal cleanup before a sandbox profile reset can finish.
+
 Standalone customer payment pages share a printable invoice and use the existing verified status. See [local browser checks](project_commands.md#standalone-checkout-and-receipts). This UI change leaves the trading gates, data collection, billing calculations and research plan unchanged. A simulated receipt cannot establish live settlement.
 
 ## 17 December · NOWPayments connection checks

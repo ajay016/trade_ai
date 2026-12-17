@@ -1,3 +1,15 @@
+## 17 December · Compact checkout and local sandbox cleanup
+
+**Local PC** · The checkout, success, failure and pending pages use the workspace surfaces. Upgrade invoices show the saved rate, remaining charge, credit and balance. Small screens show the package, total and **View invoice** above the payment methods. The existing invoice page still explains the detailed calculation. The four network marks are local assets. The selector starts empty, requires an explicit choice and retains a valid selection after a provider error. See the [file map](project_file_map.md#customer-checkout-and-receipts) and [billing impact](billing_change_impact.md#standalone-checkout-and-receipts).
+
+Both local test customers had zero trading accounts. Ran the sandbox customer reset for the one with no pending cleanup and verified the identity, subscription, tester grant and reserved seat were gone. The other profile still owns a PC2 cleanup and the associated terminal slot. At 17:06 UTC the last PC2 heartbeat was 13:14 UTC. Leave the profile and its unpaid upgrade intact until the existing worker reconnects and confirms removal. Check the slot, terminal cleanup, manifests and invoice state again before completing the requested reset. No owner accounts were removed.
+
+**Verification** · Early checks found a missing rate, sandbox wording and selection restoration issues, a button beyond the short phone viewport and browser checks looking for details before expanding the invoice. Corrected these and ran the [three local test groups](project_commands.md#standalone-checkout-and-receipts) in separate databases. All 119 passed (20, 5 and 94). Reviewed desktop and phone captures, including 320 × 568. Local Docker health returned HTTP 200 and eight assets served by nginx matched the source files. The existing sandbox upgrade rendered USD 68.09 less USD 49.93 for a USD 18.16 balance.
+
+**Live server** · Local changes only. Publish the templates, view and static assets together when deploying. No live checkout was exercised.
+
+**Payment + email** · Confirmed local NOWPayments sandbox mode. No real payments or customer messages. The hosted invoice can offer the choice itself. TradeHum collects the network first for minimum and receipt checks.
+
 ## 17 December · Standalone checkout and receipts
 
 **Local PC** · Customer checkout and return pages now share a standalone, printable invoice in the existing TradeHum palette. Desktop pairs billing and payment information. On phones, results precede the invoice. Back to packages opens the catalogue. The pending view refreshes its document and title while visible, with no full navigation. The ordinary billing history and invoice detail remain in the workspace.
