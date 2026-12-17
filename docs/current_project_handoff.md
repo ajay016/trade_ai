@@ -1,8 +1,10 @@
-## 17 December · Interpreter deadline tested locally
+## 17 December · Interpreter deadline deployed
 
 **Local PC** · A 550 ms delayed HTTP test measured 1,221 ms before and 554 ms after the change. The next request succeeded. The 77 isolated tests passed, including the nine client tests. They cover timeouts, release of the pending review, no retry, late proposals, standard delivery and routing.
 
-**Live server** · The original 19,172 ms timeout occurred on an unsupported message with no queued delivery. The HTTP client previously lacked total cancellation while waiting for data. Deploy the interpreter only, run the isolated synthetic check and confirm fresh account and publisher heartbeats. Preserve existing demo enrollment and the trading policy.
+**Live server** · The original 19,172 ms timeout occurred on an unsupported message with no queued delivery. Deployed `4007d64` by verified fast-forward. Nine client tests and Django checks passed on Linux. One synthetic request to the configured model passed the independent worker validator in 3.411 seconds. Only the idle signal interpreter was restarted at 07:46:30 UTC. An isolated Linux loopback test cancelled a delayed request at 552 ms for a 550 ms budget, then handled two normal responses in 6 and 44 ms on the same session. Both demos were listening, had fresh runtime leases and passed entry prerequisites. Both produced new reports. No new Telegram events by 07:47:26 UTC. The historical timeout remains in the audit trail.
+
+**Next server test** · The current demo fallback allowlist covers only the two existing demos. Adding new demos does not change that list. After the owner activates the next two, check listening, routing and advancing reports, then record their exact IDs and managed terminal, profile and slot ownership before deletion. After the owner deletes them, compare Linux configuration, assignments, cleanup acknowledgements and credential state with Windows processes, services, task registrations and managed directories. Check the surviving demos separately. Distinguish retained audit records and shared services from account resources.
 
 **Payment + email** · Unchanged.
 

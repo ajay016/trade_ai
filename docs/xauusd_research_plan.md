@@ -1,6 +1,6 @@
 ## 17 December · Fallback latency
 
-A delayed loopback response exceeded a 550 ms budget before the repair. Cancellation now releases the interpreter so it can review the next message. The local 77-test suite passed. Confirm the new interpreter on Linux, then monitor fresh results. No changes to trading logic, freshness limits or eligibility.
+A delayed loopback response exceeded a 550 ms budget before the repair. Cancellation now releases the interpreter so it can review the next message. The local 77-test suite passed. On Linux, a synthetic request passed worker validation in 3.411 seconds. The delayed loopback request stopped at 552 ms, then two requests succeeded. Natural channel acceptance is still pending. No changes to trading logic, freshness limits or eligibility.
 
 ## 17 December · Demo permission restart verified
 
