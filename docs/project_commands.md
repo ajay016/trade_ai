@@ -1,3 +1,21 @@
+## Standalone checkout and receipts
+
+**Local PC** · In VS Code open `trade_ai`, select `web\.venv\Scripts\python.exe`, and open a PowerShell terminal at the project root. The first command runs the focused browser check with a disposable database. It writes desktop and phone captures for checkout, failure, pending and success to `data/product_platform/browser/payment-document/`. The second checks providers, invoice access, payment states and navigation. The third covers package changes, renewals, upgrades and customer journeys. These tests use simulated provider responses.
+
+```powershell
+.\web\.venv\Scripts\python.exe -B web/scripts/test_product.py billing.test_crypto_browser.CryptoBrowserTests.test_standalone_discounted_checkout_and_return_states --parallel 1 -v 1
+.\web\.venv\Scripts\python.exe -B web/scripts/test_product.py billing.test_nowpayments billing.test_billing_navigation billing.test_crypto_browser billing.test_payment_providers --parallel 1 -v 1
+.\web\.venv\Scripts\python.exe -B web/scripts/test_product.py billing.test_commercial_browser --parallel 1 -v 1
+```
+
+Expect `OK` and the temporary database to be destroyed. The Solo example shows USD 12.00 less a 50% discount, then USD 6.00 due. A verified fixture changes the same open result page to **Payment successful** and **Amount paid**. The pending page checks every ten seconds while visible. A pending result alone does not confirm a transfer.
+
+For a manual local preview with the existing sandbox setup, run `docker compose up -d web nginx` in the project root. Sign in as a test customer, open [Packages](http://127.0.0.1:8000/billing/offers/) and choose a package. Check the invoice and payment method before proceeding. **Back to packages** returns to the catalogue. **Print invoice** hides the payment and navigation controls. Leave the local provider on sandbox.
+
+**Live server** · Deploy the web revision and publish the static assets together. If the old layout persists, check that the web service runs the same commit as the templates and that the static server serves the updated billing CSS and result JavaScript. No new environment variables or migrations are required.
+
+**Payment + email** · A return link alone never marks an invoice paid. If a transfer remains pending, check the provider receipt and notification history before retrying. A real settlement is a separate acceptance test.
+
 ## NOWPayments production review
 
 Sign in as the owner and open [Plans & billing → NOWPayments settings](https://tradehum.com/billing/nowpayments/). The page reads merchant settings once. **Check connection** repeats the read without creating an invoice, charging a customer or sending an email. Confirm **PRODUCTION**, **API key verified**, and the four expected USD methods. A missing quote means a minimum could not be retrieved. Check it again before pricing a test. Check the webhook address against the merchant dashboard. A configured secret alone cannot confirm delivery. The latest accepted notification and latest verified credit are separate historical records and may belong to different payments.

@@ -1,12 +1,187 @@
-.result-card { max-width: 44rem; margin: clamp(1rem, 6vh, 5rem) auto; overflow: hidden; color: var(--desk-ink); background: var(--desk-surface); border: 1px solid var(--desk-line); border-radius: 1.25rem; }
-.result-card header { display: flex; align-items: flex-start; gap: 1rem; padding: clamp(1.25rem, 4vw, 2rem); background: #17191b; color: #f1eedb; }
-.result-card h1 { margin: 0; color: inherit; font-size: clamp(1.45rem, 3vw, 2.15rem); line-height: 1.13; }
-.result-card header p { margin: .6rem 0 0; color: #d9dce1; line-height: 1.55; }
-.result-icon { display: grid; place-items: center; flex: none; width: 2.65rem; height: 2.65rem; border-radius: 50%; color: #ffab77; background: #362b24; font-size: 1.6rem; }
-.result-card[data-tone="success"] .result-icon { color: #cdf22b; background: #30391f; }
-.result-card[data-tone="error"] .result-icon, .result-card[data-tone="review"] .result-icon { color: #ffaaa4; background: #422726; }
-.result-card dl, .result-card nav { margin: 0; padding: 1rem clamp(1.25rem, 4vw, 2rem); }
-.result-card dl > div { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .25rem 1rem; padding: .65rem 0; border-bottom: 1px solid var(--desk-line); }
-.result-card dd { margin: 0; font-weight: 600; }
-.result-reference { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.result-card nav { display: flex; gap: .6rem; flex-wrap: wrap; padding-top: 0; padding-bottom: 1.4rem; }
+/* Standalone checkout and receipt. Inherit the selected TradeHum palette only. */
+@font-face {
+  font-family:Manrope;
+  src:url("occasion-fonts/manrope.woff2") format("woff2");
+  font-weight:500 800;
+  font-display:swap;
+}
+* {box-sizing:border-box}
+body {
+  --paper:color-mix(in srgb, var(--desk-canvas) 47%, white);
+  --tint:color-mix(in srgb, var(--desk-surface) 58%, white);
+  --line:color-mix(in srgb, var(--desk-line) 62%, transparent);
+  --danger-ink:#8a2a18;
+  --danger-surface:#f8dfd2;
+  --pad:clamp(24px, 3.6vw, 46px);
+  background:var(--desk-canvas);
+  color:var(--desk-ink);
+  margin:0;
+  font:500 .925rem/1.55 Manrope, "Segoe UI", sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+h1,h2,h3,p,dl,dd,fieldset,legend {padding:0; margin:0; border:0}
+h1,h2 {font-size:clamp(1.5rem, 2.4vw, 1.85rem); letter-spacing:-.045em; font-weight:800; line-height:1.22}
+h3 {font-size:1.06rem; line-height:1.4; letter-spacing:-.02em}
+strong,b {font-weight:750}
+a {color:var(--desk-accent-ink); font-weight:700; text-underline-offset:4px}
+button,input {font:inherit; color:inherit}
+button,a,input[type=radio],summary {cursor:pointer}
+:focus-visible {outline:3px solid var(--desk-accent-ink); outline-offset:4px}
+svg {width:1.15rem; height:1.15rem; flex:none; stroke:currentColor; stroke-width:1.8; fill:none; stroke-linecap:round; stroke-linejoin:round}
+.payment-page {width:min(66rem, 94%); margin:clamp(1.5rem,7vh,5rem) auto 3rem; overflow-wrap:anywhere}
+.document-tools,.document-banner,.invoice-ledger-row,.statement-amount,.upgrade-facts div {
+  display:flex; align-items:center; justify-content:space-between; gap:1rem;
+}
+.document-tools {margin-bottom:1rem}
+.document-tools :is(a,button) {
+  display:inline-flex; gap:.52rem; align-items:center; text-decoration:none;
+  min-height:42px; font-size:.87rem; font-weight:750; color:var(--desk-ink);
+}
+.document-tools button {
+  border:1px solid var(--line); background:transparent; padding:.5rem .95rem; border-radius:10px;
+}
+.document-tools a:hover,.text-action:hover {text-decoration:underline}
+.document-tools button:hover {background:var(--desk-surface)}
+.payment-document {
+  border-radius:24px;
+  background:var(--paper);
+  overflow:hidden;
+  box-shadow:0 26px 64px -28px #2729173d,0 2px 6px #27291708,0 0 0 1px var(--line);
+}
+.document-banner {
+  padding:1.45rem var(--pad);
+  color:var(--desk-on-sidebar);
+  background:linear-gradient(110deg, var(--desk-sidebar) 36%, var(--desk-sidebar-hover));
+}
+.document-banner img {max-width:46%; height:auto}
+.bill-status,.document-kind,.watching {display:inline-flex; align-items:center; gap:.55rem; font-weight:700; font-size:.8rem; text-align:left}
+.bill-status {padding:.36rem .85rem; color:#ffdbac; border:1px solid #f9c38236; background:#ffbd6514; border-radius:20px}
+.bill-status::before,.watching::before {content:""; background:currentColor; width:.48rem; height:.48rem; border-radius:50%; flex:none}
+.bill-status[data-tone=paid] {border-color:#cdf22b38; color:var(--desk-on-dark-accent); background:#cdf22b11}
+.bill-status:is([data-tone=overdue],[data-tone=review],[data-tone=withdrawn]) {color:#ffc1b4; background:#ff634514; border-color:#ffab9347}
+.document-kind {color:var(--desk-sidebar-muted); text-transform:uppercase; letter-spacing:.13em; font-size:.74rem}
+.document-body {display:grid; grid-template-columns:minmax(0,1.06fr) minmax(0,1fr)}
+.document-body > section {padding:var(--pad); min-width:0}
+.checkout-statement {font-variant-numeric:tabular-nums}
+.checkout-identifiers {display:grid; grid-template-columns:1fr 1.16fr; gap:1rem; margin:1.35rem 0 2rem}
+.invoice-id,.invoice-customer {grid-column:1/-1}
+.checkout-identifiers dt,.ledger-label {
+  text-transform:uppercase; letter-spacing:.095em; color:var(--desk-muted); font-size:.7rem; font-weight:800;
+}
+.checkout-identifiers dd {margin-top:.18rem; font-weight:650; font-size:.86rem}
+.invoice-id dd {font:500 .82rem/1.6 ui-monospace,Consolas,monospace; letter-spacing:-.02em}
+.invoice-ledger-row {align-items:baseline; padding:.55rem 0}
+.ledger-label {border-bottom:1px solid var(--line); padding-top:0}
+.line-item {padding:1.05rem 0 .55rem}
+.line-item div strong {font-size:1.1rem; font-weight:800; letter-spacing:-.025em}
+.invoice-ledger-row > strong:last-child {text-align:right; flex:none; max-width:48%}
+.invoice-ledger-row small,.invoice-ledger p,.upgrade-breakdown p,.upgrade-facts {display:block; color:var(--desk-muted); font-size:.835rem; margin-top:.26rem}
+.discount {color:var(--desk-success); font-weight:700}
+.discount b {font-size:.76rem; padding:.2rem .46rem; border-radius:.4rem; margin-left:.25rem; background:var(--desk-success-bg)}
+.statement-amount {border-top:1px dashed var(--desk-line); padding-top:1.2rem; margin-top:1rem; font-weight:800; font-size:1.04rem}
+.statement-amount strong {font-weight:800; font-size:clamp(1.7rem,3vw,2.2rem); line-height:1.1; letter-spacing:-.045em; text-align:right}
+.statement-amount small {font-size:.85rem; letter-spacing:0; color:var(--desk-muted)}
+.invoice-link,.text-action {display:inline-block; font-size:.855rem; color:var(--desk-muted); text-decoration:none}
+.invoice-link {margin-top:1.4rem; text-decoration:underline}
+.upgrade-facts {margin:1rem 0}
+.upgrade-facts div {align-items:baseline; padding:.4rem 0; border-bottom:1px solid var(--line)}
+.upgrade-facts dd {text-align:right; font-weight:700}
+.upgrade-breakdown details,.invoice-ledger a {font-size:.85rem; margin:.6rem 0}
+.checkout-instructions,.result-summary {background:var(--tint)}
+.checkout-method,.checkout-method form,.payment-note {display:grid; gap:1rem; min-width:0}
+.checkout-method {margin-top:1.25rem}
+.checkout-method :is(label,legend) {font-weight:700; font-size:.9rem}
+.checkout-method legend {color:var(--desk-muted); margin-bottom:.85rem}
+.checkout-method fieldset {min-width:0}
+.method {
+  display:flex; align-items:center; gap:.8rem; padding:.85rem 1rem;
+  border-radius:12px; border:1px solid var(--line); background:var(--paper); cursor:pointer;
+}
+.method + .method {margin-top:.62rem}
+.method:hover {border-color:var(--desk-muted)}
+.method:has(input:checked) {
+  border-color:var(--desk-accent-ink);
+  background:color-mix(in srgb, var(--desk-accent) 9%, var(--paper));
+  box-shadow:inset 0 0 0 1px var(--desk-accent-ink);
+}
+.method input {appearance:none; width:18px; height:18px; border-radius:50%; border:1.5px solid var(--desk-line); background:var(--paper); flex:none; margin:0 0 0 auto}
+.method input:checked {border:5px solid var(--desk-ink); background:var(--desk-on-dark-accent)}
+.coin {flex:none; display:grid; place-items:center; width:30px; height:30px; font:700 1.125rem/1 Arial,sans-serif; color:white; background:#19836a; border-radius:50%}
+.bitcoin {background:#e47806; transform:rotate(12deg)}
+.checkout-method input:not([type=radio]) {display:block; width:100%; padding:.7rem; margin:.4rem 0; background:var(--paper); border-radius:10px; border:1px solid var(--desk-line)}
+.checkout-method label small {color:var(--desk-muted); font-weight:500}
+.button,button.primary {
+  display:inline-flex; align-items:center; justify-content:center; gap:.65rem;
+  font-weight:800; padding:.9rem 1.2rem; border-radius:12px; text-decoration:none; text-align:center;
+  border:1px solid var(--desk-line); color:var(--desk-ink); background:transparent; min-height:50px;
+}
+.primary,button.primary {background:var(--desk-accent); color:var(--desk-action-ink); border-color:transparent}
+.primary:hover,button.primary:hover {background:var(--desk-accent-hover)}
+.continue {margin-top:.35rem}
+.continue:not(.checkout-pending)::after {content:"→"; font-size:1.25rem; line-height:1}
+.handoff {display:flex; align-items:center; justify-content:center; text-align:center; gap:.4rem; color:var(--desk-muted); font-size:.79rem}
+.handoff svg {width:1rem; height:1rem}
+.notice,.error,.payment-note,.check-feedback.is-open {padding:1rem; border-radius:12px; background:var(--desk-warning-bg); color:var(--desk-warning); font-size:.9rem}
+.payment-note {gap:.55rem}
+.checkout-statement .notice,.payment-page > .notice {margin-block:1rem}
+.error,.check-feedback[data-tone=error],.payment-note [role=alert] {background:var(--danger-surface); color:var(--danger-ink)}
+.check-feedback:not(.is-open) {display:none}
+.check-feedback-body {display:flex; justify-content:space-between; align-items:center; gap:.5rem}
+.check-feedback-body button {border:none; background:transparent; font-size:1.4rem}
+.check-feedback[data-tone=success] {background:var(--desk-success-bg); color:var(--desk-success)}
+.checkout-pending[aria-busy=true] {cursor:progress}
+.checkout-pending[aria-busy=true]::before {
+  content:""; flex:none; width:1em; height:1em; border:2px solid currentColor; border-inline-end-color:transparent;
+  border-radius:50%; animation:checkout-spin .75s linear infinite;
+}
+.result-summary {
+  --status:var(--desk-warning);
+  --halo:var(--desk-warning-bg);
+  grid-area:1/2; text-align:center; display:flex; flex-direction:column; justify-content:center; align-items:center;
+}
+.result-card[data-tone=success] .result-summary {--status:var(--desk-success); --halo:var(--desk-success-bg)}
+.result-card[data-tone=error] .result-summary {--status:var(--danger-ink); --halo:var(--danger-surface)}
+.result-icon {
+  display:grid; place-items:center; margin-bottom:1.75rem; width:68px; height:68px;
+  border-radius:50%; background:var(--status); color:white;
+  box-shadow:0 0 0 8px var(--halo),0 0 0 16px color-mix(in srgb, var(--halo) 42%, transparent);
+}
+.result-icon svg {width:35px; height:35px; stroke-width:2.4}
+.result-summary p {color:var(--desk-muted); max-width:35ch; margin-top:.8rem}
+.watching {color:var(--status); margin-top:1rem}
+.result-actions {width:100%; margin-top:1.65rem; display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:1rem}
+.result-actions .primary {width:100%}
+@media (max-width:850px) {
+  .payment-page {max-width:38rem; margin-top:1.2rem}
+  .document-body {display:flex; flex-direction:column}
+  .document-body .result-summary {padding-block:3rem 2rem}
+  .document-body > section {padding-block:1.7rem}
+  .checkout-identifiers {margin:1rem 0 1.4rem; gap:.7rem}
+}
+@media (max-width:520px) {
+  body {--pad:1.18rem}
+  .payment-page {margin-top:.7rem; width:calc(100% - 1.6rem)}
+  .document-tools {margin-bottom:.6rem}
+  .document-tools :is(a,button) {font-size:.8rem; gap:.32rem}
+  .document-tools button {padding-inline:.64rem}
+  .payment-document {border-radius:18px}
+  .document-banner {padding-block:1.15rem}
+  .document-banner img {max-width:39%}
+  .bill-status,.document-kind {font-size:.69rem; letter-spacing:.01em}
+  .invoice-id dd {font-size:.75rem}
+  .checkout-identifiers dd {font-size:.8rem}
+  .invoice-ledger-row {gap:.5rem}
+  .checkout-method .method {font-size:.85rem; padding:.8rem; gap:.55rem}
+}
+@media (prefers-reduced-motion:reduce) {
+  .checkout-pending[aria-busy=true]::before {animation:none}
+}
+@media print {
+  body,.payment-document,.result-summary {background:white; color:black; box-shadow:none}
+  .payment-page {width:100%; margin:0; max-width:none}
+  .document-tools,.checkout-instructions,.invoice-link,.result-icon,.result-actions,.watching,.notice:not(.checkout-statement .notice),.payment-page a {display:none}
+  .document-body {display:flex; flex-direction:column}
+  .document-body > section,.document-body .result-summary {padding:1.2rem}
+  .document-banner {print-color-adjust:exact; -webkit-print-color-adjust:exact}
+  .invoice-ledger-row,.statement-amount,.checkout-identifiers {break-inside:avoid}
+}

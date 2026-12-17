@@ -1,3 +1,9 @@
+## Customer checkout and receipts
+
+Two browser routes, `invoice-checkout` and `invoice-result`, render standalone documents. In `web/billing/`, `crypto_views.py` supplies the invoice through `_invoice_details` and `presentation.py` owns the status wording. Under `templates/billing/`, `crypto.html` and `payment_result.html` share `payment_shell.html`, `payment_banner.html` and `payment_invoice.html`. The result and its refresh both render `payment_result_card.html`. Under `static/billing/`, `payment_result.css` handles screen and print, `payment_result.js` refreshes the receipt and title, and `billing.css` no longer styles the retired dashboard checkout. The invoice history screen keeps its existing layout.
+
+See [billing impact](billing_change_impact.md#standalone-checkout-and-receipts) for payment rules, scope and regression coverage and [local verification](project_commands.md#standalone-checkout-and-receipts) for commands.
+
 ## NOWPayments checkout and settlement
 
 The [owner settings page and command](project_commands.md#nowpayments-production-review) call `web/billing/nowpayments_status.py`. `web/portal/navigation.py`, `web/config/urls.py`, `web/billing/crypto_views.py`, `web/billing/templates/billing/nowpayments_{settings,report}.html` and `web/billing/static/billing/nowpayments.{css,js}` provide the owner interface. `web/billing/management/commands/product_billing_operations.py` provides the equivalent operator check. See the [impact and tests](billing_change_impact.md#17-december--owner-nowpayments-settings).

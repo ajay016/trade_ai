@@ -21,6 +21,79 @@ class CryptoBrowserTests(StaticLiveServerTestCase):
         super().setUp()
         self.enterContext(patch('billing.nowpayments.merchant_currencies', return_value={'usdttrc20'}))
 
+    def test_standalone_discounted_checkout_and_return_states(self):
+        from datetime import timedelta
+        from decimal import Decimal
+        from django.utils import timezone
+        from .crypto import verify_payment
+        from .models import CryptoCheckout
+        user = get_user_model().objects.create_user('payer', 'customer@example.test')
+        plan = PackageVersion.objects.create(name='Solo', mode='fixed', price=12, discount_percent=Decimal('50'),
+            discount_reason='christmas', discount_end=(timezone.now()+timedelta(days=1)).date())
+        invoice = choose_plan(user, plan.pk).invoices.get()
+        self.client.force_login(user)
+        folder = Path(__file__).resolve().parents[2] / 'data/product_platform/browser/payment-document'
+        folder.mkdir(parents=True, exist_ok=True)
+        path = self.live_server_url + f'/billing/invoices/{invoice.pk}/'
+        with sync_playwright() as pw, patch('billing.nowpayments.merchant_currencies',
+                return_value={'usdtbsc','usdttrc20','usdterc20','btc'}):
+            browser = pw.chromium.launch()
+            page = browser.new_page()
+            page.context.add_cookies([{'name':'sessionid', 'value':self.client.cookies['sessionid'].value,
+                                       'url':self.live_server_url}])
+            errors = []
+            page.on('pageerror', lambda error: errors.append(str(error)))
+
+            def verify_document(stage):
+                expect(page.locator('nav,.sidebar,.bottom-nav,.topbar,#panel-navigation')).to_have_count(0)
+                expect(page.get_by_role('link', name='Back to packages')).to_have_attribute('href', reverse('customer-offers'))
+                summary = page.get_by_label('Invoice summary')
+                for text in ('Solo', 'USD 12.00', '50% off', '−USD 6.00', str(invoice.pk), user.email):
+                    expect(summary).to_contain_text(text)
+                expect(summary.locator('.statement-amount')).to_contain_text('USD 6.00')
+                for width in (1440, 768, 390, 320):
+                    page.set_viewport_size({'width':width,'height':900})
+                    self.assertTrue(page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
+                    if width in (390,1440):
+                        page.screenshot(path=str(folder / f'{stage}-{width}.png'), full_page=True, animations='disabled')
+
+            page.goto(path+'crypto/')
+            page.get_by_role('radio', name='USDT on BNB Smart Chain (BEP20)').check()
+            verify_document('checkout')
+            page.get_by_role('link', name='Back to packages').click()
+            expect(page).to_have_url(self.live_server_url + reverse('customer-offers'))
+            item = self.db(lambda: CryptoCheckout.objects.create(invoice=invoice, environment='production',
+                state='ready', amount=6, currency='USD', pay_currency='usdtbsc', provider_invoice_id='820'))
+
+            def receipt(status, pid):
+                data = dict(payment_id=pid, invoice_id='820', order_id=str(item.pk), payment_status=status,
+                            price_amount='6', price_currency='usd', pay_amount='6', pay_currency='usdtbsc',
+                            actually_paid='6' if status == 'finished' else '0')
+                with patch('billing.nowpayments.api', return_value=data):
+                    self.db(lambda: verify_payment(item.pk, pid))
+
+            receipt('failed', '1')
+            page.goto(path+'result/')
+            expect(page.get_by_role('heading', name='Payment failed')).to_be_visible()
+            verify_document('failure')
+            receipt('confirming', '2')
+            page.goto(path+'result/')
+            expect(page.get_by_role('heading', name='Confirming payment')).to_be_visible()
+            verify_document('pending')
+            page.evaluate('window.initialDocument = true')
+            receipt('finished', '2')
+            expect(page.get_by_role('heading', name='Payment successful')).to_be_visible(timeout=16000)
+            self.assertTrue(page.evaluate('window.initialDocument'))
+            expect(page.locator('.statement-amount')).to_contain_text('Amount paid')
+            expect(page.locator('[data-payment-result]')).to_have_attribute('data-watch','no')
+            verify_document('success')
+            page.emulate_media(media='print')
+            expect(page.locator('.invoice-ledger')).to_be_visible()
+            expect(page.locator('.document-tools')).to_be_hidden()
+            expect(page.locator('.result-actions')).to_be_hidden()
+            self.assertEqual(errors, [])
+            browser.close()
+
     @override_settings(NOWPAYMENTS_PUBLIC_URL='https://billing.example.test')
     def test_owner_settings_checks_again_without_reloading_the_page(self):
         owner = get_user_model().objects.create_superuser('merchant', 'merchant@example.test')
@@ -352,11 +425,12 @@ class CryptoBrowserTests(StaticLiveServerTestCase):
                 self.assertFalse(self.db(lambda: type(invoice).objects.filter(pk=invoice.pk, crypto_checkout__isnull=False).exists()))
                 page.locator('.billing-summary').get_by_role('button',name='Pay now',exact=True).click()
                 dialog.get_by_role('button', name='Skip for now and continue to payment').click()
-                selector = page.get_by_label('Payment currency and network')
-                expect(selector).to_be_visible()
-                selector.select_option('btc')
-                expect(selector).to_have_value('btc')
-                selector.select_option('usdtbsc')
+                selector = page.get_by_role('group', name='Payment currency and network')
+                bitcoin = selector.get_by_role('radio', name='Bitcoin (BTC) · Native network')
+                bitcoin.check()
+                expect(bitcoin).to_be_checked()
+                selector.get_by_role('radio', name='USDT on BNB Smart Chain (BEP20)').check()
+                expect(bitcoin).not_to_be_checked()
                 page.get_by_role('button',name='Continue to crypto payment').click()
                 expect(page.get_by_role('alert').filter(has_text='at least USD 101')).to_be_visible()
                 expect(page.get_by_text('For manual payment',exact=False)).to_be_visible()

@@ -103,53 +103,6 @@
 .app .billing-workspace .invoice-total :is(small,strong,p){color:#f1eedb}
 .billing-workspace:has(.invoice-paper)>.panel{width:min(100%,940px);box-sizing:border-box;margin-inline:auto}
 
-.checkout-nav,.checkout-sheet {width:min(100%,1020px);margin-inline:auto;box-sizing:border-box}
-.checkout-nav a {color:var(--desk-muted);text-decoration:underline;text-underline-offset:.22em}
-.checkout-sheet {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);overflow:hidden;border:1px solid var(--desk-line);border-radius:18px;background:var(--desk-surface,var(--desk-sunken))}
-.checkout-statement,.checkout-instructions {padding:clamp(22px,3.5vw,48px);min-width:0}
-.app .checkout-statement {background:#191c1f;color:#f1eedb;border-top:4px solid #ff5a1f}
-.checkout-statement img {display:block;max-width:100%;height:auto}
-.statement-amount {margin:clamp(1.5rem,4vw,3rem) 0 2rem}
-.app .statement-amount p,.app .checkout-statement .invoice-ledger-label,.app .checkout-statement small {color:#cbccc5}
-.app .statement-amount>strong {display:flex;align-items:baseline;gap:.45rem;flex-wrap:wrap;color:#f1eedb;font-size:clamp(2.7rem,5vw,4.4rem);font-weight:650;line-height:1;letter-spacing:-.06em;font-variant-numeric:tabular-nums}
-.app .statement-amount strong small {font-size:.4em;letter-spacing:-.025em}
-.app .checkout-statement .invoice-ledger-row {border-color:#484b4c}
-.app .checkout-statement .invoice-ledger-row strong {color:#f1eedb}
-@media screen {
-  .app .checkout-statement .upgrade-facts dt {color:#cbccc5}
-  .app .checkout-statement .upgrade-breakdown :is(summary,a) {color:#cdf22b}
-}
-.app .checkout-statement .statement-link {display:inline-block;margin-top:1rem;color:#cdf22b;text-underline-offset:.25em}
-.checkout-heading {display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.75rem}
-.app .checkout-heading h1 {font-size:clamp(1.4rem,2.5vw,2rem);line-height:1.2;margin:0;letter-spacing:-.035em}
-.checkout-identifiers {margin:1.5rem 0;display:grid;gap:.8rem}
-.checkout-identifiers>div {display:grid;grid-template-columns:7rem minmax(0,1fr);gap:.7rem}
-.checkout-identifiers dt {color:var(--desk-muted)}
-.checkout-identifiers dd {margin:0;overflow-wrap:anywhere}
-.checkout-method {border-top:1px solid var(--desk-line);padding-top:1.25rem}
-.checkout-method h3 {margin:0;font-size:1.18rem;letter-spacing:-.02em}
-.checkout-method p {line-height:1.55}
-.checkout-method .payment-note {border-inline-start:3px solid #ff5a1f;padding-inline-start:1rem}
-.checkout-method .button {margin-block:.35rem}
-@media(max-width:860px) {.checkout-sheet {grid-template-columns:minmax(0,1fr)}.statement-amount{margin:1.5rem 0}.checkout-statement,.checkout-instructions{padding:22px}}
-@media(max-width:480px) {.checkout-identifiers>div{grid-template-columns:minmax(0,1fr);gap:.2rem}.checkout-sheet{border-radius:14px}}
-
-.checkout-nav {display:flex;align-items:center;justify-content:space-between;gap:1rem}
-@media(min-width:861px) {.checkout-identifiers>div {grid-template-columns:8rem minmax(0,1fr)}}
-@media print {
-  body:has(.checkout-sheet) {background:white}
-  body:has(.checkout-sheet) :is(.skip-link,.topbar,.checkout-nav,.checkout-method,.statement-link,[data-billing-feedback]) {display:none!important}
-  body:has(.checkout-sheet) .app {display:block}
-  body:has(.checkout-sheet) :is(aside,nav,footer) {display:none!important}
-  body:has(.checkout-sheet) main {margin:0!important;padding:0!important;width:100%}
-  .app .checkout-sheet {display:block;border:0;background:white;color:#161616}
-  .app .checkout-statement,.app .checkout-instructions {background:white;color:#161616;padding:20px 0}
-  .app .checkout-statement :is(strong,p,small,.invoice-ledger-label),.app .checkout-instructions :is(h1,dt,dd) {color:#161616}
-  .checkout-statement img {display:none}
-  .checkout-statement::before {content:"TradeHum";font-size:18pt;font-weight:700}
-  .checkout-heading h1 {display:none}
-  .checkout-heading::before {content:"Invoice";font-size:16pt;font-weight:700}
-}
 .app main.billing-workspace:has(.background-jobs) {
     grid-template-columns: minmax(0, 1fr);
 }

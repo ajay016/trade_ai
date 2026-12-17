@@ -1,18 +1,29 @@
-{% load presentation %}
-<article class="result-card" data-payment-result data-tone="{{ outcome.tone }}" data-watch="{{ outcome.watch|yesno:'yes,no' }}">
-  <header>
-    <span class="result-icon" aria-hidden="true">{% if outcome.tone == 'success' %}✓{% elif outcome.tone == 'error' %}×{% elif outcome.tone == 'review' %}!{% else %}◷{% endif %}</span>
-    <div><h1>{{ outcome.title }}</h1><p>{{ outcome.detail }}</p></div>
-  </header>
-  <dl>
-    <div><dt>Invoice amount</dt><dd>{{ invoice.currency }} {{ invoice.amount|money }}</dd></div>
-    {% if invoice.billed_package %}<div><dt>Package</dt><dd>{{ invoice.billed_package.name }}</dd></div>{% endif %}
-    <div><dt>Invoice reference</dt><dd class="result-reference">{{ invoice.pk }}</dd></div>
-  </dl>
-  <nav aria-label="Payment actions">
-    {% if outcome.tone == 'success' %}<a class="button primary" href="{% url 'billing-invoice' invoice.pk %}">View receipt</a>
-    {% if not request.user.is_superuser %}<a class="button" href="{% url 'website-exness-partner' %}">Set up your Exness partner link</a>{% endif %}
-    {% else %}<a class="button primary" href="{% url 'invoice-checkout' invoice.pk %}">View checkout</a>{% endif %}
-    <a class="button" href="{% if request.user.is_superuser %}/users/{{ invoice.subscription.owner.public_id }}/billing/{% else %}/billing/{% endif %}">View subscription</a>
-  </nav>
+<article class="payment-document result-card" data-payment-result data-tone="{{ outcome.tone }}" data-watch="{{ outcome.watch|yesno:'yes,no' }}">
+  {% include 'billing/payment_banner.html' %}
+  <div class="document-body">
+    <section class="result-summary" aria-labelledby="result-title">
+      <div class="result-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24">
+          {% if outcome.tone == 'success' %}<path d="M4 12.5 9.5 18 20 6"/>
+          {% elif outcome.tone == 'error' %}<path d="m6 6 12 12M18 6 6 18"/>
+          {% elif outcome.tone == 'review' %}<path d="M12 4v10m0 5v.5"/>
+          {% else %}<circle cx="12" cy="12" r="9"/><path d="M12 6.5V12l4 2.5"/>{% endif %}
+        </svg>
+      </div>
+      <h1 id="result-title">{{ outcome.title }}</h1>
+      <p>{{ outcome.detail }}</p>
+      {% if outcome.watch %}<span class="watching">Checking for updates</span>{% endif %}
+      <div class="result-actions">
+        {% if outcome.tone == 'success' %}
+          <a class="button primary" href="{% if request.user.is_superuser %}/users/{{ invoice.subscription.owner.public_id }}/billing/{% else %}/billing/{% endif %}">View subscription</a>
+          {% if not request.user.is_superuser %}<a class="text-action" href="{% url 'website-exness-partner' %}">Set up your Exness partner link</a>{% endif %}
+          <a class="text-action" href="{% url 'billing-invoice' invoice.pk %}">View receipt</a>
+        {% else %}
+          {% if not invoice.withdrawn %}<a class="button primary" href="{% url 'invoice-checkout' invoice.pk %}">View checkout</a>{% endif %}
+          <a class="{% if invoice.withdrawn %}button primary{% else %}text-action{% endif %}" href="{% if request.user.is_superuser %}/users/{{ invoice.subscription.owner.public_id }}/billing/{% else %}/billing/{% endif %}">View subscription</a>
+        {% endif %}
+      </div>
+    </section>
+    {% include 'billing/payment_invoice.html' %}
+  </div>
 </article>

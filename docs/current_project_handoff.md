@@ -1,3 +1,15 @@
+## 17 December · Standalone checkout and receipts
+
+**Local PC** · Customer checkout and return pages now share a standalone, printable invoice in the existing TradeHum palette. Desktop pairs billing and payment information. On phones, results precede the invoice. Back to packages opens the catalogue. The pending view refreshes its document and title while visible, with no full navigation. The ordinary billing history and invoice detail remain in the workspace.
+
+The first run caught two missing details, the buyer’s saved name and a previously issued per-account rate. Restored both. A broader run found a second browser flow expecting a sign-out button on checkout and a database deadlock during teardown of a separate account selection test. The public and trial journeys now return to Packages before signing out. See [reproduction commands](project_commands.md#standalone-checkout-and-receipts). The focused test passed and captures in `data/product_platform/browser/payment-document/` show the USD 12.00 Solo example with a 50% discount, USD 6.00 due and USD 6.00 paid after confirmation. Reviewed desktop and mobile captures. The browser test checks 320, 390, 768 and 1440 pixels, print visibility and a pending-to-paid transition without a page reload.
+
+All 97 tests passed on rerun in two fresh databases, 81 in the provider, navigation and checkout suites and 16 in the commercial browser suite. Browser logs included expected error responses in access and validation tests and local broken pipes. The teardown lock did not recur. Python compilation, JavaScript syntax and whitespace checks passed.
+
+**Live server** · The previous shared SSH session disconnected before the deployment preflight. No production changes were made. Recheck the live commit and clean worktree before deploying the verified revision. Publish the updated billing styles and result script, check the templates, restart the web service only and verify the public site and signed-out redirects.
+
+**Payment + email** · A temporary local Compose web container passed Django checks, resolved all six templates and assets and confirmed sandbox mode. The browser runs used provider fixtures. No payment, customer notification, credentials or trading settings changed. Live payment acceptance remains outstanding.
+
 ## 17 December · Fresh checkout preparation
 
 The owner removed the test trading account and requested deletion of the corresponding test profile on the live site. Verified exact identity, a single owner-simulated sandbox settlement, zero received, no live payments, no shared partner claims and no pending cleanup. Removed that profile and its dependent test data in a transaction. A second session confirmed the email and tester membership were clear, both demo accounts still reported with zero failures, and the accepting host had two occupied slots, zero reservations and eight free. Both Linux exports matched current accounts. Windows cleanup was checked through platform records only.

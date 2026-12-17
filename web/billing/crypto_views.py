@@ -12,7 +12,7 @@ from .portal import access, response
 from .payment_providers import get_provider
 from . import crypto
 from .nowpayments import PAYMENT_METHODS, PaymentMethodRequired, PaymentMethodsUnavailable, enabled_networks
-from .presentation import can_open_hosted_checkout, with_payment_deadline
+from .presentation import can_open_hosted_checkout, invoice_state, with_payment_deadline
 
 
 @never_cache
@@ -28,6 +28,18 @@ def nowpayments_settings(request):
         if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
             return render(request, 'billing/nowpayments_report.html', context)
     return render(request, 'billing/nowpayments_settings.html', context)
+
+
+def _invoice_details(invoice):
+    """Use the issued bill on both pages, including subsequent status refreshes."""
+    daily = None
+    if invoice.kind in ('profit', 'profit_adjustment'):
+        days = DailyProfit.objects.filter(subscription_id=invoice.subscription_id).values('day', 'net', 'rate', 'currency')
+        daily = days.filter(pk=invoice.correction_day_id).first() if invoice.kind == 'profit_adjustment' else days.filter(invoice=invoice).first()
+    return {
+        'invoice': invoice, 'daily': daily, 'deadline': invoice.deadline,
+        'balance': invoice.remaining, 'credited_amount': invoice.amount - invoice.remaining,
+    }
 
 
 @never_cache
@@ -49,8 +61,7 @@ def payment_result(request, invoice_id):
     outcome = payment_outcome(invoice, cancelled=cancelled)
     template = ('billing/payment_result_card.html' if request.headers.get('X-Requested-With') == 'XMLHttpRequest'
                 else 'billing/payment_result.html')
-    return render(request, template, {'invoice':invoice, 'outcome':outcome, 'title':'Payment result',
-                                      'is_payment_checkout':True})
+    return render(request, template, {**_invoice_details(invoice), 'outcome': outcome, 'title': outcome['title']})
 
 
 @never_cache
@@ -66,7 +77,7 @@ def payment(request, invoice_id):
         if request.method == 'GET':
             request.session['payment_result_return'] = {'invoice':str(invoice_id), 'cancelled':False}
         return denied
-    invoices=Invoice.objects.select_related('subscription__owner')
+    invoices=Invoice.objects.select_related('subscription__owner', 'billed_package')
     if not request.user.is_superuser:invoices=invoices.filter(subscription__owner=request.user)
     invoice=get_object_or_404(invoices,pk=invoice_id)
     error='';notice=''
@@ -133,7 +144,6 @@ def payment(request, invoice_id):
         except ValidationError:
             pass
     from .commercial import payment_balance
-    from .presentation import invoice_state
     invoice.remaining = payment_balance(invoice)
     stale_quote = item and not crypto.quote_matches(item, invoice, invoice.remaining)
     state, label = invoice_state(invoice)
@@ -141,10 +151,6 @@ def payment(request, invoice_id):
                            not invoice.review_required and timezone.now() >= invoice.period_end)
     if expired_upgrade:
         state, label = 'review', 'Upgrade quote expired'
-    daily = None
-    if invoice.kind in ('profit', 'profit_adjustment'):
-        days = DailyProfit.objects.filter(subscription_id=invoice.subscription_id).values('day', 'net', 'rate', 'currency')
-        daily = days.filter(pk=invoice.correction_day_id).first() if invoice.kind == 'profit_adjustment' else days.filter(invoice=invoice).first()
     networks = {}
     if available and not item and not expired_upgrade and settings.CRYPTO_PROVIDER == 'nowpayments':
         if not methods_error:
@@ -157,7 +163,7 @@ def payment(request, invoice_id):
     tester = tester_for_invoice(invoice, environment)
     if item and item.tester_grant_id != getattr(tester, 'pk', None):
         tester = None
-    return response(request,'billing/crypto.html',{'title':'Payment checkout','invoice':invoice,'is_payment_checkout':True,
+    return response(request,'billing/crypto.html',{**_invoice_details(invoice), 'title':'Payment checkout',
         'sandbox_tester':bool(tester),
         'sandbox_receipt':(item.payments.filter(provider_status='finished').order_by('-verified_at', '-pk')
                            .values_list('evidence', flat=True).first() if item and item.environment == 'sandbox' and item.state == 'review' else None),
@@ -171,8 +177,7 @@ def payment(request, invoice_id):
         'checkout':item,'contact_email':WebsiteOperator.objects.filter(pk=1).values_list('email', flat=True).first(),
         'gateway_available':available, 'can_open_provider':can_open_hosted_checkout(invoice),
         'sandbox_checkout':available and environment == 'sandbox',
-        'balance':invoice.remaining, 'credited_amount':invoice.amount-invoice.remaining,
-        'state_key':state, 'state_label':label, 'daily':daily, 'deadline':invoice.deadline,'error':error},notice,
+        'state_key':state, 'state_label':label, 'error':error},notice,
         400 if error or (methods_error and request.method == 'POST') else 200)
 
 

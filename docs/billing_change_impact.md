@@ -1,3 +1,10 @@
+## Standalone checkout and receipts
+
+- Two existing views consume the same invoice summary. Customer package selection, renewal, upgrade and invoice payment lead to checkout. The provider return and status refresh show the verified result. The customer and authorized owner see the same invoice with role-specific navigation. No other customer may read it.
+- The invoice shows the issued package and price, discount, period, applicable credits and balance. Upgrade calculations reuse the existing breakdown. Trading-day fees link to the trade details. Sandbox credits and fully covered invoices keep their distinct labels.
+- The payment rules remain in `crypto.checkout`, `crypto.verify_payment`, `commercial.payment_balance`, `presentation.invoice_rows` and `presentation.payment_outcome`. The network selector still sends a single supported method. No change to existing invoices, provider secrets, settlement, notifications, background jobs or trading.
+- `test_crypto_browser.py` covers the discounted invoice, responsive layouts, keyboard-accessible payment choices, success after a pending return, failures, printing and restricted access. `test_commercial_browser.py` checks billing journeys and leaves checkout before using dashboard actions. See [test commands](project_commands.md#standalone-checkout-and-receipts).
+
 ## 17 December · Owner NOWPayments settings
 
 Two read-only callers, the owner page and `product_billing_operations nowpayments-status`, use `merchant_status`. One new owner screen shows merchant API availability, allowed USD methods and minimums, the configured callback URL and previous delivery and credit times. No new customer screen or background job. The page and customer checkout share `supported_methods`, the minimum quote logic and the callback route. Only the dashboard controls currency selection. No data migration, payment, credential change or change to settlement rules.

@@ -1,31 +1,22 @@
-{% extends 'billing/shell.html' %}{% load presentation static %}
-{% block billing_header %}<nav aria-label="Billing" class="checkout-nav"><a href="{% url 'billing-invoice' invoice.pk %}">← Back to invoice</a><button type="button" class="button" data-print-invoice>Print invoice</button></nav>{% endblock %}
-{% block billing_body %}
-<article id="crypto-checkout" class="checkout-sheet" aria-labelledby="checkout-title">
-  <section class="checkout-statement" aria-label="Invoice summary">
-    <img src="{% static 'portal/public/tradehum-logo.svg' %}" alt="TradeHum" width="136" height="32">
-    <div class="statement-amount">
-      <p>{% if invoice.test_settlement %}Test payment amount{% elif invoice.paid_at %}Amount paid{% elif state_key == 'upcoming' %}Next monthly payment{% else %}Amount due{% endif %}</p>
-      <strong><small>{{ invoice.currency }}</small> {% if invoice.paid_at %}{{ invoice.amount|money }}{% else %}{{ balance|money }}{% endif %}</strong>
-    </div>
-    {% include "billing/invoice_charges.html" %}
-    {% if daily %}<p>Platform share of {{ daily.rate }}% on {{ daily.currency }} {{ daily.net|money }} net profit.</p><a class="statement-link" href="{% url 'billing-invoice' invoice.pk %}#invoice-trades">View trade breakdown →</a>{% endif %}
-    {% if invoice.kind == 'package_change' and not invoice.upgrade_terms and invoice.package_change.explanation %}<p>{{ invoice.package_change.explanation }}</p>{% endif %}
-  </section>
-  <section class="checkout-instructions">
-    <div class="checkout-heading"><h1 id="checkout-title">Payment checkout</h1><span class="bill-status" data-tone="{{ state_key }}">{{ state_label }}</span></div>
-    <dl class="checkout-identifiers">
-      <div><dt>Billed to</dt><dd>{{ invoice.subscription.owner.email }}</dd></div>
-      {% if invoice.issued_at %}<div><dt>Issued (UTC)</dt><dd>{{ invoice.issued_at|utcstamp }}</dd></div>{% endif %}
-      <div><dt>{% if invoice.paid_at %}Paid (UTC){% elif invoice.withdrawn %}Original deadline (UTC){% elif deadline %}Due (UTC){% else %}Payment terms{% endif %}</dt><dd>{% if invoice.paid_at %}{{ invoice.paid_at|utcstamp }}{% elif deadline %}{{ deadline|utcstamp }}{% else %}Pay before activation{% endif %}</dd></div>
-      <div><dt>Invoice reference</dt><dd class="bill-reference">{{ invoice.pk }}</dd></div>
-    </dl>
-    <div class="checkout-method">
+{% extends 'billing/payment_shell.html' %}{% load static %}
+{% block payment_scripts %}
+  <script src="{% static 'portal/inline_checks.js' %}" defer></script>
+{% endblock %}
+{% block document %}
+{% include 'billing/checkout_partner_dialog.html' %}
+<article id="crypto-checkout" class="payment-document" aria-labelledby="checkout-title">
+  <div class="checkout-heading">
+    {% include 'billing/payment_banner.html' %}
+  </div>
+  <div class="document-body">
+    {% include 'billing/payment_invoice.html' %}
+    <section class="checkout-instructions">
+      <h1 id="checkout-title">Payment checkout</h1>
+      <div class="checkout-method">
 {% if sandbox_checkout %}<div class="payment-note"><h3>NOWPayments sandbox</h3><p>{% if sandbox_receipt %}NOWPayments marked the test receipt finished. Reported amount received: {{ sandbox_receipt.actually_paid|default_if_none:'Unknown' }} {{ sandbox_receipt.pay_currency|upper }}. {% if sandbox_tester %}An owner can review the receipt in Customer access and simulate full payment for this test.{% else %}This receipt did not activate your subscription. An owner can check tester enrollment and review this invoice for simulated payment.{% endif %}{% elif sandbox_tester %}A verified test payment applies this package to your account. Use simulated funds only.{% else %}Use simulated funds only. This checkout cannot activate your subscription automatically. An owner can review it for test credit.{% endif %}</p></div>{% endif %}
-{% if invoice.test_settlement %}<p class="notice">Sandbox subscription payment · No money collected.</p>{% endif %}
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
 {% if state_label == 'Refund under review' %}<p class="notice">The payment provider reported a refund. Billing needs to reconcile the original receipt.</p>
-{% elif invoice.paid_at %}<p class="notice">{% if invoice.promotion_covered %}Your discount and any applied credit cover the balance. No payment was needed.{% else %}Payment confirmed. Your billing access has been updated.{% endif %}</p>{% if request.user.is_superuser %}<a class="button primary" href="/billing/invoices/{{ invoice.pk }}/activate/">Review and activate customer accounts</a>{% else %}<a class="button primary" href="/accounts/">View accounts</a>{% endif %}
+{% elif invoice.paid_at %}<p class="notice">{% if invoice.test_settlement %}Your test payment has been applied to this invoice.{% elif invoice.promotion_covered %}Your discount and any applied credit cover the balance. No payment was needed.{% else %}Payment confirmed. Your billing access has been updated.{% endif %}</p>{% if request.user.is_superuser %}<a class="button primary" href="/billing/invoices/{{ invoice.pk }}/activate/">Review and activate customer accounts</a>{% else %}<a class="button primary" href="/accounts/">View accounts</a>{% endif %}
 {% elif invoice.withdrawn %}<p class="notice">{{ invoice.review_reason }}</p><a class="button" href="{% url 'billing-invoice' invoice.pk %}">View invoice</a>
 {% elif invoice.review_required %}<p class="notice">This invoice is under review. Payment is paused.</p>
 {% elif expired_upgrade and not checkout %}<p class="notice">The billing period for this quote has ended. Review your subscription for the next available package.</p><a class="button" href="/billing/">View subscription</a>
@@ -41,12 +32,35 @@
 <form method="post" data-inline-check data-check-fragment="#crypto-checkout">{% csrf_token %}<input type="hidden" name="action" value="check">
 {% if request.user.is_superuser %}<label>Provider payment reference (optional)<input name="payment_id" maxlength="80"><small>Use the payment ID from the payment provider dashboard to recover a missing notification.</small></label>{% endif %}
 <button type="submit" class="primary">Check payment status</button></form>
-{% else %}<form method="post" data-partner-payment="{{ request.path }}">{% csrf_token %}<input type="hidden" name="action" value="create"><input type="hidden" name="open_provider" value="1">
-{% if networks|length > 1 %}<label>{% if 'btc' in networks %}Payment currency and network{% else %}USDT payment network{% endif %}<select name="network" required><option value="">Select a payment method</option>{% for code, label in networks.items %}<option value="{{ code }}">{{ label }}</option>{% endfor %}</select></label>
-{% elif networks %}{% for code, label in networks.items %}<input type="hidden" name="network" value="{{ code }}"><p>Pay with <strong>{{ label }}</strong>.</p>{% endfor %}{% endif %}
-<button type="submit" class="primary">{% if sandbox_checkout %}Continue to test checkout{% else %}Continue to crypto payment{% endif %}</button></form>{% endif %}
+
+{% else %}
+  <form method="post" data-partner-payment="{{ request.path }}">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="create">
+    <input type="hidden" name="open_provider" value="1">
+    {% if networks %}
+      <fieldset>
+        <legend>{% if 'btc' in networks %}Payment currency and network{% else %}USDT payment network{% endif %}</legend>
+        {% for code, label in networks.items %}
+          <label class="method">
+            <span class="coin {% if code == 'btc' %}bitcoin{% endif %}" aria-hidden="true">
+              {% if code == 'btc' %}₿{% else %}
+                <svg viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M3 3h18v4h-7v14h-4V7H3z"/><ellipse cx="12" cy="12" rx="11" ry="2.2" stroke-width="1.3"/></svg>
+              {% endif %}
+            </span>
+            <span>{{ label }}</span>
+            <input type="radio" name="network" value="{{ code }}" required {% if networks|length == 1 %}checked{% endif %}>
+          </label>
+        {% endfor %}
+      </fieldset>
+    {% endif %}
+    <button type="submit" class="primary continue">{% if sandbox_checkout %}Continue to test checkout{% else %}Continue to crypto payment{% endif %}</button>
+    {% if networks %}<p class="handoff"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></svg>You'll complete payment on NOWPayments.</p>{% endif %}
+  </form>
+{% endif %}
 {% if offer_manual_payment %}<p>For manual payment, give billing the invoice reference above.</p>{% if contact_email %}<a class="button" href="mailto:{{ contact_email }}?subject=Payment%20for%20invoice%20{{ invoice.pk }}">Contact billing</a>{% endif %}{% if request.user.is_superuser %}<a class="button" href="/billing/invoices/{{ invoice.pk }}/payment/">Record verified payment</a>{% endif %}{% endif %}
-    </div>
-  </section>
+      </div>
+    </section>
+  </div>
 </article>
 {% endblock %}

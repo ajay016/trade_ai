@@ -100,7 +100,7 @@ def payment_outcome(invoice, *, cancelled=False):
         tone, watch = 'review', True
     elif progress in ('Payment attempt failed', 'Payment attempt expired'):
         title = 'Payment failed' if progress == 'Payment attempt failed' else 'Payment attempt expired'
-        detail = 'This attempt did not settle the invoice. Open checkout to review your payment options.'
+        detail = 'This invoice still has a balance. If you sent funds, check the payment status before trying again.'
         tone = 'error'
     elif progress in ('Payment under review', 'Checkout needs verification', 'Sandbox receipt verified'):
         title, detail = progress, invoice.crypto_checkout.explanation or 'This receipt has not been credited to the invoice.'
@@ -109,7 +109,7 @@ def payment_outcome(invoice, *, cancelled=False):
         title = progress or 'Partially paid'
         detail = ('Part of the payment has been recorded. Check the remaining balance on the invoice.'
                   if title in ('Partially paid', 'Partial transfer received') else
-                  'The invoice is awaiting final confirmation. This page updates as payment evidence arrives.')
+                  'We’re waiting for payment confirmation. This page will update automatically.')
         watch = True
     elif cancelled:
         title, detail = 'Checkout cancelled', 'You left checkout before payment was confirmed. If you sent funds, wait for confirmation before trying again.'

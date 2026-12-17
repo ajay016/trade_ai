@@ -1,3 +1,7 @@
+## 17 December · Checkout and receipt presentation
+
+Standalone customer payment pages share a printable invoice and use the existing verified status. See [local browser checks](project_commands.md#standalone-checkout-and-receipts). This UI change leaves the trading gates, data collection, billing calculations and research plan unchanged. A simulated receipt cannot establish live settlement.
+
 ## 17 December · NOWPayments connection checks
 
 The [read-only owner check](project_commands.md#nowpayments-production-review) distinguishes outbound API access, accepted callbacks and credited payments. A real payment remains outstanding. This work does not change trading, research, data collection or risk controls.

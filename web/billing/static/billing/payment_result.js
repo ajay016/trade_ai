@@ -20,7 +20,10 @@
       const page = new DOMParser().parseFromString(await response.text(), 'text/html');
       const card = page.querySelector('[data-payment-result]');
       const current = region.querySelector('[data-payment-result]');
-      if (card && !current.isEqualNode(card)) current.replaceWith(card);
+      if (card && !current.isEqualNode(card)) {
+        current.replaceWith(card);
+        document.title = card.querySelector('h1').textContent + ' · TradeHum';
+      }
     } catch {
       // A temporary network failure leaves the last verified result visible.
     } finally {

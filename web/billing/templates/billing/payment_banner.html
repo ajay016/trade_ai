@@ -1,0 +1,9 @@
+{% load static %}
+<header class="document-banner">
+  <img src="{% static 'portal/public/tradehum-logo.svg' %}" alt="TradeHum" width="145" height="34">
+  {% if outcome %}
+    <span class="document-kind">{% if invoice.test_settlement %}Sandbox invoice{% elif outcome.tone == 'success' and not invoice.promotion_covered %}Payment receipt{% else %}Payment status{% endif %}</span>
+  {% else %}
+    <span class="bill-status" data-tone="{{ state_key }}">{{ state_label }}</span>
+  {% endif %}
+</header>

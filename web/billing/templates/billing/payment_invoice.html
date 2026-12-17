@@ -1,0 +1,61 @@
+{% load presentation %}
+<section class="checkout-statement" aria-label="Invoice summary">
+  <h2>Invoice</h2>
+  <dl class="checkout-identifiers">
+    <div class="invoice-id"><dt>Invoice reference</dt><dd>{{ invoice.pk }}</dd></div>
+    <div class="invoice-customer"><dt>Billed to</dt><dd>{% if invoice.subscription.owner.get_full_name %}{{ invoice.subscription.owner.get_full_name }}<br>{% endif %}{{ invoice.subscription.owner.email }}</dd></div>
+    {% if invoice.issued_at %}<div><dt>Issued (UTC)</dt><dd>{{ invoice.issued_at|date:"d M Y" }}</dd></div>{% endif %}
+    {% if invoice.paid_at %}<div><dt>{% if invoice.test_settlement or invoice.promotion_covered %}Applied{% else %}Paid{% endif %} (UTC)</dt><dd>{{ invoice.paid_at|utcstamp }}</dd></div>
+    {% elif deadline %}<div><dt>{% if invoice.withdrawn %}Original deadline{% else %}Due{% endif %} (UTC)</dt><dd>{{ deadline|utcstamp }}</dd></div>
+    {% elif not invoice.withdrawn %}<div><dt>Payment terms</dt><dd>Pay before activation</dd></div>{% endif %}
+  </dl>
+
+  {% if invoice.upgrade_terms %}
+    {% include 'billing/upgrade_breakdown.html' with terms=invoice.upgrade_terms currency=invoice.currency %}
+  {% else %}
+    <div class="invoice-ledger">
+      <div class="invoice-ledger-row ledger-label"><span>Description</span><span>Amount</span></div>
+      <div class="invoice-ledger-row line-item">
+        <div>
+          {% if invoice.billed_package %}
+            <strong>{{ invoice.billed_package.name }}</strong>
+            <small>{{ invoice.get_kind_display }}{% if invoice.kind == 'monthly' or invoice.kind == 'package_change' %}{% if invoice.billed_package.mode == 'fixed' %} · Up to {{ invoice.billed_package.bundle_size }} account{{ invoice.billed_package.bundle_size|pluralize }}{% endif %}{% endif %}</small>
+            {% if invoice.kind == 'monthly' and invoice.billed_slots and invoice.billed_package.mode != 'fixed' %}
+              {% with unit=invoice.discount_terms.original_unit|default:invoice.billed_package.price %}
+              {% if invoice.billed_package.mode == 'per_account' or invoice.billed_package.bundle_size == 1 %}
+                <small>{{ invoice.billed_slots }} account slot{{ invoice.billed_slots|pluralize }} × {{ invoice.currency }} {{ unit|money }} per month</small>
+              {% else %}
+                <small>{{ invoice.billed_units }} bundle{{ invoice.billed_units|pluralize }} × {{ invoice.currency }} {{ unit|money }} per month · {{ invoice.billed_package.bundle_size }} accounts per bundle</small>
+              {% endif %}
+              {% endwith %}
+            {% endif %}
+          {% elif invoice.kind == 'package_change' and invoice.package_change.target %}
+            <strong>{{ invoice.package_change.target.name }}</strong><small>{{ invoice.get_kind_display }}</small>
+          {% else %}<strong>{{ invoice.get_kind_display }}</strong>{% endif %}
+          {% if daily %}<small>Trading day · {{ daily.day|date:"d M Y" }} UTC</small>
+          {% elif invoice.kind == 'monthly' or invoice.kind == 'package_change' and invoice.issued_at < invoice.period_start %}<small>{{ invoice.period_start|date:"d M Y" }} – {{ invoice.period_end|date:"d M Y" }}</small>{% endif %}
+        </div>
+        <strong>{{ invoice.currency }} {{ invoice.discount_terms.original|default:invoice.amount|money }}</strong>
+      </div>
+      {% if invoice.discount_terms %}
+        <div class="invoice-ledger-row discount">
+          <span>Discount <b>{{ invoice.discount_terms.percent }}% off</b>{% if invoice.discount_terms.event != 'other' %}<small>{{ invoice.discount_terms.reason }}</small>{% endif %}</span>
+          <strong>−{{ invoice.currency }} {{ invoice.discount_terms.saving }}</strong>
+        </div>
+      {% endif %}
+      {% if daily %}<p>Platform share of {{ daily.rate|floatformat:"-2" }}% on {{ daily.currency }} {{ daily.net|money }} net profit.</p><a href="{% url 'billing-invoice' invoice.pk %}#invoice-trades">View trade breakdown →</a>{% endif %}
+      {% if invoice.kind == 'package_change' and invoice.package_change.explanation %}<p>{{ invoice.package_change.explanation }}</p>{% endif %}
+    </div>
+  {% endif %}
+  {% if invoice.withdrawn %}
+    <div class="invoice-ledger-row"><span>Withdrawn charge</span><strong>−{{ invoice.currency }} {{ invoice.amount|money }}</strong></div>
+  {% elif credited_amount and not invoice.paid_at %}
+    <div class="invoice-ledger-row"><span>Payments received</span><strong>−{{ invoice.currency }} {{ credited_amount|money }}</strong></div>
+  {% endif %}
+  <div class="statement-amount">
+    <span>{% if invoice.test_settlement %}Sandbox credit{% elif invoice.promotion_covered %}No payment required{% elif invoice.paid_at %}Amount paid{% elif invoice.withdrawn %}Balance{% elif outcome.watch or outcome.tone == 'review' or invoice.review_required %}Invoice balance{% elif state_key == 'upcoming' %}Next monthly payment{% else %}Amount due{% endif %}</span>
+    <strong><small>{{ invoice.currency }}</small> {% if invoice.paid_at %}{{ invoice.amount|money }}{% else %}{{ balance|money }}{% endif %}</strong>
+  </div>
+  {% if invoice.test_settlement %}<p class="notice">Sandbox subscription payment · No money collected.</p>{% endif %}
+  {% if not outcome %}<a class="invoice-link" href="{% url 'billing-invoice' invoice.pk %}">Back to invoice</a>{% endif %}
+</section>

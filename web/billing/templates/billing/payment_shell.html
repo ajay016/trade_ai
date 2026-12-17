@@ -1,0 +1,30 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="same-origin">
+  {% include 'portal/favicon.html' %}
+  <title>{{ title }} · TradeHum</title>
+  <link rel="stylesheet" href="{% static 'portal/themes.css' %}?v=tradehum-alerts6">
+  <script src="{% static 'portal/theme.js' %}"></script>
+  <link rel="stylesheet" href="{% static 'billing/payment_result.css' %}?v=invoice1">
+  <script defer src="{% static 'billing/billing.js' %}?v=card-editor4"></script>
+  {% block payment_scripts %}{% endblock %}
+</head>
+<body>
+  <main class="payment-page">
+    <div class="document-tools">
+      <a href="{% if request.user.is_superuser %}/packages/{% else %}{% url 'customer-offers' %}{% endif %}">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>Back to packages
+      </a>
+      <button type="button" data-print-invoice>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11.5h.5"/></svg>Print invoice
+      </button>
+    </div>
+    {% for message in messages %}<p class="notice" role="status">{{ message }}</p>{% endfor %}
+    {% block document %}{% endblock %}
+  </main>
+</body>
+</html>
