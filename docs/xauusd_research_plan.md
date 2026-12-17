@@ -1,3 +1,7 @@
+## 17 December · Demo permission restart verified
+
+The owner completed MT5 preparation for Demo 2. Both demos then passed independent no-order reconciliation and continued reporting. Next verify the two demo listeners and delivery of a new eligible signal following explicit activation. An unsupported message timed out during fallback interpretation while automation was stopped. Investigate fallback latency separately without changing the trading window. No broker order was submitted.
+
 ## 17 December · Full update handoff
 
 Worker 1.9 reported running on the Windows VPS. Each demo sent 13 advancing reports by 07:22 UTC with continuous history windows across the earlier interruption. The no-order check passed for Demo 3. Demo 2 reported terminal Algo Trading off despite both broker permissions being on. Verify its permission restart separately. End-to-end automation and signal delivery remain unverified. No orders, payments or customer messages were part of this test.

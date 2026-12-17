@@ -16,6 +16,12 @@ For the isolated regression tests, use PowerShell in the repository root with th
 .\web\.venv\Scripts\python.exe -B web/scripts/test_product.py operations.test_account_access_status operations.test_entry_control operations.test_live_signals operations.test_terminal_activation operations.test_enrollment operations.test_activity_clock operations.test_account_auto_recovery portal.test_recovery_feedback --parallel 1 -v 1
 ```
 
+After the owner prepares a demo, repeat the no-order reconciliation and compare at least two successive broker captures. For the isolated authorization, runtime control, delivery and browser checks, run the following from the repository root in PowerShell. Expect 44 tests and `OK`. This suite does not connect to a broker.
+
+```powershell
+.\web\.venv\Scripts\python.exe -B web/scripts/test_product.py operations.test_native_authorization operations.test_runtime_controls operations.test_live_signals portal.test_browser.TemplateBrowserTests.test_resume_visibility_tracks_activation_demo_real portal.test_browser.TemplateBrowserTests.test_interrupted_activation_checks_status_without_reposting --parallel 1 -v 1
+```
+
 ## Full MT5 update handoff
 
 From the repository root, run the isolated local database tests and then the disposable Windows installer checks using the approved build.

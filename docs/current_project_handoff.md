@@ -1,3 +1,15 @@
+## 17 December · Both demo terminals passed the recovery check
+
+**Live server** · The owner prepared Demo 2 at 07:26:11 UTC. Worker 1.9 reported both terminals open at 07:27:08. Separate no-order reconciliations at 07:27:11 and 07:27:19 returned `ACCOUNT_RECONCILED_START_SEPARATELY` for Demo 2 and Demo 3 respectively. Both checks found zero open positions and pending orders and sent zero orders. The previous Algo Trading error cleared. Each demo supplied at least four advancing broker reports after preparation with continuous history coverage and no collection failures.
+
+Both automations remained stopped. The first owner activation initializes entry controls if absent. The account activation flow binds the reviewed route after reconciliation, which is still needed for Demo 3. Verify both listening states and new message delivery after explicit demo activation. No non-demo runtime was active at the check.
+
+Telegram received a new message and an unchanged edit at 07:25:29 UTC. Neither generated a delivery to the stopped accounts. The local parser returned `UNSUPPORTED` with no management cue or reviewed action. The AI fallback recorded a timeout after 19,172 ms with about 8.6 seconds available at receipt. No cooldown was active. Investigate that latency separately. Do not replay old messages into execution.
+
+**Local PC** · All 44 isolated authorization, runtime control, signal and browser tests passed. No trading rules changed.
+
+**Payment + email** · Unchanged.
+
 ## 17 December · Worker 1.9 running and verified for observation
 
 **Live server** · The release digest matched at 07:08:29 UTC. A fresh inventory at 07:17:46 reported agent 1.9 and both demo terminals open. By 07:24:04 both had 15 distinct advancing captures since the upgrade, without a gap in covered history or any current collection failures. Demo 2's first capture after the 38-minute interruption covered the earlier interval. Both logins were verified, with broker trading and expert permissions on. Neither account had open positions or pending orders.

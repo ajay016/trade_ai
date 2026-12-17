@@ -1,5 +1,7 @@
 ## Worker 1.9 verification
 
+For the follow-up signal check, `operations.account_activity.publisher_snapshot` identifies a collecting publisher. `operations.live_signals.ingest` creates deliveries only for enabled routes with running intent. `operations.fallback_service` records an independent interpretation result. A receipt, a successful interpretation and a delivery are separate observations. The latest live test verified receipt while both demos were stopped.
+
 The owner process check uses `operations.server_health`. Check timestamps in `reporting.models.BrokerSnapshot` and `CollectionProgress` independently of the last successful login. `operations.account_configuration.reconcile` without activation asks the worker for a no-order check. `trading_app.p2.demo.run_control.recover_verified_broker` checks terminal Algo Trading separately from the broker permissions. The owner preparation button also runs `operations.trading_terminal_probe`. Full activation in `operations.automation._set_automation` connects the reviewed routes after successful reconciliation and requests a runtime start. Only a fresh runtime heartbeat and matching publisher can confirm listening. This verification pass changed no executable code.
 
 ## Managed MT5 full-update handoffs
