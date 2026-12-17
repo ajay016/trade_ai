@@ -1,3 +1,39 @@
+## Four-demo production check
+
+In the owner panel compare Accounts with Windows hosting → Windows terminal slots. Under Trading operations → Account report collection, compare coverage twice and inspect each Account worker status → Open trading controls for the active lease, fresh heartbeat and recorded recovery events. Read the message below the recovery heading to distinguish a gateway wait from an MT5 wait. Leave the controls untouched during observation.
+
+### 17 December · Gateway renewals
+
+**Existing Linux VPS** · Already installed. To check without interrupting accounts, run the following in the Linux shell. Expect three active services. Investigate repeated slow requests by scope and UTC time. A machine sync retry and a trading account waiting for the gateway have different meanings. An application log with only successful responses can miss clients that disconnected before the response.
+
+```bash
+systemctl is-active tradehum_worker_gateway tradehum_gateway_leases nginx
+journalctl --utc -u tradehum_worker_gateway -u tradehum_gateway_leases --since "15 minutes ago" --no-pager -o cat | grep -F 'Slow gateway request' || true
+```
+
+**New Linux gateway only** · After installing the primary gateway, its environment and its private Nginx listener, install the extra service and route file once as root. The main service should already be active on loopback port 8001. Check port 8002 is unused before installation. No per-account or per-Windows-machine steps are needed here.
+
+```bash
+cd /opt/tradehum
+ss -ltn 'sport = :8002'
+install -m 0644 deploy/linux/tradehum_gateway_leases.service /etc/systemd/system/tradehum_gateway_leases.service
+systemctl daemon-reload
+systemctl enable --now tradehum_gateway_leases
+systemctl is-active tradehum_gateway_leases
+curl -sS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8002/
+install -m 0644 deploy/linux/tradehum_gateway_routes.conf /etc/nginx/conf.d/00-tradehum-gateway-routes.conf
+nano /etc/nginx/conf.d/tradehum-worker.conf
+```
+
+Expect `active` and HTTP 404 at the unregistered root URL. If startup failed, stop before changing the proxy and inspect the new service journal. In the private listener only, replace `proxy_pass http://127.0.0.1:8001;` with `proxy_pass http://$tradehum_gateway_backend;`. Preserve TLS, access limits, headers and logging. Save in nano with Ctrl+O, Enter and Ctrl+X. Run `nginx -t && systemctl reload nginx`. Verify the owner checks above. The normal maintenance command `systemctl restart tradehum_worker_gateway` restarts both units. Schedule restarts when accounts are idle. To roll back routing, restore the original proxy line and successfully test and reload Nginx before running `systemctl disable --now tradehum_gateway_leases`.
+
+**Local regression** · In VS Code open `trade_ai`, select the interpreter under `web\.venv` and run in PowerShell. The first suite checks the launchers, service relationship and routing. The second runs gateway and account tests against disposable local PostgreSQL. Both should finish with `OK`. If the disposable cluster cannot start, check local PostgreSQL binaries and loopback access.
+
+```powershell
+.\web\.venv\Scripts\python.exe -B -m unittest deploy.linux.test_service_units -v
+.\web\.venv\Scripts\python.exe -B web/scripts/test_product.py worker_gateway operations.test_gateway_tls operations.test_runtime_lease operations.test_runtime_controls operations.test_credential_rollover operations.test_native_authorization operations.test_live_signals operations.test_remote_hosts operations.test_signal_inbox operations.test_activity_clock --parallel 1 -v 1
+```
+
 ## Signal interpreter timeout regression
 
 In VS Code open `trade_ai`, select the web virtual environment and run these in PowerShell. The first command tests cancellation, validation and typed errors with synthetic HTTP responses. The second runs the broader suite against the disposable local PostgreSQL cluster, including the first group. Expect 9 and 77 tests respectively, both reporting `OK`.

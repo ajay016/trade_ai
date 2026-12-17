@@ -1,3 +1,7 @@
+## 17 December · Four-demo observation
+
+The gateway timed out during account renewals and signal polling. Deployed database connection reuse, a bounded idle poll and separate Linux renewal processes. Three natural channel events reached all four demos once each during the rollout. These acknowledgements give no evidence of order execution or strategy performance. Track any recurrence by slow request scope, heartbeat and lease continuity. Verify removal of Demo 4 and Demo 5 only after the owner deletes them.
+
 ## 17 December · Fallback latency
 
 A delayed loopback response exceeded a 550 ms budget before the repair. Cancellation now releases the interpreter so it can review the next message. The local 77-test suite passed. On Linux, a synthetic request passed worker validation in 3.411 seconds. The delayed loopback request stopped at 552 ms, then two requests succeeded. Natural channel acceptance is still pending. No changes to trading logic, freshness limits or eligibility.
