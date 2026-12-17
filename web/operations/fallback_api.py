@@ -1,4 +1,7 @@
 """Bounded Responses API client for channel text. No broker tools or account context."""
+import asyncio
+from contextlib import contextmanager
+from functools import partial
 import json
 import re
 from time import monotonic
@@ -86,9 +89,9 @@ def validate(value, text):
     return value
 
 
-def bounded_body(response, limit, deadline):
+async def bounded_body(response, limit, deadline):
     raw = bytearray()
-    for chunk in response.iter_bytes():
+    async for chunk in response.aiter_bytes():
         if monotonic() >= deadline:
             raise FallbackFailure("timeout")
         if len(raw) + len(chunk) > limit:
@@ -97,32 +100,65 @@ def bounded_body(response, limit, deadline):
     return raw
 
 
+async def _request(client, key, body, deadline):
+    remaining = deadline - monotonic()
+    if remaining <= 0:
+        raise FallbackFailure("timeout")
+    # HTTPX applies its timeout separately to connect, write and each read.
+    # Cancel the whole operation even if the server keeps trickling bytes.
+    async with asyncio.timeout(remaining):
+        async with client.stream("POST", "https://api.openai.com/v1/responses", json=body,
+                                 headers={"Authorization": "Bearer " + key}, timeout=remaining) as response:
+            if response.status_code >= 300:
+                if response.status_code == 429:
+                    try:
+                        error = json.loads(await bounded_body(response, 8192, deadline))["error"]["code"]
+                    except (ValueError, KeyError, TypeError):
+                        error = None
+                    if error == "insufficient_quota":
+                        raise FallbackFailure("insufficient_quota")
+                    raise FallbackFailure("quota_or_rate_limit")
+                raise FallbackFailure({401: "invalid_key", 403: "permission_denied"}.get(
+                    response.status_code, "service_error"))
+            return await bounded_body(response, 65536, deadline)
+
+
+@contextmanager
+def proposal_session(*, transport=None):
+    """One event loop and connection pool per interpreter, outside Django transactions."""
+    with asyncio.Runner(loop_factory=asyncio.new_event_loop) as runner:
+        client = httpx.AsyncClient(follow_redirects=False, trust_env=False, transport=transport,
+                                   limits=httpx.Limits(max_connections=1, max_keepalive_connections=1,
+                                                       keepalive_expiry=20))
+        try:
+            yield partial(_propose, runner, client)
+        finally:
+            runner.run(client.aclose())
+
+
 def propose(text, parent, key, model, timeout, *, transport=None, record_usage=None):
+    """One-shot diagnostic and offline replay entry point."""
     if not key:
         raise FallbackFailure("missing_key")
+    deadline = monotonic() + timeout
+    with proposal_session(transport=transport) as request:
+        return request(text, parent, key, model, deadline - monotonic(), record_usage=record_usage)
+
+
+def _propose(runner, client, text, parent, key, model, timeout, *, record_usage=None):
+    if not key:
+        raise FallbackFailure("missing_key")
+    deadline = monotonic() + timeout
     body = {"model": model, "store": False, "max_output_tokens": 850, "instructions": INSTRUCTIONS,
             "input": json.dumps({"message": text, "reply_context": parent}, ensure_ascii=False),
             "text": {"format": {"type": "json_schema", "name": "channel_management", "strict": True,
                                 "schema": SCHEMA}}}
     if model in {"gpt-6-luna", "gpt-6.1-terra"}:
         body["reasoning"] = {"effort": "medium"}
-    deadline = monotonic() + timeout
     try:
-        with httpx.Client(timeout=timeout, follow_redirects=False, trust_env=False, transport=transport) as client:
-            with client.stream("POST", "https://api.openai.com/v1/responses", json=body,
-                               headers={"Authorization": "Bearer " + key}) as response:
-                if response.status_code >= 300:
-                    if response.status_code == 429:
-                        try:
-                            error = json.loads(bounded_body(response, 8192, deadline))["error"]["code"]
-                        except (ValueError, KeyError, TypeError):
-                            error = None
-                        if error == "insufficient_quota":
-                            raise FallbackFailure("insufficient_quota")
-                        raise FallbackFailure("quota_or_rate_limit")
-                    raise FallbackFailure({401: "invalid_key", 403: "permission_denied"}.get(
-                        response.status_code, "service_error"))
-                raw = bounded_body(response, 65536, deadline)
+        raw = runner.run(_request(client, key, body, deadline))
+        if monotonic() >= deadline:
+            raise FallbackFailure("timeout")
         envelope = json.loads(raw)
         if record_usage is not None and envelope.get("usage"):
             record_usage(envelope["usage"])
@@ -133,8 +169,11 @@ def propose(text, parent, key, model, timeout, *, transport=None, record_usage=N
             raise FallbackFailure("refusal")
         if len(parts) != 1 or parts[0]["type"] != "output_text":
             raise FallbackFailure("invalid_output")
-        return validate(json.loads(parts[0]["text"]), text)
-    except httpx.TimeoutException:
+        result = validate(json.loads(parts[0]["text"]), text)
+        if monotonic() >= deadline:
+            raise FallbackFailure("timeout")
+        return result
+    except (TimeoutError, httpx.TimeoutException):
         raise FallbackFailure("timeout") from None
     except httpx.RequestError:
         raise FallbackFailure("unavailable") from None

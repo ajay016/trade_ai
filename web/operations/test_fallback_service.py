@@ -189,6 +189,60 @@ class FallbackServiceTests(OpenSessionFixtures, TestCase):
         self.assertEqual(self.observe(),"local_parser")
         self.assertEqual(self.api.call_count,3)
 
+    def test_transport_uses_remaining_source_time_and_never_retries_a_timed_out_revision(self):
+        from .fallback_service import fallback_delivery
+        self.publish(1, text=TEXT, published_at=(self.start-timedelta(seconds=1.4)).isoformat())
+        self.clock.return_value += timedelta(seconds=0.2)
+        self.api.side_effect = FallbackFailure("timeout")
+        self.assertEqual(self.observe(), "timeout")
+        self.assertAlmostEqual(self.api.call_args.args[4], 8.4)
+        review = SignalFallbackReview.objects.get()
+        self.assertFalse(review.proposal)
+        self.assertEqual(fallback_delivery(review.receipt, timezone.now()), {})
+        self.assertIsNone(SignalFallbackService.objects.get().active_review_id)
+        self.assertEqual(self.observe(), "idle")
+        self.api.assert_called_once()
+        self.api.side_effect = None
+        self.publish(2, text=TEXT)
+        self.assertEqual(self.observe(), "proposal")
+        self.assertEqual(self.api.call_args.args[4], 9)
+        self.assertEqual(self.api.call_count, 2)
+
+    def test_interpreter_reuses_session_after_timeout_and_closes_at_shutdown(self):
+        from django.core.management import call_command
+        from .management.commands import product_signal_fallback
+        from unittest.mock import MagicMock
+        session = MagicMock()
+        session.__enter__.return_value = self.api
+        self.api.side_effect = [FallbackFailure("timeout"), RESULT]
+        self.publish(1, text=TEXT)
+        def on_idle(seconds):
+            if self.api.call_count == 1:
+                self.publish(2, text=TEXT)
+            else:
+                raise KeyboardInterrupt
+        with patch("operations.fallback_api.proposal_session", return_value=session) as make_session, \
+                patch.object(product_signal_fallback, "close_old_connections"), \
+                patch.object(product_signal_fallback, "time") as clock:
+            clock.sleep.side_effect = on_idle
+            with self.assertRaises(KeyboardInterrupt):
+                call_command("product_signal_fallback")
+        make_session.assert_called_once()
+        session.__exit__.assert_called_once()
+        self.assertEqual(list(SignalFallbackReview.objects.order_by("pk").values_list("state", flat=True)),
+                         ["timeout", "proposal"])
+
+    def test_expiry_between_http_and_commit_discards_the_proposal(self):
+        self.publish(1, text=TEXT)
+        def late(*args):
+            self.clock.return_value += timedelta(seconds=10)
+            return RESULT
+        self.api.side_effect = late
+        self.assertEqual(self.observe(), "expired")
+        self.assertFalse(SignalFallbackReview.objects.get().proposal)
+        self.assertEqual(self.observe(), "idle")
+        self.api.assert_called_once()
+
     def test_new_known_message_ends_demo_wait(self):
         self.publish(1,text=TEXT)
         with override_settings(SIGNAL_FALLBACK_MODE="demo",SIGNAL_FALLBACK_DEMO_ACCOUNTS={str(self.a.pk)}):

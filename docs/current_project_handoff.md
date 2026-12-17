@@ -1,3 +1,11 @@
+## 17 December · Interpreter deadline tested locally
+
+**Local PC** · A 550 ms delayed HTTP test measured 1,221 ms before and 554 ms after the change. The next request succeeded. The 77 isolated tests passed, including the nine client tests. They cover timeouts, release of the pending review, no retry, late proposals, standard delivery and routing.
+
+**Live server** · The original 19,172 ms timeout occurred on an unsupported message with no queued delivery. The HTTP client previously lacked total cancellation while waiting for data. Deploy the interpreter only, run the isolated synthetic check and confirm fresh account and publisher heartbeats. Preserve existing demo enrollment and the trading policy.
+
+**Payment + email** · Unchanged.
+
 ## 17 December · Both demo terminals passed the recovery check
 
 **Live server** · The owner prepared Demo 2 at 07:26:11 UTC. Worker 1.9 reported both terminals open at 07:27:08. Separate no-order reconciliations at 07:27:11 and 07:27:19 returned `ACCOUNT_RECONCILED_START_SEPARATELY` for Demo 2 and Demo 3 respectively. Both checks found zero open positions and pending orders and sent zero orders. The previous Algo Trading error cleared. Each demo supplied at least four advancing broker reports after preparation with continuous history coverage and no collection failures.

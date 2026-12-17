@@ -1,3 +1,21 @@
+## Signal interpreter timeout regression
+
+In VS Code open `trade_ai`, select the web virtual environment and run these in PowerShell. The first command tests cancellation, validation and typed errors with synthetic HTTP responses. The second runs the broader suite against the disposable local PostgreSQL cluster, including the first group. Expect 9 and 77 tests respectively, both reporting `OK`.
+
+```powershell
+Push-Location web
+.\.venv\Scripts\python.exe -B -m unittest operations.test_fallback_api -v
+Pop-Location
+.\web\.venv\Scripts\python.exe -B web/scripts/test_product.py operations.test_fallback_api operations.test_fallback_service operations.test_live_signals operations.test_interpretation operations.test_signal_inbox operations.test_activity_clock --parallel 1 -v 1
+```
+
+For a production smoke test, the following Linux command uses the interpreter service account and its existing private settings. It makes **one billable API request** with synthetic text. It neither reads channel messages nor connects to MT5. A pass reports elapsed seconds and agreement with the worker validator. A timeout is a failed request. Never replay a historical message into live delivery.
+
+```bash
+cd /opt/tradehum/web
+systemd-run --quiet --wait --pipe --collect --uid=tradehum --gid=tradehum -p EnvironmentFile=/etc/tradehum/interpreter.env -p WorkingDirectory=/opt/tradehum/web /opt/tradehum/.venv/bin/python -B manage.py product_signal_fallback --check-api
+```
+
 ## Verify a running worker without starting automation
 
 On Linux open `/opt/tradehum/web` in the owner administrator session. Replace the uppercase identifiers with the enrolled host and the approved configuration for the one intended demo. The first command requests a fresh process inventory. Check the returned time under Windows hosting. The second checks broker state without changing Algo Trading. It records the result and can retire a stale process record after successful reconciliation. Run it on a stopped demo only.

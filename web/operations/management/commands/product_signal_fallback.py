@@ -19,28 +19,34 @@ class Command(BaseCommand):
             from operations.fallback_api import FallbackFailure, propose
             from trading_app.p2.signals.fallback import agreed_intent
             sample = "Square those longs here"
+            start = time.monotonic()
             try:
                 result = propose(sample, None, settings.SIGNAL_FALLBACK_API_KEY,
                                  settings.SIGNAL_FALLBACK_MODEL, 9)
             except FallbackFailure as exc:
-                raise CommandError(str(exc)) from None
+                raise CommandError(f"{exc} after {time.monotonic() - start:.3f}s") from None
             if not agreed_intent(sample, result):
                 raise CommandError("Synthetic proposal did not pass worker validation.")
-            return "Synthetic Responses API check: proposal passed worker validation."
+            return f"Synthetic proposal passed worker validation in {time.monotonic() - start:.3f}s."
         if settings.SIGNAL_FALLBACK_MODE == "off":
             return "Signal fallback is off."
         if settings.SIGNAL_FALLBACK_MODE not in {"observe", "execute", "demo"}:
             raise CommandError("WEB_SIGNAL_FALLBACK_MODE must be off, observe or execute.")
         # Only this interpreter imports the local grammar in the product Python environment.
-        from operations.fallback_service import process_once
         started = timezone.now()
+        from operations.fallback_api import proposal_session
+        with proposal_session() as request:
+            return self.run_interpreter(started, request, options["once"])
+
+    def run_interpreter(self, started, request, once):
+        from operations.fallback_service import process_once
         while True:
             try:
                 close_old_connections()
-                state = process_once(started)
+                state = process_once(started, request=request)
             except OperationalError:
                 state = "database_unavailable"
-            if options["once"]:
+            if once:
                 return state
             if state == "database_unavailable":
                 self.stderr.write("Signal fallback database unavailable.")

@@ -1,3 +1,7 @@
+## 17 December · Fallback latency
+
+A delayed loopback response exceeded a 550 ms budget before the repair. Cancellation now releases the interpreter so it can review the next message. The local 77-test suite passed. Confirm the new interpreter on Linux, then monitor fresh results. No changes to trading logic, freshness limits or eligibility.
+
 ## 17 December · Demo permission restart verified
 
 The owner completed MT5 preparation for Demo 2. Both demos then passed independent no-order reconciliation and continued reporting. Next verify the two demo listeners and delivery of a new eligible signal following explicit activation. An unsupported message timed out during fallback interpretation while automation was stopped. Investigate fallback latency separately without changing the trading window. No broker order was submitted.

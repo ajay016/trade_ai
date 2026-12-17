@@ -1,3 +1,7 @@
+## Signal interpretation deadlines
+
+`web/operations/fallback_api.py` provides a cancellable HTTP request and a reusable session for the Linux and Docker interpreter. `web/operations/management/commands/product_signal_fallback.py` owns that session for the command lifetime. One-shot diagnostics and offline replay retain the synchronous `propose` interface. `fallback_service.process_once` computes the remaining source window. No trading rules, existing receipt rows, enrollment, delivery claims, migrations, broker processes or payment jobs change. The owner sees the same outcomes in Signal history. No change to customer screens. See `test_fallback_api.py` for slow headers and body cancellation, and `test_fallback_service.py` for deadline, restart and non-replay checks.
+
 ## Worker 1.9 verification
 
 For the follow-up signal check, `operations.account_activity.publisher_snapshot` identifies a collecting publisher. `operations.live_signals.ingest` creates deliveries only for enabled routes with running intent. `operations.fallback_service` records an independent interpretation result. A receipt, a successful interpretation and a delivery are separate observations. The latest live test verified receipt while both demos were stopped.

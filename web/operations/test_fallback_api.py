@@ -1,10 +1,62 @@
+import asyncio
 import json
+from time import monotonic
 import unittest
 import httpx
-from .fallback_api import propose, validate, FallbackFailure
+from .fallback_api import propose, proposal_session, validate, FallbackFailure
 
 
 class ResponsesTests(unittest.TestCase):
+    def test_total_deadline_cancels_slow_headers_once_and_next_call_works(self):
+        requests = []
+
+        async def send(request):
+            requests.append("sent")
+            if len(requests) == 1:
+                try:
+                    await asyncio.sleep(2)
+                finally:
+                    requests.append("cancelled")
+            return httpx.Response(200, json={"status":"completed", "output":[{"type":"message",
+                "content":[{"type":"output_text","text":'{"outcome":"no_instruction","actions":[]}'}]}]})
+
+        with proposal_session(transport=httpx.MockTransport(send)) as check:
+            start = monotonic()
+            with self.assertRaisesRegex(FallbackFailure, "^timeout$"):
+                check("Timeout fixture", None, "fixture", "fixture-model", 0.15)
+            self.assertLess(monotonic() - start, 1.0)
+            self.assertEqual(requests, ["sent", "cancelled"])
+            self.assertEqual(check("Next", None, "fixture", "fixture-model", 1)["outcome"], "no_instruction")
+        self.assertEqual(requests, ["sent", "cancelled", "sent"])
+
+    def test_headers_and_body_share_one_deadline_and_stream_is_closed(self):
+        events = []
+
+        class Drip(httpx.AsyncByteStream):
+            async def __aiter__(self):
+                events.append("body")
+                yield b"{"
+                await asyncio.sleep(0.25)
+                events.append("too late")
+                yield b"}"
+
+            async def aclose(self):
+                events.append("closed")
+
+        async def send(request):
+            await asyncio.sleep(0.20)
+            return httpx.Response(200, stream=Drip())
+
+        with proposal_session(transport=httpx.MockTransport(send)) as check:
+            with self.assertRaisesRegex(FallbackFailure, "^timeout$"):
+                check("Stream fixture", None, "fixture", "fixture-model", 0.35)
+        self.assertEqual(events, ["body", "closed"])
+
+    def test_expired_budget_sends_nothing(self):
+        with proposal_session(transport=httpx.MockTransport(lambda request: self.fail("sent"))) as check:
+            with self.assertRaisesRegex(FallbackFailure, "^timeout$"):
+                check("Expired", None, "fixture", "fixture-model", 0)
+
     def test_reasoning_effort_for_pilot_models(self):
         for model in ("gpt-6-luna", "gpt-6.1-terra", "gpt-4.1-mini"):
             with self.subTest(model=model):

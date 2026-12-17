@@ -1,5 +1,11 @@
 # OpenAI fallback for unfamiliar channel instructions
 
+## December 17 · Interpreter deadline
+
+One review recorded 19,172 ms elapsed with 8.603 seconds of freshness remaining at receipt. Per-operation timeouts can accumulate. The old record does not identify which network stage stalled. The interpreter now reuses an asynchronous HTTP connection pool. A monotonic deadline covers connection, request, response headers and all body reads together. The parser and database recheck freshness. The original ten-second message window and nine-second maximum API budget remain in force. A timeout releases the review, records no proposal and never triggers a replay. Provider delays remain possible.
+
+The [verification commands](project_commands.md#signal-interpreter-timeout-regression) include an isolated API probe. A successful probe confirms provider response and agreement on a synthetic example. Actual delivery needs an eligible new message.
+
 ## December 11 · Phase 5 follow-up for missed stop-loss instructions
 
 **Implementation.** The deterministic parser recognizes the recorded complete messages, including `ATOPLOSSES`. Unknown phrasing can propose the explicit `all_gold` scope. Execution checks the full original phrase, action, scope, side and literal price. A candidate management instruction can wait for a shared review within the existing freshness limit, and a newer signal supersedes it. The captured typo passed offline replay. A separate synthetic instruction, `Adjust all our gold stops to 3695`, exercised the actual Luna endpoint. Its proposal passed validation with the requested scope and price. This request used 485 input and 101 output tokens. The test had no broker connection. [Signal verification](signal_audit_20261210_11.md#december-11-repairs)
