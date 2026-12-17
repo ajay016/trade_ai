@@ -130,6 +130,13 @@ class CollectionProgress(models.Model):
     controller_status = models.CharField(max_length=40, default='NOT_COLLECTED')
     failure_count = models.PositiveIntegerField(default=0)
 
+    @staticmethod
+    def overdue_before(now):
+        # A scheduled capture may wait for one full remote login lease. A missed
+        # deadline after that is a display warning, never a cursor or trading change.
+        from datetime import timedelta
+        return now - timedelta(seconds=150)
+
 
 class AllocationOutcome(models.Model):
     """Read-only reporting projection, never an execution/recovery authority."""

@@ -1,3 +1,9 @@
+## 17 December · Phase 3 · Live deployment and overdue broker reports
+
+Linux updated to 75c6e01 from the checked Git bundle. A pre-upgrade backup was listed successfully, migration 0046 applied and the nine active TradeHum services restarted. The published worker 1.5 archive matched its SHA256. The enrolled Windows host still reported agent 1.4 at 03:49 UTC. Its host-specific update kit was copied to its Desktop. Confirm the signed running version after the task restart.
+
+An approved, stopped owner demo now has the reviewed route. The publish-only credential has no account access. The production collector reached COLLECTING with a fresh heartbeat and one stream. At this check no signals or deliveries had been recorded and no accounts had requested execution. NOWPayments remained in sandbox. One demo and one customer had recent reports. The second demo had PORTABLE_START_EXITED and an old successful capture. Verify both demos again after upgrade. The new overdue warning distinguishes late reports from the result of the last import.
+
 ## 17 December · Paired Windows activation and status
 
 **Verification** · See the [test commands and results](paired_worker_recovery.md#local-regression-commands). All 2,669 native tests passed on the final run. The three initial Django browser failures passed on a targeted rerun after separating login verification from trading permissions in the test. Migration 0046 was applied to the local Docker development database. The Windows publisher had a fresh heartbeat and one collecting stream. One local owner demo was listening and a separate local owner real account remained blocked on a changed terminal build. The installed and reference executables had matching vendor certificates, with builds 6410 and 6306 respectively. No update policy or trading approval was changed. The private Git bundle belongs in `data/product_platform/tradehum-1.5.bundle`, outside version control.

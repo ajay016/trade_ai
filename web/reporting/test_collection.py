@@ -178,6 +178,31 @@ class CollectionTests(TransactionTestCase):
             self.assertEqual(future.result()['status'],'CAUGHT_UP')
         self.assertEqual(command.call_count,1)
 
+    def test_owner_distinguishes_old_capture_from_current_reporting(self):
+        from django.template.loader import render_to_string
+        from django.test import RequestFactory
+        from .views import controller_workspace
+        from operations.readiness import trading_report
+        request = RequestFactory().get('/')
+        request.user = self.owner
+        progress = CollectionProgress.objects.create(account=self.account, status='CAUGHT_UP',
+            succeeded_at=self.now-timedelta(hours=6))
+        with patch('django.utils.timezone.now',return_value=self.now), \
+             patch('operations.management.commands.product_signal_collector.readiness',return_value=('prepared', None)):
+            for seconds, overdue in ((None,False),(150,False),(151,True),(-20,False)):
+                with self.subTest(seconds=seconds):
+                    progress.next_due_at = self.now-timedelta(seconds=seconds) if seconds is not None else None
+                    progress.save()
+                    data = json.loads(controller_workspace(request).content)
+                    self.assertEqual(data['collections'][0]['status'],'CAUGHT_UP')
+                    self.assertIs(data['collections'][0]['overdue'],overdue)
+                    self.assertEqual(trading_report(self.owner)['broker_reports_overdue'],int(overdue))
+                    html = render_to_string('portal/controller_evidence.html',
+                        {'request': request, 'controller_data': data})
+                    self.assertEqual('Broker report overdue' in html,overdue)
+        progress.refresh_from_db()
+        self.assertEqual(progress.status,'CAUGHT_UP')
+
     def test_collection_status_owner_only(self):
         CollectionProgress.objects.create(account=self.account,status='WAITING_FOR_MT5')
         self.client.force_login(self.owner)

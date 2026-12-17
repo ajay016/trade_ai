@@ -49,6 +49,7 @@ def trading_report(actor):
     from collections import Counter
     from itertools import batched
     from django.core.exceptions import ValidationError
+    from reporting.models import CollectionProgress
     from trading.models import TradingAccount
     from .account_activity import activities, publisher_snapshot
     from .worker_diagnostics import CHECK_FAILURES
@@ -79,7 +80,10 @@ def trading_report(actor):
             listening += int(row['execution_connected'])
             if row['requested_state'] == 'running' and not row['execution_connected'] and row['worker_reason'] in CHECK_FAILURES:
                 issues[row['worker_reason']] += 1
-    return dict(checked_at=timezone.now().isoformat(),gateway_enabled=settings.WORKER_GATEWAY_ENABLED,
+    now = timezone.now()
+    overdue = CollectionProgress.objects.filter(next_due_at__lt=CollectionProgress.overdue_before(now)).count()
+    return dict(checked_at=now.isoformat(),gateway_enabled=settings.WORKER_GATEWAY_ENABLED,
+                broker_reports_overdue=overdue,
                 native_grants_enabled=settings.NATIVE_GRANTS_ENABLED,signals_enabled=settings.LIVE_SIGNALS_ENABLED,
                 fallback_mode=settings.SIGNAL_FALLBACK_MODE,collector_prerequisites=collector,
                 publisher_heartbeat_fresh=publisher_fresh,collecting_streams=len(streams),worker_issues=dict(issues),

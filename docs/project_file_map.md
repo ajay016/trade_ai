@@ -1,3 +1,7 @@
+## 17 December · Broker report freshness
+
+- `web/reporting/models.py` defines the grace period. `web/reporting/views.py` and `web/portal/templates/portal/controller_evidence.html` show the owner warning without altering saved results. `web/operations/readiness.py` counts overdue reports across accounts. `web/reporting/test_collection.py` checks the boundary, API, template and diagnostic together.
+
 ## 17 December · Paired Windows activation
 
 - `web/operations/terminal_desktop.py`, `terminal_worker.py`, `trading_terminal_probe.py`, `transfer_agent.py` and `remote_agent.py` select the account desktop and verify the assigned manifest. `worker_diagnostics.py` and `account_configuration.py` preserve bounded failure codes for `web/portal/recovery_feedback.py`.

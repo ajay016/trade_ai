@@ -247,6 +247,7 @@ def controller_workspace(request):
     def row(obj):
         return {'kind': obj.kind, 'occurred_at': obj.occurred_at.isoformat(),
                 'received_at': obj.received_at.isoformat(), **obj.payload}
+    overdue_before = CollectionProgress.overdue_before(timezone.now())
     status = evidence.filter(kind='status').first()
     age = (timezone.now()-status.occurred_at).total_seconds() if status else None
     fresh = age is not None and 0 <= age <= 30
@@ -272,6 +273,7 @@ def controller_workspace(request):
         'offset': offset, 'next_offset': offset+100 if evidence.count()>offset+100 else None,
         'previous_offset': max(0,offset-100) if offset else None,
         'collections': [{'account_label':p.account.label,'status':p.status,
+                         'overdue':p.next_due_at is not None and p.next_due_at < overdue_before,
                          'controller_status':p.controller_status,'attempted_at':p.attempted_at,
                          'succeeded_at':p.succeeded_at,'covered_from':p.covered_from,
                          'covered_until':p.covered_until,'failure_count':p.failure_count}

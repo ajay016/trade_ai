@@ -1,3 +1,16 @@
+## 17 December · Phase 3 · Broker report freshness
+
+On Linux run `python manage.py product_readiness --trading --owner OWNER` from the web directory with the virtual environment active. Replace OWNER with the owner username. `broker_reports_overdue` counts scheduled reports more than 150 seconds past their due time, allowing for a full login check. A zero count does not cover accounts without a schedule. Verify the last successful import and covered dates separately. The owner evidence page preserves the last collection result alongside any overdue warning.
+
+To reproduce in VS Code use PowerShell at the repository root. The web interpreter uses the isolated Windows test cluster. For Linux use the local Compose web service with the disposable database below. Look for OK and database teardown. The Linux suite skips the Windows image lookup.
+
+```powershell
+.\web\.venv\Scripts\python.exe -B web/scripts/test_product.py reporting.test_collection reporting.test_controller_import operations.test_backup --parallel 1
+.\web\.venv\Scripts\python.exe -B web/scripts/test_product.py reporting.test_terminal_discovery --parallel 1 -v 2
+$testDb = 'WEB_TEST_DB_NAME=test_tradehum_paired_' + [guid]::NewGuid().ToString('N')
+docker compose exec -T -e $testDb -e DJANGO_SETTINGS_MODULE=config.test_settings -e WEB_IDENTITY_EMAIL_ENABLED=0 -e WEB_BILLING_EMAIL_ENABLED=0 -e WEB_NOWPAYMENTS_ENABLED=0 -e WEB_SIGNAL_FALLBACK_MODE=off -e WEB_NATIVE_GRANTS_ENABLED=0 -e WEB_LIVE_SIGNALS_ENABLED=0 -e WEB_WORKER_GATEWAY_ENABLED=0 -e OPENAI_API_KEY= -e EXN_API_KEY= -e EXN_PRIVATE_KEY= web python -B web/manage.py test reporting operations.test_backup operations.test_activity_clock --noinput -v 1
+```
+
 ## 17 December · Paired activation and runtime status
 
 Start with the [1.5 upgrade and verification steps](paired_worker_recovery.md). From the Linux web directory with the project environment active, `python manage.py product_readiness --trading --owner OWNER` reports the current collector prerequisites, runtime counts and payment environment without creating credentials, starting accounts or submitting orders. Substitute the active owner username. Rerun after a worker upgrade and after demo activation. A healthy website or verified login alone is insufficient.
