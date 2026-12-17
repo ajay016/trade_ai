@@ -1,5 +1,7 @@
 ## Gateway connection and public page checks
 
+The [PostgreSQL gateway incident](postgresql_gateway_incident.md) remains open for sustained production verification. Record the workload, duration and observed results alongside these checks.
+
 From the project root in PowerShell, run these suites with the local disposable PostgreSQL cluster. The first checks the database budget in three 100-call bursts, signed gateway operations, leases and web health on database failure. The second exercises signed-in account and queue pages. Expect `OK` from each.
 
 ```powershell

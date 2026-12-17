@@ -102,6 +102,10 @@ Do not call the read-only MT5 recorder or broker scorecard phase "demo trading".
   account scope, progress/result and limitations. Separate stopping a worker
   from closing positions; do not label read-only checks as trading controls.
 
+## Open PostgreSQL connection incident
+
+- Keep the 17 December 2026 gateway connection incident open until the owner asks to close it. When asked about the database leak, the 97 occupied connections or the website outage, read `docs/postgresql_gateway_incident.md` and give the full explanation in the reply. Cover the cause, evidence, emergency recovery, deployed fix, limits, verification and outstanding work. Distinguish the incident measurements from current server status.
+
 ## Continuing authorized product implementation
 - Give the owner clickable dashboard paths for normal setup and operations, including authentication. Server commands belong in the operator reference as optional equivalents. If a routine step only exists in a terminal, implement its owner screen before handing it off.
 - When the owner asks to continue through local phases, proceed to the next independent subphase after tests and documentation. Do not stop merely to ask for another implementation command. Respect external dependencies and existing no-trading/risk/ML boundaries.

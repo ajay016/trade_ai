@@ -1,5 +1,7 @@
 ## Gateway database connections and availability
 
+See the [open PostgreSQL gateway incident](postgresql_gateway_incident.md) for the failure mechanism, rollout evidence and outstanding verification.
+
 `web/worker_gateway/api.py` routes signed requests, polling, enrollment, installer authorization and pairing checks through eight dedicated database threads per process. Keep long polling outside those threads. The main gateway and the two lease processes use the same startup configuration. Active connections are reused for up to 30 seconds. A 60-second PostgreSQL idle timeout applies only to connections opened by those gateways. There are no database migrations or changes to order logic, user data, or worker packages.
 
 `web/accounts/views.py::health` checks the application database before returning success. The health endpoint reports 503 if the database is unavailable. Public pricing and account pages require the same database. `web/worker_gateway/tests.py` verifies the backend count and session settings. `web/accounts/tests.py` covers HTTP 503, recovery and avoiding disclosure of connection errors.

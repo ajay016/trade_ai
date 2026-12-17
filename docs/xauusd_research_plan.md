@@ -1,5 +1,7 @@
 ## 17 December · Gateway database recovery
 
+**OPEN** · Keep [gateway database connection exhaustion](postgresql_gateway_incident.md) open at the owner's request. Verify sustained production traffic and capacity separately from the short rollout checks.
+
 Production release `a456b6f` bounds database sessions across the three Linux gateway processes and checks database access in the health probe. Deployment checks covered public pages, session counts, fresh reports and both demo leases. The incident and verification limits are recorded in the handoff. No strategy, execution policy or research input changed.
 
 ## 17 December · After demo removal
