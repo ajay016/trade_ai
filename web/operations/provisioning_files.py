@@ -45,7 +45,7 @@ $v = (Get-Item -LiteralPath $env:SIGNALDESK_EXECUTABLE).VersionInfo
 """
 
 
-def _terminal_release(path, digest):
+def signed_release(path, digest, *, original, product):
     result = subprocess.run(['powershell.exe','-NoProfile','-NonInteractive','-Command',_RELEASE_INFO],
         env={**{k:v for k,v in os.environ.items() if k.upper() in {'SYSTEMROOT','WINDIR','PATH','TEMP','TMP'}},
              'SIGNALDESK_EXECUTABLE':str(path),'SIGNALDESK_EXPECTED':digest}, capture_output=True, timeout=15,
@@ -55,11 +55,15 @@ def _terminal_release(path, digest):
     info = json.loads(result.stdout.decode('utf-8-sig'))
     version = info.get('version')
     if (info.get('status') != 'Valid' or info.get('signer') != 'MetaQuotes Ltd.'
-            or info.get('product') != 'MetaTrader 5 Client Terminal' or info.get('original') != 'terminal64.exe'
+            or info.get('product') != product or str(info.get('original')).casefold() != original.casefold()
             or not info.get('certificate') or not isinstance(version,list) or len(version) != 4
             or any(type(part) is not int or part < 0 for part in version)):
         raise ValueError('UNTRUSTED_TERMINAL_SIGNATURE')
     return info['certificate'], tuple(version)
+
+
+def _terminal_release(path, digest):
+    return signed_release(path, digest, original='terminal64.exe', product='MetaTrader 5 Client Terminal')
 
 
 def verify_managed_release(path, expected, template):

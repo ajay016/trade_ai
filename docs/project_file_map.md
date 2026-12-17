@@ -1,3 +1,9 @@
+## Worker 1.8 provisioning and recovery
+
+- `deploy/windows/publish.py` checks an approved MT5 installation. `deploy/phase2/package_worker.py` includes only the editor and tester executables plus a manifest in the worker payload. `web/operations/provisioning_files.py` checks vendor identity and product metadata. Keep all executables outside Git.
+- `web/operations/mt5_components.py` owns digest checks and installation of missing files. `remote_agent.py` checks the bundle before enrollment and release selection. Its `prepare_file` serves both account probes and host transfers. `terminal_desktop.start` calls `terminal_update_recovery.guard_managed_start` before a managed cold start. Existing running terminals stay untouched. A second interrupted cache requires evidence of both support downloads and no newer or unknown saved component. Both caches are preserved.
+- The owner checks Windows hosting and Account setup requests. The customer checks Accounts and MT5 connection. The change affects terminal startup for verification, activation and later reporting. No screen edits, schema migrations, trading rules, existing account reassignment, billing or payment changes. Regression coverage lives in `web/operations/test_terminal_liveupdate.py` and `deploy/windows/test_worker_payload.py`.
+
 ## Windows MT5 support files
 
 - `deploy/windows/Repair-MT5Components.ps1` is an operator tool for a stopped terminal after repeated LiveUpdate handoffs. It verifies account-specific profile ownership, nonredirected paths, matching terminal hashes, versioned signed components and copy integrity. It retains the previous download separately and leaves the current updater to the existing worker. No runtime callers, account changes, schema changes or trading rules. `deploy/windows/test_mt5_components.py` covers a foreign profile, unsigned binary, build floor, file conflicts, dry run, real signed copies, preservation and repeated use.

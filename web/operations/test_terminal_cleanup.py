@@ -370,10 +370,19 @@ class TerminalCleanupTests(PreparationFixtures, TransactionTestCase):
                 process = subprocess.Popen([str(target), '/portable', '/skipupdate'], cwd=target.parent,
                                            startupinfo=startup)
                 try:
-                    time.sleep(4)
+                    # Cold startup and antivirus scans can delay the roaming marker.
+                    # Still require MT5 to create its own complete ownership record.
+                    marker = profile / 'origin.txt'
+                    deadline = time.monotonic() + 30
+                    while process.poll() is None and time.monotonic() < deadline:
+                        try:
+                            if Path(marker.read_text(encoding='utf-16').rstrip('\0')) == target.parent:
+                                break
+                        except (FileNotFoundError, PermissionError, UnicodeError):
+                            pass
+                        time.sleep(0.25)
                     self.assertIsNone(process.poll())
-                    self.assertEqual(Path((profile / 'origin.txt').read_text(encoding='utf-16').rstrip('\0')),
-                                     target.parent)
+                    self.assertEqual(Path(marker.read_text(encoding='utf-16').rstrip('\0')), target.parent)
                     first_pid = process.pid
                     control(self.root,self.a.pk,'stop',uuid4(),'Disable disposable account',source='web')
                     self.assertIsNotNone(process.poll())

@@ -46,7 +46,7 @@ def health_snapshot(template):
         opened = sorted(found) if complete and len(found)<=300 else None
     except (OSError, ValueError, CaptureError):
         pass
-    return {'agent':'1.7', 'python':platform.python_version(), 'template_sha256':digest, 'open_accounts':opened}
+    return {'agent':'1.8', 'python':platform.python_version(), 'template_sha256':digest, 'open_accounts':opened}
 
 
 def trusted_origin(origin):
@@ -103,9 +103,12 @@ def assigned_path(account, terminal):
 
 def prepare_file(target, template, digest, *, accept_update=False):
     from operations.provisioning_files import verify_launch_file, verify_managed_release
+    from operations.mt5_components import check_bundle, plan_for
     if not target.exists():
         verify_launch_file(template,digest)
+        check_bundle(template)
         target.parent.mkdir(parents=True,exist_ok=True)
+        plan_for(target).install(target)
         temporary=target.with_name(str(uuid4())+'.tmp')
         try:
             shutil.copyfile(template,temporary)
@@ -591,8 +594,10 @@ def main():
         print(json.dumps(native_snapshot(assigned_path(args.account,str(target)), detailed=True)))
         return
     path=args.state.with_name('enrollment.json')
+    from operations.mt5_components import check_bundle
     if args.action=='bootstrap' or (args.action=='serve' and path.exists()):
         request=json.loads(path.read_text(encoding='utf-8-sig'))
+        check_bundle(Path(request['template']))
         digest=hashlib.sha256(request['invitation'].encode()).hexdigest()
         previous=json.loads(crypt(args.state.read_bytes(),'tradehum-host-v1',decrypt=True)) if args.state.exists() else {}
         if previous.get('bootstrap_digest')!=digest:
@@ -605,6 +610,7 @@ def main():
     if args.action=='enroll':
         if not args.template or not args.template.is_file() or args.template.name.lower()!='terminal64.exe':
             p.error('Select a local broker terminal64.exe')
+        check_bundle(args.template)
         data=enroll(args.origin,getpass.getpass('One-time host invitation: ').strip(),args.ca)
         data['template']=str(args.template.resolve())
         args.state.parent.mkdir(parents=True,exist_ok=True)
@@ -615,6 +621,7 @@ def main():
     if args.action=='release-check':
         if agent.data['host'] != args.account:
             raise ValueError('Update kit belongs to another machine.')
+        check_bundle(Path(agent.data['template']))
         import MetaTrader5
         import telethon
         from trading_app.services import p2_account_worker

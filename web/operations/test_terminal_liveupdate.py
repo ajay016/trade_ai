@@ -1,5 +1,7 @@
 """Managed startup and hidden window regressions. No broker or accounts are used."""
 from datetime import datetime, timedelta
+from hashlib import sha256
+import json
 import os
 from pathlib import Path
 import shutil
@@ -10,7 +12,7 @@ from unittest import TestCase, skipUnless
 from unittest.mock import patch
 from uuid import uuid4
 
-from . import terminal_desktop, terminal_update_recovery as recovery
+from . import mt5_components as support, terminal_desktop, terminal_update_recovery as recovery
 from .provisioning_files import close_terminal_window
 from .test_terminal_profile import make_profile
 
@@ -57,6 +59,79 @@ class ManagedStartTests(TestCase):
         recovery.guard_managed_start(self.path, now=self.now)
         self.stop.assert_called_once_with(self.path, self.updater, started=datetime(2026,12,17,5,4,37,996000))
         self.assertTrue((self.saved / 'terminal64.exe').is_file())
+
+    def support_files(self):
+        folder = self.base / 'bundle'
+        folder.mkdir()
+        self.enterContext(patch.object(support, 'BUNDLE', folder))
+        files = {}
+        for name in support.PRODUCTS:
+            data = name.encode()
+            (folder / name).write_bytes(data)
+            files[name] = sha256(data).hexdigest()
+        (folder / support.MANIFEST).write_text(json.dumps(
+            dict(terminal='a'*64, build=6201, files=files)), encoding='ascii')
+
+    def test_repeated_stall_only_after_matching_editor_and_tester_download(self):
+        self.support_files()
+        self.saved.mkdir()
+        rows = [f"AA\t0\t05:03:44.214\tLiveUpdate\t'{self.updater.parent / name}.6201' saved"
+                for name in ('mt5clwide64', 'mt5clwtst64')]
+        for bad in ([], rows[:1], [rows[0], rows[1].replace('6201', '6500')],
+                    [*rows, rows[0].replace('mt5clwide64', 'mt5clw64')],
+                    [rows[0].replace('liveupdate', 'other'), rows[1]]):
+            self.write(*bad, *self.first_handoff())
+            self.blocked()
+        self.stop.assert_not_called()
+        self.write(*rows, *self.first_handoff())
+        self.scan.side_effect = [([str(self.updater)], True), ([], True)]
+        recovery.guard_managed_start(self.path, now=self.now)
+        self.stop.assert_called_once()
+        self.assertTrue(self.saved.exists())
+        self.assertTrue((self.profile / 'liveupdate.reviewed' / 'terminal64.exe').exists())
+        for name in support.PRODUCTS:
+            self.assertEqual((self.path.parent / name).read_bytes(), name.encode())
+
+    def test_repair_stopped_only_and_leave_other_accounts_alone(self):
+        self.support_files()
+        self.scan.return_value = ([str(self.path)], True)
+        self.blocked()
+        self.assertFalse(any((self.path.parent / name).exists() for name in support.PRODUCTS))
+        self.scan.return_value = ([str(self.base / 'other' / 'terminal64.exe')], True)
+        recovery.guard_managed_start(self.path, now=self.now)
+        self.assertFalse(support.plan_for(self.path).missing)
+        self.stop.assert_not_called()
+
+    def test_newer_signed_component_survives_and_untrusted_one_blocks(self):
+        self.support_files()
+        target = self.path.parent / 'MetaEditor64.exe'
+        target.write_bytes(b'later')
+        with patch.object(support, '_build', side_effect=ValueError('untrusted')):
+            with self.assertRaisesRegex(ValueError, 'untrusted'):
+                support.plan_for(self.path)
+        with patch.object(support, '_build', return_value=6100):
+            with self.assertRaisesRegex(ValueError, 'TERMINAL_BUILD_CHANGED'):
+                support.plan_for(self.path)
+        with patch.object(support, '_build', return_value=6300):
+            support.plan_for(self.path).install(self.path)
+        self.assertEqual(target.read_bytes(), b'later')
+        self.assertTrue((self.path.parent / 'metatester64.exe').exists())
+
+    def test_no_replacement_if_file_appears_and_no_partial_copy_on_digest_change(self):
+        self.support_files()
+        plan = support.plan_for(self.path)
+        name = plan.missing[0][0]
+        target = self.path.parent / name
+        target.write_bytes(b'created elsewhere')
+        with self.assertRaises(FileExistsError):
+            plan.install(self.path)
+        self.assertEqual(target.read_bytes(), b'created elsewhere')
+        target.unlink()
+        (support.BUNDLE / name).write_bytes(b'changed')
+        with self.assertRaisesRegex(ValueError, 'INVALID_TERMINAL_FILE'):
+            plan.install(self.path)
+        self.assertFalse(target.exists())
+        self.assertEqual(list(self.path.parent.glob('tmp*')), [])
 
     def test_no_single_handoff_repair_without_matching_complete_clean_shutdown(self):
         rows = self.first_handoff()

@@ -1,3 +1,28 @@
+## General Windows worker release
+
+**New servers** use the normal installation command generated in Windows hosting after the owner publishes the release once. Use a fresh command for the current release. Each new host needs its own pairing approval. Never run a previous host's repair or update script on a new machine.
+
+**Existing servers** keep their running code until an update is installed and the scheduled task restarts. The automatic update command is restricted to paused, empty machines. For an occupied machine use its own reviewed update kit during maintenance with automation stopped. Verify the reported digest and version, then check a fresh login, broker snapshot and no-order restart on each affected terminal. A selected release or a heartbeat alone cannot establish account readiness.
+
+**Release maintainer only** · Open the repository in VS Code on Windows and select the Python 3.13 interpreter under `web\.venv`. Supply the existing approved files in the directories below or replace the example paths. The approved template folder needs the terminal, its broker directory under `config`, MetaEditor64.exe and metatester64.exe. If the two companion files are stored elsewhere, add `--components` with an approved installation directory containing a byte-identical terminal. The builder verifies MetaQuotes signatures and requires both companion builds to match each other. Rebuild only for code or approved template changes.
+
+```powershell
+.\web\.venv\Scripts\python.exe -B deploy\windows\publish.py --terminal C:\ApprovedMT5\terminal64.exe --wheels C:\ApprovedWheels --output data\product_platform\worker-release
+$release = (Get-Content -Raw data\product_platform\worker-release\current.sha256).Trim()
+$env:TRADEHUM_TEST_WORKER_RELEASE = "data\product_platform\worker-release\$release.zip"
+.\web\.venv\Scripts\python.exe -B -m unittest discover -s deploy/windows -p 'test_worker*.py' -v
+.\web\.venv\Scripts\python.exe -B web/scripts/test_product.py operations.test_terminal_liveupdate operations.test_terminal_update_recovery --parallel 1 -v 1
+```
+
+The temporary environment variable selects the private archive for this PowerShell session. Verify that the two-host test actually ran and both suites end in `OK`. It exercises only disposable directories. Missing or changed files, a mismatched template or an untrusted version must stop publication or startup. Check installer integrity and the account's MT5 journal before any manual repair.
+
+The wider regression run uses a local test database and a reviewed reference terminal. Set `SIGNALDESK_TEST_MT5_BASE` to the local reference executable to include the disposable Windows process test. The test never logs in to the broker.
+
+```powershell
+$env:SIGNALDESK_TEST_MT5_BASE = 'C:\ApprovedMT5\terminal64.exe'
+.\web\.venv\Scripts\python.exe -B web/scripts/test_product.py operations.test_terminal_cleanup.TerminalCleanupTests.test_running_disposable_mt5 operations.test_terminal_liveupdate operations.test_terminal_update_recovery operations.test_terminal_desktop operations.test_terminal_profile operations.test_startup_handoff operations.test_terminal_activation operations.test_worker_release operations.test_remote_hosts operations.test_terminal_cleanup operations.test_enrollment operations.test_account_configuration operations.test_runtime_controls operations.test_recovery_evidence operations.test_native_authorization operations.test_live_signals portal.test_recovery_feedback --parallel 1 -v 1
+```
+
 ## MT5 support files and worker staging
 
 The staged message means the scheduled task points to the new version for its next start. Let the update command finish. If it also restarts the task, verify the running release in Windows hosting and request a fresh worker check. A full Windows reboot is unnecessary. Check the agent version and digest separately from the account logins and broker reports.

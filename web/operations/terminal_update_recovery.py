@@ -169,9 +169,33 @@ def _stop_stale_updaters(path, updater, *, started=None):
                    check=True, capture_output=True, timeout=15, creationflags=subprocess.CREATE_NO_WINDOW)
 
 
+def _support_download(path, cache, at, build, now):
+    """Only permit a second quarantine after a *known* companion-only download."""
+    wanted = {'mt5clwide64', 'mt5clwtst64'}
+    found = set()
+    for _, row, stamp in reversed(_journal(path, now)):
+        if stamp is None or stamp >= at:
+            continue
+        if at-stamp > timedelta(hours=1) or 'launched with' in row.casefold():
+            break
+        fields = row.casefold().split('\t')
+        if len(fields) != 5 or fields[3] != 'liveupdate':
+            continue
+        text = fields[4].strip()
+        if not text.endswith("' saved"):
+            continue
+        match = re.fullmatch(re.escape(f"'{cache}{os.sep}".casefold()) + r"([a-z0-9]+)\.([0-9]{1,6})' saved", text)
+        if (not match or fields[1] != '0' or match[1] not in wanted
+                or not 0 < int(match[2]) <= build):
+            return False
+        found.add(match[1])
+    return found == wanted
+
+
 def guard_managed_start(path, *, now=None):
     """Avoid stacking another updater on a stopped account's locked cache."""
     from operations.terminal_desktop import name_for
+    from operations.mt5_components import plan_for
     from operations.terminal_profile import profile_path, _verify_origin, _check_entry
     from reporting.mt5_source import terminal_paths, CaptureError
 
@@ -191,6 +215,7 @@ def guard_managed_start(path, *, now=None):
         if path in running:
             raise ValueError('PORTABLE_START_NOT_CONFIRMED')
         if updater not in running:
+            plan_for(path).install(path)
             return
         if not profile.is_absolute() or '..' in profile.parts or profile.drive.startswith('\\'):
             raise ValueError('Invalid roaming folder')
@@ -199,14 +224,21 @@ def guard_managed_start(path, *, now=None):
         _check_entry(updater.lstat(), directory=False)
         if updater.stat().st_nlink != 1 or not _verify_origin(profile, path.parent):
             raise ValueError('Unconfirmed updater ownership')
-        evidence = _abandoned_handoff(path, updater, now or datetime.now())
+        now = now or datetime.now()
+        evidence = _abandoned_handoff(path, updater, now)
         if not evidence:
             raise ValueError('Unconfirmed updater handoff')
-        # Keep at most one interrupted download for diagnosis. MT5 can
-        # acquire a new vendor update normally, with the usual signature checks.
+        plan = plan_for(path)
+        # A pre-upgrade host may have already quarantined the first download.
+        # One additional repair requires both the full single-updater proof
+        # and a matching signed replacement for the missing components.
         saved = profile / 'liveupdate.interrupted'
         if os.path.lexists(saved):
-            raise ValueError('Previous repair needs review')
+            _check_entry(saved.lstat(), directory=True)
+            saved = profile / 'liveupdate.reviewed'
+            if (os.path.lexists(saved) or not isinstance(evidence, datetime) or len(plan.missing) != 2
+                    or not _support_download(path, cache, evidence, plan.build, now)):
+                raise ValueError('Previous repair needs review')
         if isinstance(evidence, datetime):
             _stop_stale_updaters(path, updater, started=evidence)
         else:
@@ -214,6 +246,7 @@ def guard_managed_start(path, *, now=None):
         if images().intersection({path, updater}):
             raise ValueError('Handoff still running')
         cache.rename(saved)
+        plan.install(path)
     except (OSError, ValueError, CaptureError, subprocess.SubprocessError):
         raise ValueError('PORTABLE_START_NOT_CONFIRMED') from None
 

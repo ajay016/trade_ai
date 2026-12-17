@@ -1,3 +1,9 @@
+## 17 December · Common Windows worker 1.8
+
+- [x] Bundle validated MT5 support programs with the common release. Check two independent clean installs, partial installation, a stopped terminal, vendor updates, tampering and ambiguous repeated handoffs.
+- [x] Verify the Linux release pointer, approved broker template and matching setup response over trusted HTTPS.
+- [ ] Confirm the new running release through Windows hosting. Check fresh reports and no-order reconciliation for each demo after a cold restart. Verify the enrollment flow on the next independently authorized Windows server. Keep order execution separate from these checks.
+
 ## 17 December · Windows worker 1.7
 
 - [x] Confirm the signed 1.6 response, release the temporary retry hold and verify the first restored demo's login, report, no-order reconciliation and start validation with rollback.
