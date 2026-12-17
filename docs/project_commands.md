@@ -1,3 +1,16 @@
+## Worker 1.8 acceptance checks
+
+In the owner workspace open Windows hosting and request a current worker check. Compare its running version, digest and open terminals with the latest login and report times for each account. A report timestamp must advance after recovery. Check MT5 account and Expert Advisor permissions separately from the controller state. Only run activation checks during authorized maintenance. They may restart MT5 and change its settings.
+
+Run the following local regression groups from the repository root with the isolated test database available.
+
+```powershell
+.\web\.venv\Scripts\python.exe -B web/scripts/test_product.py operations.test_terminal_activation operations.test_terminal_liveupdate operations.test_runtime_controls operations.test_recovery_evidence operations.test_account_configuration operations.test_native_authorization operations.test_live_signals reporting.test_broker_import reporting.test_collection reporting.test_fleet_collection portal.test_recovery_feedback --parallel 1 -v 1
+.\web\.venv\Scripts\python.exe -B web/scripts/test_product.py operations.test_remote_hosts operations.test_worker_release --parallel 1 -v 1
+```
+
+The first group covers recovery, activation controls and reporting. The second covers remote login scheduling, report import and worker delivery. Expect `OK` for each. On Linux, `cd /opt/tradehum/web` and run `sudo -u tradehum /opt/tradehum/.venv/bin/python manage.py product_signal_collector --check` to check collector prerequisites. The response `prepared` needs a recent collector heartbeat as separate evidence of operation. Only a received message confirms delivery.
+
 ## General Windows worker release
 
 **New servers** use the normal installation command generated in Windows hosting after the owner publishes the release once. Use a fresh command for the current release. Each new host needs its own pairing approval. Never run a previous host's repair or update script on a new machine.

@@ -2,7 +2,8 @@
 
 - [x] Bundle validated MT5 support programs with the common release. Check two independent clean installs, partial installation, a stopped terminal, vendor updates, tampering and ambiguous repeated handoffs.
 - [x] Verify the Linux release pointer, approved broker template and matching setup response over trusted HTTPS.
-- [ ] Confirm the new running release through Windows hosting. Check fresh reports and no-order reconciliation for each demo after a cold restart. Verify the enrollment flow on the next independently authorized Windows server. Keep order execution separate from these checks.
+- [x] Confirm the 1.8 release digest and running version on the existing Windows VPS. Both demos passed repeat logins and delivered fresh, overlapping broker history windows.
+- [ ] Check each demo after an authorized no-order activation restart. Watch for the newer MT5 build downloaded on the recovered terminal. Confirm the reviewed stream is bound to each demo after activation. Verify fresh enrollment on the next independently authorized Windows server.
 
 ## 17 December · Windows worker 1.7
 
