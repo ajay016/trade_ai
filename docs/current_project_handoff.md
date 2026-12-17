@@ -1,5 +1,7 @@
 ## 17 December · Phase 3 · Worker 1.7 staged
 
+**05:02 UTC follow-up** · Linux fast-forwarded to `ea34569`. Django reported no issues and all nine TradeHum services were running. The 1.6 host was still reporting. Demo 3 received five new broker snapshots in five minutes and passed another start validation with verified rollback. Demo 2 had no new captures and one report was overdue across the fleet. No account was listening. The isolated reporting suite first timed out connecting to local PostgreSQL, then passed all 208 tests with local cluster access.
+
 **VPS at 04:58 UTC** · The paired host signed the 1.6 release at 04:40:09. The temporary retry hold ended. Ajay Demo 3 returned at 04:41, passed no-order recovery at 04:42 and continued importing through 04:57:44. The start and route checks passed for one stream inside a rolled-back transaction. Verified the prior state and absence of the test event afterward. Listening and execution remain untested.
 
 **Ajay Demo 2** · The original terminal failed the graceful exit check at 04:41. After confirming stopped automation, no active lease, no open positions and no pending orders, I ended only the blocked demo terminal and retried the no-order check. On cold start MT5 handed off to LiveUpdate and exited cleanly. The single updater remained open without a copy collision. The 1.6 worker refused to start more copies. The last import was at 04:43:10. The stored collection result alone does not establish current reporting.

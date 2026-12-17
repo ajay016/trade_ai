@@ -7,9 +7,10 @@ $env:SIGNALDESK_TEST_MT5_BASE=(Resolve-Path -LiteralPath 'data\product_platform\
 .\web\.venv\Scripts\python.exe -B web/scripts/test_product.py operations.test_terminal_liveupdate operations.test_terminal_update_recovery operations.test_terminal_desktop operations.test_terminal_profile operations.test_startup_handoff operations.test_terminal_activation operations.test_worker_release operations.test_remote_hosts operations.test_terminal_cleanup operations.test_enrollment operations.test_account_configuration operations.test_runtime_controls operations.test_recovery_evidence operations.test_native_authorization operations.test_live_signals portal.test_recovery_feedback --parallel 1 -v 1
 $env:PYTHONPATH='src;tests'
 .\venv\Scripts\python.exe -B -m unittest test_p2_account_terminal_startup test_p2_paired_worker
+.\web\.venv\Scripts\python.exe -B web/scripts/test_product.py reporting --parallel 1 -v 1
 ```
 
-Look for OK on both suites. The terminal activation tests deliberately submit malformed success records and log rejected fixtures. Review any traceback, failure or unexpected skip. Test results do not confirm the deployed build.
+Look for OK on all three suites. The terminal activation tests deliberately submit malformed success records and log rejected fixtures. The last command tests reporting against disposable PostgreSQL. A connection timeout at startup means the suite did not run. Check local cluster access before retrying. Review any traceback, failure or unexpected skip. Test results do not confirm the deployed build.
 
 On the paired server use its own update kit. Confirm a new signed agent 1.7 response with the [host checks](#worker-16-checks). Verify advancing broker capture times for each account. An initial stalled update requires at least five minutes of evidence and a subsequent automatic login check. Do not delete caches, repeatedly restart MT5, or use another server's update kit.
 
