@@ -1,0 +1,26 @@
+[Unit]
+Description=TradeHum account lease renewals
+PartOf=tradehum_worker_gateway.service
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=tradehum
+Group=tradehum
+WorkingDirectory=/opt/tradehum/web
+EnvironmentFile=/etc/tradehum/gateway.env
+Environment=PYTHONPATH=/opt/tradehum/src PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+# Signal wakeups use process-local events. Only renewals use this pool.
+ExecStart=/opt/tradehum/.venv/bin/python -m uvicorn worker_gateway.api:private_app --factory --host 127.0.0.1 --port 8002 --workers 2 --forwarded-allow-ips 127.0.0.1
+Restart=on-failure
+RestartSec=3
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/opt/tradehum/data /opt/tradehum/web/data
+
+[Install]
+WantedBy=tradehum_worker_gateway.service
