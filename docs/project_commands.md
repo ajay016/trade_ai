@@ -1,5 +1,16 @@
 ## NOWPayments production review
 
+Sign in as the owner and open [Plans & billing → NOWPayments settings](https://tradehum.com/billing/nowpayments/). The page reads merchant settings once. **Check connection** repeats the read without creating an invoice, charging a customer or sending an email. Confirm **PRODUCTION**, **API key verified**, and the four expected USD methods. A missing quote means a minimum could not be retrieved. Check it again before pricing a test. Check the webhook address against the merchant dashboard. A configured secret alone cannot confirm delivery. The latest accepted notification and latest verified credit are separate historical records and may belong to different payments.
+
+Keep local `web/.env` on sandbox with sandbox credentials only. Keep production credentials in the Linux web environment, never in a commented block on the development PC. If the merchant check fails, check the configured environment, key and provider connectivity. No key value is displayed. The optional equivalent on Linux uses the owner's login name.
+
+```bash
+cd /opt/tradehum/web
+sudo -u tradehum /opt/tradehum/.venv/bin/python -B manage.py product_billing_operations --owner YOUR_OWNER_USERNAME nowpayments-status
+```
+
+Expect `api_verified` to be true, `error` empty, and a positive `minimum_usd` for each enabled method. For the real test, start a fresh USD checkout above the current minimum on the chosen network. Match the invoice, amount and network to the provider receipt and verify one paid period after a signed notification. An old simulated payment cannot verify the production connection.
+
 The December 17 production deployment uses `https://tradehum.com/payments/nowpayments/ipn/` under Settings → Payments → Instant payment notifications with three retries five minutes apart. Verify the merchant list separately from the USD checkout selector. On the Linux VPS, these read-only checks print the currency codes and current minimums without creating invoices or revealing credentials.
 
 ```bash
@@ -23,7 +34,7 @@ In the [production dashboard](https://account.nowpayments.io/coins-settings) or 
 Run the isolated billing checks from the project root in PowerShell. Expect `OK`.
 
 ```powershell
-.\web\.venv\Scripts\python.exe -B web/scripts/test_product.py billing.test_nowpayments billing.test_payment_providers billing.test_billing_delivery billing.test_crypto_browser billing.test_customer_access_pilot billing.test_customer_access_cycle --parallel 1 -v 1
+.\web\.venv\Scripts\python.exe -B web/scripts/test_product.py billing.test_nowpayments billing.test_payment_providers billing.test_billing_delivery billing.test_crypto_browser billing.test_customer_access_pilot billing.test_customer_access_cycle billing.test_billing_navigation --parallel 1 -v 1
 ```
 
 Before switching, check the merchant custody destination and coin list, any outstanding sandbox checkouts and simulated periods. Validate live minimums for each USD payment method with the production key in an isolated process. Keep the running service in sandbox until the owner is ready. The per-invoice IPN address is `https://tradehum.com/payments/nowpayments/ipn/`. A GET returning 405 checks routing only. Verify a signed POST and independently fetched receipt before counting a payment as successful.

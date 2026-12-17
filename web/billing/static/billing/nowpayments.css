@@ -1,0 +1,39 @@
+.app .np-settings {
+  width:min(100%, 76rem);
+  margin-inline:auto;
+  padding-block:1.25rem;
+}
+.np-settings .np-row {
+  display:flex;
+  flex-wrap:wrap;
+  justify-content:space-between;
+  align-items:center;
+  gap:.6rem 1rem;
+}
+.np-settings h1 {margin:.5rem 0 0; font-size:clamp(1.6rem, 3vw, 2rem)}
+.np-settings h2 {margin:0; font-size:1.15rem}
+.np-settings h3 {margin:1.2rem 0 .5rem; font-size:.9rem}
+.np-settings p {line-height:1.55; color:var(--desk-muted)}
+.np-settings .np-summary {
+  margin-block:1.25rem 1rem;
+  padding:1.5rem;
+  border-radius:var(--desk-radius);
+  background:var(--desk-sidebar);
+  color:var(--desk-on-sidebar);
+}
+.np-settings .np-summary h2 {font-size:1.45rem; color:inherit}
+.np-settings .np-summary .np-eyebrow {color:var(--desk-on-dark-accent); font-size:.75rem; font-weight:750; letter-spacing:.08em; margin:0 0 .4rem}
+.np-settings .np-columns {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,29rem),1fr)); gap:1rem}
+.np-settings .panel {min-width:0; margin:0; padding:clamp(1rem,2vw,1.5rem)}
+.np-settings dl {margin-block:.75rem 1.25rem}
+.np-settings dl .np-row {padding-block:.95rem; border-bottom:1px solid var(--desk-line)}
+.np-settings dd {margin:0; font-variant-numeric:tabular-nums; font-weight:700}
+.np-settings .np-warning, .np-settings [data-np-progress] {
+  color:var(--desk-warning);
+  background:var(--desk-warning-bg);
+  padding:.4rem .65rem;
+  border-radius:.5rem;
+  font-weight:650;
+}
+.np-settings code {display:block; padding:.8rem; background:var(--desk-sunken); border-radius:.5rem; overflow-wrap:anywhere; user-select:all}
+.np-settings .button {height:auto; min-height:42px; white-space:normal}

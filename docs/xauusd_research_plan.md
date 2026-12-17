@@ -1,3 +1,7 @@
+## 17 December · NOWPayments connection checks
+
+The [read-only owner check](project_commands.md#nowpayments-production-review) distinguishes outbound API access, accepted callbacks and credited payments. A real payment remains outstanding. This work does not change trading, research, data collection or risk controls.
+
 ## 17 December · Merchant review
 
 The [production checkout deployment](current_project_handoff.md#17-december--nowpayments-production-deployment) verified the four USD payment choices and current minimums. The global webhook is saved. A real signed notification and final credit remain unverified. Local checkout stays in sandbox. No trading or research parameters changed.

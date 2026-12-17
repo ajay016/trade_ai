@@ -1,0 +1,53 @@
+<section class="np-summary" data-np-report aria-label="Merchant connection">
+  <div class="np-row">
+    <div>
+      <p class="np-eyebrow">{{ report.environment|upper }} · NOWPAYMENTS</p>
+      <h2>{% if report.api_verified %}API key verified{% else %}Connection unverified{% endif %}</h2>
+    </div>
+    <span>Checked {{ report.checked_at|date:"d M Y · H:i:s T" }}</span>
+  </div>
+  {% if report.error %}<p role="alert" class="np-warning">{{ report.error }}</p>{% endif %}
+</section>
+<div class="np-columns">
+  <section class="panel">
+    <h2>Payment methods <span class="badge">{% if report.api_verified %}{{ report.methods|length }}{% else %}—{% endif %}</span></h2>
+    <p>Minimum amounts for new USD invoices can change. Checkout checks the amount again before creating a payment.</p>
+    {% if report.methods %}
+    <dl>
+      {% for method in report.methods %}
+      <div class="np-row">
+        <dt>{{ method.label }}</dt>
+        <dd>{% if method.minimum_usd %}${{ method.minimum_usd|floatformat:2 }}{% else %}<span class="np-warning">Minimum unavailable</span>{% endif %}</dd>
+      </div>
+      {% endfor %}
+    </dl>
+    {% endif %}
+    {% if report.excluded_count %}
+    <p class="np-warning">{{ report.excluded_count }} additional merchant selection{{ report.excluded_count|pluralize }} excluded from TradeHum checkout.</p>
+    {% endif %}
+    {% if report.environment == 'production' %}
+    <a class="button" target="_blank" rel="noopener noreferrer" href="https://account.nowpayments.io/coins-settings">Manage coins in NOWPayments ↗</a>
+    {% endif %}
+  </section>
+  <section class="panel">
+    <h2>Payment notifications</h2>
+    <p>TradeHum checks the signature and retrieves the payment receipt before crediting an invoice.</p>
+    <dl>
+      <div class="np-row"><dt>IPN secret</dt><dd>{% if report.secret_configured %}Configured{% else %}<span class="np-warning">Missing</span>{% endif %}</dd></div>
+      {% if report.callback_url %}
+      <div class="np-row"><dt>Last accepted notification</dt><dd>{% if report.last_notification %}{{ report.last_notification|date:"d M Y · H:i:s T" }}{% else %}<span class="np-warning">None received</span>{% endif %}</dd></div>
+      {% if report.environment == 'production' %}
+      <div class="np-row"><dt>Last credited payment</dt><dd>{{ report.last_credit|date:"d M Y · H:i:s T"|default:"None yet" }}</dd></div>
+      {% endif %}
+      {% endif %}
+    </dl>
+    {% if report.callback_url %}
+    <h3>Webhook URL</h3>
+    <code>{{ report.callback_url }}</code>
+    <p>Compare this address with Instant payment notifications in NOWPayments. Only a signed callback can confirm that the current secret matches.</p>
+    {% endif %}
+    {% if report.environment == 'production' %}
+    <a class="button" target="_blank" rel="noopener noreferrer" href="https://account.nowpayments.io/store-settings#notifications">Open IPN settings ↗</a>
+    {% endif %}
+  </section>
+</div>

@@ -17,6 +17,21 @@ from .presentation import can_open_hosted_checkout, with_payment_deadline
 
 @never_cache
 @require_http_methods(['GET'])
+def nowpayments_settings(request):
+    denied = access(request, root=True)
+    if denied:
+        return denied
+    from .nowpayments_status import merchant_status
+    context = {'title': 'NOWPayments settings'}
+    if request.GET.get('check') == '1':
+        context['report'] = merchant_status(request.user)
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            return render(request, 'billing/nowpayments_report.html', context)
+    return render(request, 'billing/nowpayments_settings.html', context)
+
+
+@never_cache
+@require_http_methods(['GET'])
 def payment_result(request, invoice_id):
     cancelled = request.GET.get('cancelled') == '1'
     denied = access(request)

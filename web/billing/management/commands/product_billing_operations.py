@@ -15,6 +15,7 @@ class Command(BaseCommand):
         parser.add_argument('--owner',required=True)
         actions=parser.add_subparsers(dest='action',required=True)
         actions.add_parser('run-now')
+        actions.add_parser('nowpayments-status', help='Check merchant settings and USD minimums without creating an invoice')
         from billing.job_groups import GROUPS
         delivery = actions.add_parser('retry-delivery')
         delivery.add_argument('--kind', choices=['capacity', 'trial', 'setup'], required=True)
@@ -51,6 +52,9 @@ class Command(BaseCommand):
             if action == 'run-now':
                 from billing.background import run_now
                 result = run_now(actor)
+            elif action == 'nowpayments-status':
+                from billing.nowpayments_status import merchant_status
+                result = merchant_status(actor)
             elif action == 'retry-delivery':
                 from operations.delivery import retry_delivery
                 retry_delivery(actor, options['kind'], options['record'])

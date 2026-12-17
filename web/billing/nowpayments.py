@@ -44,16 +44,20 @@ def merchant_currencies(environment):
 
 
 def enabled_networks(currency, *, environment):
-    # The store may also serve other products. Only offer methods TradeHum can verify.
     selected = merchant_currencies(environment)
-    methods = {code: label for code, label in PAYMENT_METHODS.items()
-               if code in selected and (code != 'btc' or currency == 'USD')}
+    methods = supported_methods(selected, currency)
     if not methods:
         raise PaymentMethodsUnavailable('No supported payment method is enabled for this invoice.')
     return methods
 
 
-def minimum_payment(network, currency, environment):
+def supported_methods(selected, currency):
+    # The owner view and checkout must apply the same filter to a merchant snapshot.
+    return {code: label for code, label in PAYMENT_METHODS.items()
+            if code in selected and (code != 'btc' or currency == 'USD')}
+
+
+def minimum_payment(network, currency, environment, *, timeout=20):
     # Never compare a minimum denominated in BTC against a USDT invoice.
     if network == 'btc' and currency != 'USD':
         raise ValidationError('Bitcoin is available only for USD invoices.')
@@ -64,7 +68,7 @@ def minimum_payment(network, currency, environment):
         params['fiat_equivalent'] = currency.lower()
         field = 'fiat_equivalent'
     try:
-        result = api('GET', '/min-amount?' + urlencode(params), environment=environment)
+        result = api('GET', '/min-amount?' + urlencode(params), environment=environment, timeout=timeout)
         minimum = Decimal(str(result[field]))
         if not minimum.is_finite() or minimum <= 0 or result.get('currency_from', network) != network:
             raise ValueError('Invalid minimum')
@@ -153,7 +157,7 @@ class NowPaymentsAdapter:
         result_url = origin + reverse('invoice-result', args=[invoice.pk])
         payload={'price_amount':str(item.amount),'price_currency':item.currency.lower(),'pay_currency':item.pay_currency,
             'order_id':str(item.pk),'order_description':invoice.get_kind_display(),
-            'ipn_callback_url':origin+'/payments/nowpayments/ipn/',
+            'ipn_callback_url':origin+reverse('nowpayments-ipn'),
             'success_url':result_url,
             'cancel_url':result_url+'?cancelled=1',
             'is_fixed_rate':True,'is_fee_paid_by_user':False}

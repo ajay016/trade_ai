@@ -1,3 +1,9 @@
+## 17 December · Owner NOWPayments settings
+
+Two read-only callers, the owner page and `product_billing_operations nowpayments-status`, use `merchant_status`. One new owner screen shows merchant API availability, allowed USD methods and minimums, the configured callback URL and previous delivery and credit times. No new customer screen or background job. The page and customer checkout share `supported_methods`, the minimum quote logic and the callback route. Only the dashboard controls currency selection. No data migration, payment, credential change or change to settlement rules.
+
+`billing.test_nowpayments` covers owner access, command parity, missing configuration, provider failure, currency selection, IPN history, receipt verification and repeated deliveries for each supported method. `billing.test_crypto_browser` checks automatic loading, manual refresh and responsive layout. A real production payment still requires independent receipt and credit checks.
+
 ## 17 December · Merchant payment methods
 
 The owner selects coins under NOWPayments → Settings → Coins. The merchant list can contain coins used by other products. `billing.nowpayments.enabled_networks` filters the current environment's `GET /merchant/coins` response to supported methods for the invoice currency. A failed, malformed or empty selection blocks new online checkout and leaves manual billing available. A single option is submitted by code to prevent a switch to another network between display and submission.

@@ -2,12 +2,15 @@ import hashlib
 from uuid import uuid4
 import hmac
 import json
+from io import StringIO
 from datetime import timedelta
 from decimal import Decimal
 from unittest.mock import patch
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError, PermissionDenied
+from django.core.management import call_command
 from django.test import TestCase, override_settings
+from django.urls import reverse
 from django.utils import timezone
 from .models import PackageVersion, Invoice, CryptoCheckout, CryptoPayment, CryptoEvent
 from .commercial import choose_plan, record_payment, payment_balance
@@ -479,6 +482,58 @@ class MerchantCoinTests(TestCase):
         self.path = f'/billing/invoices/{self.invoice.pk}/crypto/'
         self.client.force_login(self.user)
 
+    def test_all_four_methods_from_selection_through_signed_receipt_and_retry(self):
+        from django.test import Client
+        methods = ['btc', 'usdtbsc', 'usdttrc20', 'usdterc20']
+        dashboard = {'selectedCurrencies': methods}
+        for index, code in enumerate(methods):
+            with self.subTest(method=code):
+                user = get_user_model().objects.create_user(f'buyer{index}', f'buyer{index}@example.test')
+                plan = self.invoice.subscription.package
+                sub = choose_plan(user, plan.pk)
+                invoice = sub.invoices.get()
+                url = f'/billing/invoices/{invoice.pk}/crypto/'
+                self.client.force_login(user)
+                iid, pid = str(600 + index), str(700 + index)
+                target = 'https://nowpayments.io/payment/?iid=' + iid
+                with patch('billing.nowpayments.api', side_effect=[
+                        dashboard, dashboard, {'currency_from':code, 'fiat_equivalent':'5.21'},
+                        {'id':iid, 'invoice_url':target}]) as api:
+                    page = self.client.get(url)
+                    self.assertContains(page, f'value="{code}"')
+                    self.assertRedirects(self.client.post(url, {'action':'create', 'network':code,
+                        'open_provider':'1'}), target, fetch_redirect_response=False)
+                    self.assertEqual(api.call_args.args[:2], ('POST', '/invoice'))
+                    payload = api.call_args.args[2]
+                self.assertEqual(payload['ipn_callback_url'], 'https://billing.example.test/payments/nowpayments/ipn/')
+                self.assertEqual(payload['pay_currency'], code)
+                self.assertTrue(payload['is_fixed_rate'])
+                amount = '0.00123' if code == 'btc' else '100'
+                receipt = {'payment_id':pid, 'invoice_id':iid, 'order_id':payload['order_id'],
+                    'price_amount':payload['price_amount'], 'price_currency':'usd', 'payment_status':'finished',
+                    'pay_currency':code, 'pay_amount':amount, 'actually_paid':amount}
+                body = json.dumps(receipt)
+                canonical = json.dumps(receipt, sort_keys=True, separators=(',', ':')).encode()
+                hook = Client()
+                def notify(secret):
+                    sig = hmac.new(secret, canonical, hashlib.sha512).hexdigest()
+                    return hook.post(reverse('nowpayments-ipn'), data=body,
+                                     content_type='application/json', HTTP_X_NOWPAYMENTS_SIG=sig)
+                with patch('billing.nowpayments.api', return_value=receipt) as api:
+                    self.assertEqual(notify(b'wrong-secret').status_code, 400)
+                    api.assert_not_called()
+                    self.assertEqual(notify(b'fixture-secret').status_code, 200)
+                    api.assert_called_once_with('GET', '/payment/' + pid, environment='production')
+                    sub.refresh_from_db()
+                    expiry = sub.paid_through
+                    self.assertIsNotNone(expiry)
+                    self.assertEqual(notify(b'fixture-secret').status_code, 200)
+                sub.refresh_from_db()
+                self.assertEqual(sub.paid_through, expiry)
+                self.assertEqual(CryptoPayment.objects.filter(checkout__invoice=invoice, credited=True).count(), 1)
+                self.assertEqual(CryptoEvent.objects.filter(checkout__invoice=invoice).count(), 1)
+                self.assertEqual(payment_balance(invoice), 0)
+
     def test_dashboard_selection_uses_the_current_merchant_and_environment(self):
         from .nowpayments import enabled_networks
         for env, host in [('production', 'api.nowpayments.io'), ('sandbox', 'api-sandbox.nowpayments.io')]:
@@ -541,3 +596,88 @@ class MerchantCoinTests(TestCase):
                     'pay_amount':'0.001','actually_paid':'0.001'}):
             self.assertEqual(checkout(self.user, self.invoice.pk).pk, item.pk)
             self.assertEqual(verify_payment(item.pk, '502').state, 'paid')
+
+
+@override_settings(CRYPTO_PROVIDER='nowpayments', NOWPAYMENTS_ENABLED=True,
+    NOWPAYMENTS_ENVIRONMENT='production', NOWPAYMENTS_PUBLIC_URL='https://billing.example.test',
+    NOWPAYMENTS_API_KEY='fixture-private-key', NOWPAYMENTS_IPN_SECRET='fixture-private-secret',
+    REQUIRE_ROOT_MFA=False, REQUIRE_VERIFIED_EMAIL=False)
+class MerchantSettingsTests(TestCase):
+    def setUp(self):
+        self.owner = get_user_model().objects.create_superuser('admin', 'admin@example.test')
+        self.path = reverse('nowpayments-settings')
+        self.client.force_login(self.owner)
+        self.api = self.enterContext(patch('billing.nowpayments.api'))
+
+    def test_owner_only_including_fragment_navigation_and_command(self):
+        from portal.navigation import destinations
+        self.assertNotIn(self.path, [link['url'] for link in destinations(False, '/')])
+        self.assertIn(self.path, [link['url'] for link in destinations(True, self.path) if link['active']])
+        self.assertEqual(self.client.post(self.path).status_code, 405)
+        self.client.logout()
+        self.assertEqual(self.client.get(self.path + '?check=1').status_code, 302)
+        self.client.force_login(get_user_model().objects.create_user('member', is_staff=True))
+        self.assertEqual(self.client.get(self.path).status_code, 403)
+        self.assertEqual(self.client.get(self.path + '?check=1', HTTP_X_REQUESTED_WITH='XMLHttpRequest').status_code, 403)
+        with self.assertRaises(PermissionDenied):
+            call_command('product_billing_operations', '--owner', 'member', 'nowpayments-status')
+        self.api.assert_not_called()
+
+    def test_status_and_command_are_read_only_and_exclude_unrelated_assets(self):
+        responses = [{'selectedCurrencies':['USDTBSC','BNBBSC','BTC']},
+                     {'currency_from':'usdtbsc','fiat_equivalent':'4.8531'}, ValidationError('private response')]
+        self.api.side_effect = responses * 2
+        response = self.client.get(self.path + '?check=1')
+        for label in ('API key verified', '4.86', 'Minimum unavailable', 'None received', 'None yet',
+                      'https://billing.example.test/payments/nowpayments/ipn/', '1 additional merchant selection'):
+            self.assertContains(response, label)
+        self.assertIn('no-store', response['Cache-Control'])
+        output = StringIO()
+        call_command('product_billing_operations', '--owner', 'admin', 'nowpayments-status', stdout=output)
+        report = json.loads(output.getvalue())
+        self.assertEqual([row['code'] for row in report['methods']], ['usdtbsc', 'btc'])
+        self.assertEqual(report['methods'][0]['minimum_usd'], '4.86')
+        self.assertTrue(report['api_verified'])
+        for value in ('fixture-private', 'private response', 'BNBBSC'):
+            self.assertNotContains(response, value)
+            self.assertNotIn(value, output.getvalue())
+        self.assertEqual(self.api.call_count, 6)
+        self.assertTrue(all(c.args[0] == 'GET' for c in self.api.call_args_list))
+        self.assertFalse(CryptoCheckout.objects.exists())
+        self.assertFalse(Invoice.objects.exists())
+
+    def test_configuration_error_merchant_failure_and_empty_selection_are_distinct(self):
+        for config in ({'NOWPAYMENTS_IPN_SECRET':''}, {'NOWPAYMENTS_API_KEY':''},
+                       {'NOWPAYMENTS_ENABLED':False}, {'CRYPTO_PROVIDER':'other'},
+                       {'NOWPAYMENTS_PUBLIC_URL':'https://user:password@example.test'}):
+            with self.subTest(config=config), self.settings(**config):
+                response = self.client.get(self.path + '?check=1')
+                self.assertContains(response, 'Connection unverified')
+                self.assertNotContains(response, 'user:password')
+        self.api.assert_not_called()
+        self.api.side_effect = [ValidationError('fixture-private-key'), {'selectedCurrencies':[]}]
+        failed = self.client.get(self.path + '?check=1')
+        self.assertContains(failed, 'Could not load merchant coins')
+        self.assertNotContains(failed, 'fixture-private')
+        empty = self.client.get(self.path + '?check=1')
+        self.assertContains(empty, 'API key verified')
+        self.assertContains(empty, 'Choose a supported currency')
+
+    def test_receipt_alone_does_not_prove_signed_delivery_or_cross_environments(self):
+        self.api.return_value = {'selectedCurrencies':[]}
+        user = get_user_model().objects.create_user('payer')
+        plan = PackageVersion.objects.create(name='Solo', mode='fixed', price=100)
+        invoice = choose_plan(user, plan.pk).invoices.get()
+        item = CryptoCheckout.objects.create(invoice=invoice, environment='production', amount=100, currency='USD')
+        payment = CryptoPayment.objects.create(checkout=item, environment='production', payment_id='901',
+            provider_status='finished', credited=True, verified_at=timezone.now())
+        report = self.client.get(self.path + '?check=1').context['report']
+        self.assertIsNotNone(report['last_credit'])
+        self.assertIsNone(report['last_notification'])
+        CryptoEvent.objects.create(checkout=item, payment=payment, environment='production', digest='a' * 64)
+        self.assertIsNotNone(self.client.get(self.path + '?check=1').context['report']['last_notification'])
+        with self.settings(NOWPAYMENTS_ENVIRONMENT='sandbox'):
+            response = self.client.get(self.path + '?check=1')
+            self.assertNotContains(response, 'account.nowpayments.io')
+            self.assertContains(response, 'None received')
+            self.assertIsNone(response.context['report']['last_credit'])

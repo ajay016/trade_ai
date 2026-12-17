@@ -1,3 +1,11 @@
+## 17 December · Owner NOWPayments settings
+
+**Local PC** · Added the [owner check](project_commands.md#nowpayments-production-review) and its operator equivalent. Local mode is sandbox. No secrets changed. The first focused test run reused a blank email across buyers and failed the database uniqueness check. Giving each fixture a unique address fixed it. Ten focused tests then passed, followed by 112 tests in the expanded billing and navigation suite. The local browser run logged expected 400 and 404 responses and two broken pipes, with no failing assertions. Inspected the desktop and phone captures at 1440 and 390 pixels. Eight Python files compiled.
+
+**Live server** · Before deploying this screen, read-only production calls returned exactly the four supported methods and USD minimums. The production database recorded zero NOWPayments checkouts, receipts or notifications. The web service was healthy and Django system and migration checks passed.
+
+**Payment + email** · Simulated all four customer checkouts with signed callbacks, independent receipt lookups, invalid signatures and duplicate deliveries. No production invoice or transfer was initiated. A real signed notification and single matching subscription credit remain outstanding. Cryptomus, Whop and email settings were untouched.
+
 ## 17 December · NOWPayments production deployment
 
 **Live server** · The owner enabled production credentials on Linux. The signed-in merchant API initially returned 349 currencies while the old web checkout offered only USDT on BNB Smart Chain. A checksum-verified Git bundle fast-forwarded the clean Linux checkout from `a456b6f` to `15a0b7d`. Django checks and migration checks passed before and after. Only `tradehum_web` restarted. One health request returned 502 during startup, then HTTP 200 on retry. The homepage, pricing and subsequent health requests returned 200. All ten TradeHum services were running. The gateway incident remains open.

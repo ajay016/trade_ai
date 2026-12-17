@@ -1,0 +1,20 @@
+{% extends 'portal/panel_base.html' %}{% load static %}
+{% block page_styles %}{{ block.super }}
+<link rel="stylesheet" href="{% static 'billing/nowpayments.css' %}">
+<script defer src="{% static 'billing/nowpayments.js' %}"></script>
+{% endblock %}
+{% block panel_body %}
+<main id="content" class="np-settings">
+  <header class="np-row">
+    <div><a href="/packages/">← Plans &amp; payments</a><h1>{{ title }}</h1></div>
+    <form method="get" data-np-check>
+      <button class="primary" name="check" value="1" type="submit">Check connection</button>
+    </form>
+  </header>
+  <p role="status" data-np-progress hidden></p>
+  <div data-np-result aria-live="polite">
+    {% if report %}{% include 'billing/nowpayments_report.html' %}
+    {% else %}<p>Check your merchant connection and current payment methods without creating a payment.</p>{% endif %}
+  </div>
+</main>
+{% endblock %}

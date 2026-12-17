@@ -36,6 +36,7 @@ OWNER_GROUPS = (
     )),
     ('Plans & billing', (
         ('packages', 'Plans & payments', '/packages/'),
+        ('packages', 'NOWPayments settings', 'nowpayments-settings'),
         ('subscription', 'Billing processing', '/billing/processing/'),
         ('offers', 'Monthly plan settings', 'monthly-settings'),
         ('packages', 'Profit-sharing settings', 'profit-settings'),

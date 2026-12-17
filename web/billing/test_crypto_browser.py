@@ -21,6 +21,34 @@ class CryptoBrowserTests(StaticLiveServerTestCase):
         super().setUp()
         self.enterContext(patch('billing.nowpayments.merchant_currencies', return_value={'usdttrc20'}))
 
+    @override_settings(NOWPAYMENTS_PUBLIC_URL='https://billing.example.test')
+    def test_owner_settings_checks_again_without_reloading_the_page(self):
+        owner = get_user_model().objects.create_superuser('merchant', 'merchant@example.test')
+        self.client.force_login(owner)
+        folder = Path(__file__).resolve().parents[2] / 'data/product_platform/browser/nowpayments'
+        folder.mkdir(parents=True, exist_ok=True)
+        with sync_playwright() as pw, patch('billing.nowpayments.merchant_currencies',
+                return_value={'usdtbsc','usdttrc20','usdterc20','btc'}) as merchant, \
+                patch('billing.nowpayments.api', return_value={'fiat_equivalent':'5.017'}):
+            browser = pw.chromium.launch()
+            page = browser.new_page()
+            page.context.add_cookies([{'name':'sessionid', 'value':self.client.cookies['sessionid'].value,
+                                       'url':self.live_server_url}])
+            page.goto(self.live_server_url + reverse('nowpayments-settings'))
+            expect(page.get_by_role('heading', name='API key verified')).to_be_visible()
+            expect(page.locator('main dd').filter(has_text='$5.02')).to_have_count(4)
+            expect(page.locator('main code')).to_contain_text('https://billing.example.test/payments/nowpayments/ipn/')
+            for width in (1440, 390):
+                page.set_viewport_size({'width':width,'height':900})
+                self.assertTrue(page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
+                page.screenshot(path=str(folder / f'owner-{width}.png'), full_page=True, animations='disabled')
+            merchant.return_value = {'btc'}
+            page.get_by_role('button', name='Check connection').click()
+            expect(page.locator('main dd').filter(has_text='$5.02')).to_have_count(1)
+            expect(page.locator('main dt').filter(has_text='USDT')).to_have_count(0)
+            self.assertEqual(merchant.call_count, 2)
+            browser.close()
+
     def test_verified_transfer_states_across_billing_invoice_and_checkout(self):
         from billing.crypto import verify_payment
         from billing.models import CryptoCheckout
