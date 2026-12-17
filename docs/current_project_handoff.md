@@ -1,3 +1,7 @@
+## 18 December · Public link previews
+
+The homepage, pricing and published information pages share a 1200 × 630 JPEG built from the existing logo. Their HTML includes page-specific Open Graph and X metadata with absolute URLs and no query parameters. Login has no preview image. All 16 targeted home and public catalogue tests passed locally, including HTTPS, HEAD and static image discovery. See `project_commands.md` for the checks. Production static collection, deployment and external preview verification remain open.
+
 ## 18 December · Subscription visibility after hosted checkout
 
 **Live server** · Inspected the signed-in Packages, Subscription, invoice and existing checkout in Edge. The first package invoice had been withdrawn and a replacement was awaiting transfer. After the existing payment status check, the replacement showed paid, the selected package was active, the card was disabled and the subscription had no outstanding balance. An already open checkout still showed an earlier expired attempt until revisited. No new payment request or plan change was made. Provider callback delivery history was unavailable. These observations predate deployment of the local changes.

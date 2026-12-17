@@ -1,10 +1,32 @@
+from pathlib import Path
+
+from django.contrib.staticfiles import finders
+from django.templatetags.static import static
 from django.test import TestCase, override_settings
 from django.contrib.auth import get_user_model
-from billing.models import PackageVersion
+from billing.models import PackageVersion, WebsitePolicy
 
 
 @override_settings(REQUIRE_ROOT_MFA=False, REQUIRE_VERIFIED_EMAIL=False)
 class HomeTests(TestCase):
+    @override_settings(ALLOWED_HOSTS=['tradehum.com'])
+    def test_share_preview_is_public_and_query_free(self):
+        WebsitePolicy.objects.get_or_create(slug='about', defaults={'body': '<p>About TradeHum</p>'})
+        image = 'portal/public/tradehum-share.jpg'
+        self.assertEqual(Path(finders.find(image)).read_bytes()[:2], b'\xff\xd8')
+        origin = 'https://tradehum.com'
+        for path, title in (('/', 'TradeHum · Gold trading across your MT5 accounts.'),
+                            ('/pricing/', 'Packages · TradeHum'), ('/about/', 'About TradeHum')):
+            with self.subTest(path=path):
+                page = self.client.get(path + '?utm_source=private', secure=True, HTTP_HOST='tradehum.com')
+                self.assertContains(page, f'property="og:title" content="{title}"', count=1)
+                self.assertContains(page, f'property="og:url" content="{origin}{path}"', count=1)
+                self.assertContains(page, f'property="og:image" content="{origin}{static(image)}"', count=1)
+                self.assertContains(page, f'name="twitter:image" content="{origin}{static(image)}"', count=1)
+                self.assertContains(page, 'name="twitter:card" content="summary_large_image"')
+                self.assertEqual(self.client.head(path, secure=True, HTTP_HOST='tradehum.com').status_code, 200)
+        self.assertNotContains(self.client.get('/login/', secure=True, HTTP_HOST='tradehum.com'), 'property="og:image"')
+
     def test_public_home_only_published_packages(self):
         PackageVersion.objects.create(name="Published", price="25", mode="per_account", currency="USDT")
         PackageVersion.objects.create(name="Private", price="99", mode="per_account", active=False)

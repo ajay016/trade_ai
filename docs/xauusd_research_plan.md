@@ -1,3 +1,7 @@
+## 18 December · Public link previews
+
+Public website presentation only. The chart behind the logo is decorative. No research data, trading rules or order handling changed.
+
 ## 18 December · Subscription status
 
 The current work covers customer billing visibility and reconciliation of delayed payment confirmations. The first real receipt was checked through the customer UI. The new behaviour still needs deployment verification. No changes to XAUUSD research, trading policy, signals or execution.

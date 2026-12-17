@@ -1,3 +1,7 @@
+## 18 December · Public link previews
+
+`web/billing/catalogue.py` supplies public preview URLs and home and pricing metadata. `web/billing/website_policies.py` supplies page-specific titles and summaries. `web/portal/views.py` and the pricing view accept HEAD requests. `web/portal/templates/portal/public_base.html` renders the tags for home, pricing and policy templates. `web/scripts/render_share_card.py` uses the original `tradehum-logo.svg` to build `web/portal/static/portal/public/tradehum-share.jpg`. Regression coverage lives in `web/portal/test_home.py`.
+
 ## 18 December · Selected package, current access and receipts
 
 - `web/billing/models.py` owns effective package selection. `catalogue.py`, `presentation.py` and `portal.py` supply the package name, invoice state, current receipt and renewal price to Packages, Subscription and shared owner customer details.

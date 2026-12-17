@@ -61,6 +61,8 @@ def public(request, slug):
     policy = get_object_or_404(WebsitePolicy, pk=slug)
     return render(request, 'billing/policy_public.html', {
         **public_context(request), 'policy': policy, 'title': TITLES[slug],
+        'page_title': TITLES[slug] if slug == 'about' else TITLES[slug] + ' · TradeHum',
+        'page_description': SUMMARIES[slug],
         'summary': SUMMARIES[slug], 'body': CLEANER.clean(policy.body),
         'public_page': slug, 'links': [item for item in links() if item['slug'] != PARTNER_GUIDE], 'operator': WebsiteOperator.objects.filter(pk=1).first(),
     })

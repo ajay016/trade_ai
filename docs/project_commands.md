@@ -1,3 +1,14 @@
+## 18 December · Public link previews
+
+In VS Code open `trade_ai`, select `web\.venv\Scripts\python.exe` and run these commands from the project root in PowerShell. The first rebuilds the 1200 × 630 JPEG offline using Playwright Chromium. Skip it unless the logo or artwork changes. The second checks public page metadata, image discovery, query removal and existing catalogue behaviour in the isolated test database.
+
+```powershell
+.\web\.venv\Scripts\python.exe -B web/scripts/render_share_card.py
+.\web\.venv\Scripts\python.exe -B web/scripts/test_product.py portal.test_home.HomeTests billing.test_public_pages.PublicPageTests --parallel 1 -v 1
+```
+
+Open `web/portal/static/portal/public/tradehum-share.jpg` to check the logo. Deploy with normal static collection and web service restart. Inspect the source of [the homepage](https://tradehum.com/) for one HTTPS `og:image` and open that URL signed out. Expect a JPEG and HTTP 200. If the image returns 404 check static collection. If the old preview persists, request a fresh scrape on the sharing platform.
+
 ## 18 December · Recognising a paid subscription
 
 **Local PC** · Open `trade_ai` in VS Code and select `web\.venv\Scripts\python.exe` under **Python › Select Interpreter**. Keep `web/.env` on sandbox. From the project root in a PowerShell terminal, use `docker compose up -d web nginx` for the local preview. Sign in as a test customer, select a package and leave [Packages](http://127.0.0.1:8000/billing/offers/) and [Subscription](http://127.0.0.1:8000/billing/) open. Use the sandbox tester controls for an eligible unpaid invoice. Check the selected card while waiting, then look for a disabled **Current package**, the package name, access dates and receipt. Compare the receipt amount with the renewal price. No live funds or environment changes are needed for the automated checks.

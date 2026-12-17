@@ -1,5 +1,6 @@
 """Customer package selection and the owner's custom-plan enquiry inbox."""
 from uuid import UUID
+from django.templatetags.static import static
 from django.contrib import messages
 from django import forms
 from django.core.exceptions import ValidationError
@@ -72,7 +73,12 @@ def public_context(request):
     sub = Subscription.objects.select_related('package').filter(owner=request.user).first() if workspace_url else None
     if workspace_url and trial_days:
         trial_label = trial_unavailable_reason(request.user, sub, policy)
-    return {'workspace_url': workspace_url, 'trial_label': trial_label,
+    # Never include tracking parameters or visitor-specific data in a shared URL.
+    return {'share_url': request.build_absolute_uri(request.path),
+            'share_image': request.build_absolute_uri(static('portal/public/tradehum-share.jpg')),
+            'page_title': 'TradeHum · Gold trading across your MT5 accounts.',
+            'page_description': 'Manage automated gold trading across your Exness MT5 accounts. Set per-account lot rules and review each trading decision.',
+            'workspace_url': workspace_url, 'trial_label': trial_label,
             'active_package_key': sub.active_catalogue_key() if sub else None,
             'choices': [(p, p.effective_price) for p in plans], 'public_catalogue': True,
             'trial_description':policy.trial_description, 'enterprise_description':policy.enterprise_description,
@@ -80,9 +86,13 @@ def public_context(request):
 
 
 @never_cache
-@require_http_methods(['GET'])
+@require_http_methods(['GET', 'HEAD'])
 def pricing(request):
-    return render(request, 'billing/pricing.html', {**public_context(request), 'public_page': 'pricing'})
+    context = public_context(request)
+    trial = f", with a {context['trial_days']}-day free trial" if context['trial_days'] else ''
+    context.update(public_page='pricing', page_title='Packages · TradeHum',
+                   page_description=f'TradeHum packages: pay for the trading accounts you run. Every feature on every plan{trial}.')
+    return render(request, 'billing/pricing.html', context)
 
 
 @never_cache

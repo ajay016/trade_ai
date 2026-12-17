@@ -1,6 +1,4 @@
 {% extends 'portal/public_base.html' %}{% load static %}
-{% block title %}{{ title }}{% if policy.slug != 'about' %} · TradeHum{% endif %}{% endblock %}
-{% block description %}{{ summary }}{% endblock %}
 {% block page_assets %}<link rel="stylesheet" href="{% static 'portal/public/policies.css' %}?v=tradehum-1">{% endblock %}
 {% block content %}
 <header class="policy-hero"><div class="wrap policy-masthead"><div><h1>{{ title }}</h1><p>{{ summary }}</p>{% if policy.slug != 'about' %}<small>Updated {{ policy.updated_at|date:"j F Y" }}</small>{% endif %}</div>

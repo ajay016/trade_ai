@@ -124,7 +124,7 @@ def invoke(request, view, payload=None, **kwargs):
 
 
 @never_cache
-@require_http_methods(["GET"])
+@require_http_methods(["GET", "HEAD"])
 def home(request):
     from billing.catalogue import public_context
     return render(request, "portal/home.html", public_context(request))

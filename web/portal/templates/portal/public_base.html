@@ -4,8 +4,25 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="same-origin">
-  <title>{% block title %}TradeHum · Gold trading across your MT5 accounts.{% endblock %}</title>
-  <meta name="description" content="{% block description %}Manage automated gold trading across your Exness MT5 accounts. Set per-account lot rules and review each trading decision.{% endblock %}">
+  <title>{% block title %}{{ page_title|default:"TradeHum" }}{% endblock %}</title>
+  <meta name="description" content="{% block description %}{{ page_description }}{% endblock %}">
+  {% if share_url %}
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="TradeHum">
+  <meta property="og:url" content="{{ share_url }}">
+  <meta property="og:title" content="{{ page_title }}">
+  <meta property="og:description" content="{{ page_description }}">
+  <meta property="og:image" content="{{ share_image }}">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="TradeHum logo">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="{{ page_title }}">
+  <meta name="twitter:description" content="{{ page_description }}">
+  <meta name="twitter:image" content="{{ share_image }}">
+  <meta name="twitter:image:alt" content="TradeHum logo">
+  {% endif %}
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#F1EEDB" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#121417" media="(prefers-color-scheme: dark)">
