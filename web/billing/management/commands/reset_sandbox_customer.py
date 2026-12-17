@@ -13,7 +13,7 @@ from django.db.models.deletion import ProtectedError
 from accounts.models import AuthenticationAudit, LoginAttempt, RootAuthenticator
 from billing.gateway_models import CryptoCheckout, CryptoEvent, CryptoPayment
 from billing.models import BillingAudit, BillingNotice, CustomerAccessGrant, Invoice, Subscription
-from operations.models import (AccountRuntimeControl, ExecutionCommand, TerminalCleanup,
+from operations.models import (AccountManifestCleanup, AccountRuntimeControl, ExecutionCommand, TerminalCleanup,
                                TerminalPreparation, TerminalSlot, TerminalTransfer)
 from trading.account_removal import confirm_removal
 from trading.models import ExnessClientClaim, TradingAccount
@@ -113,6 +113,7 @@ class Command(BaseCommand):
         started = monotonic()
         next_update = started + 10
         while (TradingAccount.objects.filter(owner=user).exists() or TerminalCleanup.objects.filter(owner=user).exists()
+               or AccountManifestCleanup.objects.filter(owner=user).exists()
                or TerminalSlot.objects.filter(pk__in=slots).exists()):
             now = monotonic()
             if now >= started + 600:
@@ -123,6 +124,8 @@ class Command(BaseCommand):
                     stage = ('Retrying terminal or file removal' if job.issue == 'files'
                              else 'Waiting for terminal cleanup confirmation')
                     stage += ' on ' + job.slot.host.name
+                elif AccountManifestCleanup.objects.filter(owner=user).exists():
+                    stage = 'Waiting for account file removal'
                 else:
                     stage = 'Removing the trading account'
                 self.stdout.write(f'{stage} ({int(now - started)}s). Please keep this window open.')
@@ -134,6 +137,7 @@ class Command(BaseCommand):
                 user, grant, sub, invoice, item = checked(email)
                 if (identity != (user.public_id, grant.pk, sub.pk, invoice.pk, item.pk)
                         or TradingAccount.objects.filter(owner=user).exists()
+                        or AccountManifestCleanup.objects.filter(owner=user).exists()
                         or TerminalCleanup.objects.filter(owner=user).exists()):
                     raise CommandError('The profile changed during cleanup. Reset stopped.')
                 erase_profile(user, grant, sub, invoice, item)

@@ -314,6 +314,15 @@ class AccountDeletion(models.Model):
     retrying = models.BooleanField(default=False)
 
 
+class AccountManifestCleanup(models.Model):
+    """Central exports outlive the account row and are independent of Windows slots."""
+    account_id = models.UUIDField(primary_key=True)
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    label = models.CharField(max_length=100)
+    retry_at = models.DateTimeField(db_index=True)
+    issue = models.CharField(max_length=16, blank=True)
+
+
 class TerminalCleanup(models.Model):
     """Survives removal of the trading registration and keeps its slot reserved."""
     # A transferred account can have a private installation on several hosts.

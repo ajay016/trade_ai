@@ -273,8 +273,18 @@ class RemoteHostTests(PreparationFixtures,TestCase):
             return tuple(row[key] for key in ('in_use','reserved','cleaning','available','cleanup_overdue'))
 
         self.assertEqual(counts(), (1,0,0,0,False))
+        from types import SimpleNamespace
+        from .account_configuration import write_manifest
+        from .models import AccountManifestCleanup
         confirm_removal(self.root, self.a, self.a.label, schedule=False)
-        process_deletions()
+        with self.settings(ACCOUNT_RUNTIME_ROOT=self.folder / 'linux'):
+            central = write_manifest(SimpleNamespace(manifest={'binding': {'account_id': account}}),
+                                     account + '.json')
+            with self.captureOnCommitCallbacks(execute=True):
+                process_deletions()
+                self.assertTrue(central.exists())
+            self.assertFalse(central.exists() or AccountManifestCleanup.objects.exists())
+        self.assertTrue(config.exists() and target.exists())
         self.assertEqual(counts(), (0,0,1,0,False))
         self.assertEqual(self.h.used_slots(), 1)
         TerminalCleanup.objects.update(retry_at=timezone.now()-timedelta(minutes=3))

@@ -8,6 +8,7 @@ from django.db import connections, transaction
 from django.db.models import F
 from django.utils import timezone
 from operations import models as op
+from operations.manifest_cleanup import retry_manifest_cleanup, schedule_manifest_cleanup
 from reporting import models as reports
 from worker_gateway import models as gw
 from .models import TradingAccount
@@ -111,6 +112,7 @@ def _local_pass(account_id):
 
 def process_deletions(*, account_id=None, limit=10):
     from .account_lock import account_change
+    retry_manifest_cleanup(account_id=account_id, limit=limit)
     due = op.AccountDeletion.objects.filter(retry_at__lte=timezone.now())
     if account_id is not None:
         due = due.filter(pk=account_id)
@@ -205,9 +207,14 @@ def _erase_records(account):
     op.CloseAllPlan.objects.filter(batch__scope=str(account.pk),batch__commands__isnull=True).delete()
     op.CommandBatch.objects.filter(scope=str(account.pk),commands__isnull=True).delete()
     op.TerminalSlot.objects.filter(pk__in=slots - private - runtime_only, assignment__isnull=True).delete()
+    # One central export set per account, even with zero or multiple terminals.
+    # Remote Windows confirmations cannot remove files from this filesystem.
+    cleanup = op.AccountManifestCleanup.objects.create(
+        account_id=account.pk, owner_id=account.owner_id, label=account.label, retry_at=now)
     account.delete()
     from operations.terminal_cleanup import attempt_local_cleanup
     for job in jobs:
         # The durable cleanup record must commit before touching any private files.
         transaction.on_commit(partial(attempt_local_cleanup, job.slot.host, job.account_id), robust=True)
+    schedule_manifest_cleanup(cleanup.pk)
     return jobs[0] if jobs else None

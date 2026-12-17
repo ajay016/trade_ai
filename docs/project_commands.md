@@ -1,5 +1,20 @@
 ## Verify remote account deletion
 
+Run these checks in PowerShell from the repository root. The first command runs the account, cleanup, host transfer, credential, browser, billing and reporting regressions in disposable PostgreSQL databases. The second checks the merged development Compose configuration.
+
+```powershell
+.\web\.venv\Scripts\python.exe -B web/scripts/test_product.py operations.test_manifest_cleanup operations.test_remote_hosts operations.test_terminal_cleanup operations.test_terminal_profile trading.test_account_lifecycle operations.test_credential_rollover operations.test_host_transfer operations.test_account_configuration billing.test_customer_access_pilot reporting.test_outcomes --parallel 2 -v 1
+docker compose config --quiet
+```
+
+On a native Linux deployment, apply operations migration 0047 before restarting the web and capacity services. From `/opt/tradehum/web` inspect the outstanding work without printing account details.
+
+```bash
+sudo -u tradehum /opt/tradehum/.venv/bin/python manage.py shell -v 0 -c "from operations.models import AccountDeletion, AccountManifestCleanup, TerminalCleanup; print('registrations',AccountDeletion.objects.count(),'exports',AccountManifestCleanup.objects.count(),'terminals',TerminalCleanup.objects.count())"
+```
+
+Confirm all three counts reach zero when the system is idle. An offline worker can leave a terminal pending. A file issue retries automatically. An ownership issue requires checking the directory, exact UUID filename and embedded account binding before allowing removal. Avoid manual slot release or bulk deletion. For local development, rebuild the Compose services when the Windows host can reconnect so the gateway, web and capacity worker use the shared export volume.
+
 Compare the original account and slot IDs with Windows hosting → Windows terminal slots, Windows terminal limits and the current process report. To request a fresh inventory on this Linux VPS from `/opt/tradehum/web`, run `/opt/tradehum/.venv/bin/python manage.py product_host_setup check-worker --owner ajay --name eu-win-01`. This requests a new snapshot and records an audit event. Wait for the response timestamp to advance. Cross-check the worker's terminal directories, configs, workspaces, locks and protected MT5 profiles where readable. Check the Linux `ACCOUNT_RUNTIME_ROOT/configs` directory separately using filenames only. A released slot does not guarantee that all exported Linux files have gone.
 
 ## Four-demo production check

@@ -27,9 +27,11 @@ class Command(BaseCommand):
             raise CommandError('Active owner and registered account required.') from exc
         except ValidationError as exc:
             raise CommandError(' '.join(exc.messages)) from exc
-        from operations.models import AccountDeletion, TerminalCleanup
+        from operations.models import AccountDeletion, AccountManifestCleanup, TerminalCleanup
         if AccountDeletion.objects.filter(pk=account.pk).exists():
             self.stdout.write('Deletion queued for retry.')
+        elif AccountManifestCleanup.objects.filter(pk=account.pk).exists():
+            self.stdout.write('Account removed. File cleanup pending.')
         elif TerminalCleanup.objects.filter(account_id=account.pk).exists():
             self.stdout.write('Account removed. Terminal cleanup pending.')
         else:

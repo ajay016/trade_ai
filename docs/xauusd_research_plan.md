@@ -1,6 +1,6 @@
 ## 17 December · After demo removal
 
-Two demo listeners and their reporting remained healthy. Both deleted slots were released. Exported Linux manifests still need account-scoped cleanup after a committed deletion. Check remote and local paths, rollback, retries and preservation of unrelated accounts in regression tests. Independent verification of protected Windows roaming data remains open.
+Two demo listeners and their reporting remained healthy. Both deleted slots were released and both stale Linux manifests were removed. Central file cleanup now runs after commit, with independent retries and Windows receipts. Keep regression coverage for local and remote paths, rollback, retries, transfers and unrelated accounts. Independent verification of protected Windows roaming data remains open. Trading and research logic are unchanged.
 
 ## 17 December · Four-demo observation
 

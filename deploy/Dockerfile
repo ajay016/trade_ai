@@ -9,6 +9,7 @@ COPY deploy/central.py deploy/central.py
 RUN useradd --system --user-group --home-dir /opt/tradehum tradehum \
     && mkdir -p data web/data \
     && chown tradehum:tradehum data web/data \
+    && install -d -m 0700 -o tradehum -g tradehum data/product_platform data/product_platform/account_runtime data/product_platform/account_runtime/configs \
     && WEB_SECRET_KEY=build-only-static-collection-no-runtime-use python web/manage.py collectstatic --noinput --verbosity 0
 USER tradehum
 CMD ["python", "deploy/central.py", "web"]

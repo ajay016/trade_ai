@@ -37,6 +37,8 @@ x-app: &app
     - ./data/product_platform/main-lan-tls/ca.pem:/run/tradehum-lan/ca.pem:ro
     - ./data/product_platform/gateway_tls/ca.pem:/run/local-worker-ca.pem:ro
     - ./data/media:/opt/tradehum/data/media
+    # Web exports and gateway renewals must be visible to capacity cleanup.
+    - account-exports:/opt/tradehum/data/product_platform/account_runtime/configs
     - ./web/data:/opt/tradehum/web/data
   security_opt: [no-new-privileges:true]
   cap_drop: [ALL]
@@ -111,6 +113,7 @@ services:
       - ./src/trading_app:/opt/tradehum/src/trading_app:ro
       - ./data/product_platform/main-lan-tls:/run/tradehum-lan
       - ./data/product_platform/windows-releases:/run/worker-releases:ro
+      - account-exports:/opt/tradehum/data/product_platform/account_runtime/configs
       - ./deploy/local/check_gateway.py:/opt/tradehum/deploy/check_gateway.py:ro
     healthcheck:
       test: [CMD, python, deploy/check_gateway.py]
@@ -158,4 +161,5 @@ networks:
   jobs:
     internal: true
 volumes:
+  account-exports:
   broker-state:

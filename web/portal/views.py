@@ -1447,7 +1447,7 @@ def workspace(request,page='overview',account_id=None,customer_id=None):
             deleting = {str(k) for k in pending().filter(account_id__in=keys).values_list('account_id', flat=True)}
             for row in displayed:
                 row['deleting'] = str(row['id']) in deleting
-            from operations.models import TerminalCleanup
+            from operations.models import AccountManifestCleanup, TerminalCleanup
             if not account_id:
                 subject = selected_customer or request.user
                 # A search with no matches still needs filters and a reset action.
@@ -1456,8 +1456,15 @@ def workspace(request,page='overview',account_id=None,customer_id=None):
                 )
                 from .tables import paginate_ordered
                 try:
+                    # The central file task can outlive the last Windows slot.
+                    # Scope both sources before combining and paginating.
+                    fields = ('label', 'account_id', 'issue')
+                    terminals = TerminalCleanup.objects.filter(owner=subject)
+                    exports = AccountManifestCleanup.objects.filter(owner=subject).exclude(
+                        account_id__in=terminals.values('account_id'))
+                    cleanups = terminals.values(*fields).union(exports.values(*fields))
                     c['terminal_cleanups'], c['cleanup_page'] = paginate_ordered(request,
-                        TerminalCleanup.objects.filter(owner=subject).order_by('label','pk'),prefix='cleanup_')
+                        cleanups.order_by('label', 'account_id', 'issue'), prefix='cleanup_')
                 except ValueError:
                     return HttpResponse('Invalid cleanup page', status=400)
                 if not subject.is_superuser:
@@ -1662,7 +1669,7 @@ def account_removal(request,account_id):
 def removal_status(request):
     if not allowed(request):
         return JsonResponse({}, status=403)
-    from operations.models import TerminalCleanup
+    from operations.models import AccountManifestCleanup, TerminalCleanup
     from trading.models import TradingAccount
     keys = request.GET.getlist('account')
     if not 0 < len(keys) <= 100:
@@ -1672,14 +1679,17 @@ def removal_status(request):
     except ValueError:
         return JsonResponse({}, status=400)
     # Read registrations first. A deletion atomically replaces the registration
-    # with one cleanup per private slot, never a gap between those two states.
+    # with the central cleanup and any terminal jobs, without a gap.
     rows = TradingAccount.visible_to(request.user).filter(pk__in=ids).values_list('pk','accountdeletion__retrying')
     states = {str(pk): 'active' if retrying is None else 'retrying' if retrying else 'removing'
               for pk, retrying in rows}
     jobs = TerminalCleanup.objects.filter(account_id__in=ids)
+    exports = AccountManifestCleanup.objects.filter(account_id__in=ids)
     if not request.user.is_superuser:
         jobs = jobs.filter(owner=request.user)
-    for pk, issue in jobs.values_list('account_id', 'issue'):
+        exports = exports.filter(owner=request.user)
+    fields = ('account_id', 'issue')
+    for pk, issue in jobs.values_list(*fields).union(exports.values_list(*fields)):
         key = str(pk)
         if issue == 'ownership' or (issue == 'files' and states.get(key) != 'ownership'):
             states[key] = issue
