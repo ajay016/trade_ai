@@ -1,8 +1,6 @@
 ## 17 December · Merchant review
 
-Local checkout now uses the [dashboard selection](current_project_handoff.md#17-december--dashboard-currency-selection). A read-only sandbox check returned the four intended payment choices for USD. Deployment and production validation are pending.
-
-The [NOWPayments checks](current_project_handoff.md#17-december--nowpayments-production-review) passed locally with simulated provider responses. Production payment verification is pending private credential setup. No trading or research parameters changed.
+The [production checkout deployment](current_project_handoff.md#17-december--nowpayments-production-deployment) verified the four USD payment choices and current minimums. The global webhook is saved. A real signed notification and final credit remain unverified. Local checkout stays in sandbox. No trading or research parameters changed.
 
 ## 17 December · Gateway database recovery
 

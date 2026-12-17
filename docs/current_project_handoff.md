@@ -1,10 +1,18 @@
+## 17 December · NOWPayments production deployment
+
+**Live server** · The owner enabled production credentials on Linux. The signed-in merchant API initially returned 349 currencies while the old web checkout offered only USDT on BNB Smart Chain. A checksum-verified Git bundle fast-forwarded the clean Linux checkout from `a456b6f` to `15a0b7d`. Django checks and migration checks passed before and after. Only `tradehum_web` restarted. One health request returned 502 during startup, then HTTP 200 on retry. The homepage, pricing and subsequent health requests returned 200. All ten TradeHum services were running. The gateway incident remains open.
+
+**Payment + email** · Saved BTC and USDT on BSC, TRON and Ethereum under Settings → Coins. The reloaded dashboard, merchant API and deployed USD checkout agreed on exactly four choices. The selector rejected BNB. At 12:42 UTC, minimum USD quotes rounded up to cents were BTC 5.23, USDT BSC 4.86, TRON 9.54 and Ethereum 5.12. Refresh these figures before relying on them. Set the TradeHum IPN address and three retries five minutes apart. Confirmed persistence after reload. The live endpoint rejected an unsigned empty POST with HTTP 400. No invoice, charge, withdrawal, plan change or customer communication was initiated. Confirm signed delivery, full settlement and a single correct subscription credit during the owner's payment test. Custody withdrawals are separate and untested.
+
+**Local PC** · Sandbox mode retained. Use the [production verification instructions](project_commands.md#nowpayments-production-review). The earlier sandbox-only observations below predate this deployment.
+
 ## 17 December · Dashboard currency selection
 
 **Local PC** · The owner wants one place to choose payment methods. The checkout now reads NOWPayments → Settings → Coins for new invoices. Removed duplicate currency flags from Django, the example environment and setup instructions. The [verification commands](project_commands.md#nowpayments-production-review) cover both the form and server-side checks. The first focused run redirected test clients to sign-in. After matching the existing billing test session settings all four merchant tests passed. Runtime authentication was unchanged.
 
 The other 82 billing and browser checks passed, including direct checkout, network selection, settlement and provider isolation. The local browser tests logged two broken pipes. All seven modified Python files compiled. The Celery acceptance fixture was updated but the full Celery scenario was not rerun.
 
-**Live server** · The two currency settings were absent from the local environment, server configuration and running web process. The server still runs the earlier sandbox implementation. No deployment, credential changes or dashboard changes were made.
+**Live server at initial review** · The two currency settings were absent from the local environment, server configuration and running web process. The deployment above supersedes the initial sandbox review.
 
 **Payment + email** · The existing sandbox merchant API returned 204 selections. A read-only call using the updated checkout returned only native BTC and USDT on TRON, BNB Smart Chain and Ethereum for USD invoices. Production account selection and real payments remain unverified. Never ask the owner to duplicate currency choices in an environment file.
 

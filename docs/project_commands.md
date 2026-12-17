@@ -1,5 +1,23 @@
 ## NOWPayments production review
 
+The December 17 production deployment uses `https://tradehum.com/payments/nowpayments/ipn/` under Settings → Payments → Instant payment notifications with three retries five minutes apart. Verify the merchant list separately from the USD checkout selector. On the Linux VPS, these read-only checks print the currency codes and current minimums without creating invoices or revealing credentials.
+
+```bash
+cd /opt/tradehum/web
+sudo -u tradehum /opt/tradehum/.venv/bin/python -B manage.py shell -v 0 <<'PY'
+from billing.nowpayments import configuration, merchant_currencies, enabled_networks, minimum_payment
+env, origin = configuration()
+assert (env, origin) == ('production', 'https://tradehum.com')
+selected = merchant_currencies(env)
+methods = enabled_networks('USD', environment=env)
+assert selected == set(methods) == {'btc', 'usdtbsc', 'usdttrc20', 'usdterc20'}
+for method in methods:
+    print(method, 'USD minimum', minimum_payment(method, 'USD', env))
+PY
+```
+
+Expect four results. In Stablecoins the green **USDT BSC** tile is USDT BEP20. The yellow **BNB BSC** tile in Popular Coins enables another asset. Leave it off. A missing or unexpected currency warrants a check of the merchant dashboard and deployment before a payment.
+
 In the [production dashboard](https://account.nowpayments.io/coins-settings) or [sandbox dashboard](https://account-sandbox.nowpayments.io/coins-settings), use **Settings → Coins**. Each dashboard controls its own merchant account. TradeHum supports native Bitcoin on USD invoices and USDT on TRON, Ethereum and BNB Smart Chain. Turn off other currencies in the merchant dashboard if you want them excluded from all hosted payment pages. Check other integrations sharing the store first. No currency flags or restart are needed for dashboard changes after deploying this version.
 
 Run the isolated billing checks from the project root in PowerShell. Expect `OK`.

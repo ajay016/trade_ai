@@ -1,5 +1,7 @@
 ## NOWPayments checkout and settlement
 
+The [production rollout](current_project_handoff.md#17-december--nowpayments-production-deployment) verified the merchant selection and USD checkout at `15a0b7d`. The [operator checks](project_commands.md#nowpayments-production-review) make read-only API requests.
+
 `web/billing/nowpayments.py` reads the [merchant payment methods](billing_change_impact.md#17-december--merchant-payment-methods) via `merchant_currencies`, checks minimums and verifies IPN signatures. `web/billing/crypto_views.py` and `web/billing/templates/billing/crypto.html` display the supported selection and handle unavailability. `web/billing/crypto.py` checks the provider receipt against the original invoice, currency and amount. `web/billing/customer_access.py` limits the end-test-period action to sandbox. `web/billing/services.py` checks the paid-through date independently of the gateway mode. See the [production review](current_project_handoff.md#17-december--nowpayments-production-review).
 
 ## Gateway database connections and availability
