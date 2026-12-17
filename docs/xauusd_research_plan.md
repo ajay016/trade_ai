@@ -1,3 +1,9 @@
+## 17 December · Windows worker 1.6
+
+- [x] Confirm signed worker 1.5, inspect failed MT5 LiveUpdate handoff and reproduce hidden-window shutdown with an isolated Windows test.
+- [x] Test the 1.6 worker, publish the verified release on Linux and copy the paired host's update kit.
+- [ ] Confirm the running 1.6 release, fresh imports for all three accounts and no-order recovery for both demos. Signal delivery and automated execution remain separate acceptance checks.
+
 ## 17 December · Windows worker 1.5
 
 - [x] Implement per-account desktop selection, cold login recovery, failure reporting and remote runtime status. No signal parsing, order, sizing or risk policy changes.

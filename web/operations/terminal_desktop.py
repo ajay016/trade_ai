@@ -96,6 +96,9 @@ class Child:
 def start(args):
     """Explicit lpDesktop is necessary because Popen cannot set it on Windows."""
     path = Path(args[0])
+    if name_for(path):
+        from operations.terminal_update_recovery import guard_managed_start
+        guard_managed_start(path)
     name = join(path, create=True)
     if not name:
         startup = subprocess.STARTUPINFO()

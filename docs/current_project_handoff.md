@@ -1,3 +1,13 @@
+## 17 December · Phase 3 · Worker 1.6 staged
+
+**Live server at 04:31 UTC** · Linux received the signed 1.5 release report and subsequent heartbeats. Two accounts had current read-only imports. One stopped demo failed its no-order recovery check with `ACCOUNT_TERMINAL_GRACEFUL_EXIT_UNCONFIRMED`. The other demo had no new import since 20:52 UTC the previous day. Its MT5 log showed a failed LiveUpdate copy with error 32 and a handoff to a separate updater. Task Manager showed many copies of the same private updater and no main process at that installation. The operator temporarily deferred that demo's login retry until 04:53 UTC to reduce repeat launches. No automation was requested.
+
+**Local PC** · Worker 1.6 adds scoped recovery for those two cases. Initial standalone tests lacked source paths and Windows desktop access. After correcting the test import and using the project runner on Windows, 156 passed and one opted out. That test passed separately with a disposable MT5 installation. All 20 targeted native tests passed. See [commands](project_commands.md#worker-16-checks). The unpacked release differs from 1.5 only in the four worker modules listed in the [file map](project_file_map.md#worker-16).
+
+**Deployment** · The published SHA256 is `0eaa8b60e384e2d2f7cbec974c4b9c6a51ff504313a0de963bd89207e66afcfa`. The paired host's update ZIP was copied to its desktop. Verify the running version, login, imports and recovery after the Windows update. Publication alone cannot establish account readiness.
+
+**Payment + email** · NOWPayments remains in sandbox. No real orders, payment attempts or customer messages were part of this check.
+
 ## 17 December · Phase 3 · Live deployment and overdue broker reports
 
 Linux updated to 75c6e01 from the checked Git bundle. A pre-upgrade backup was listed successfully, migration 0046 applied and the nine active TradeHum services restarted. The published worker 1.5 archive matched its SHA256. The enrolled Windows host still reported agent 1.4 at 03:49 UTC. Its host-specific update kit was copied to its Desktop. Confirm the signed running version after the task restart.

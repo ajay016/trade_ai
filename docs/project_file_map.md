@@ -1,3 +1,9 @@
+## Worker 1.6
+
+- `web/operations/terminal_update_recovery.py` checks the private image, origin, age, expired startup file and journal before stopping stale updater copies. It keeps the interrupted cache for review. A duplicate repair, incomplete scan or uncertain owner blocks startup. `terminal_desktop.py` applies this at one managed startup boundary used by login and activation probes.
+- `web/operations/provisioning_files.py` sends a graceful close to the exact managed process and MT5 window class on the selected service desktop, including older hidden windows. It retains the exit deadline. `remote_agent.py` reports version 1.6. This reaches enrollment, terminal recovery and the paid-host connection check. No new screens, schedules, migrations, policy edits or changes to saved customer credentials.
+- `web/operations/test_terminal_liveupdate.py` covers the journal, stale copies, peer isolation, missing or unsafe evidence, a hidden window and real Windows child processes. Existing desktop, profile, recovery, cleanup and paired-worker tests remain relevant. Verify actual broker reconnection and reporting on the updated host separately.
+
 ## 17 December · Broker report freshness
 
 - `web/reporting/models.py` defines the grace period. `web/reporting/views.py` and `web/portal/templates/portal/controller_evidence.html` show the owner warning without altering saved results. `web/operations/readiness.py` counts overdue reports across accounts. `web/reporting/test_collection.py` checks the boundary, API, template and diagnostic together.

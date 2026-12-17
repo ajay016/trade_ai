@@ -46,7 +46,7 @@ def health_snapshot(template):
         opened = sorted(found) if complete and len(found)<=300 else None
     except (OSError, ValueError, CaptureError):
         pass
-    return {'agent':'1.5', 'python':platform.python_version(), 'template_sha256':digest, 'open_accounts':opened}
+    return {'agent':'1.6', 'python':platform.python_version(), 'template_sha256':digest, 'open_accounts':opened}
 
 
 def trusted_origin(origin):

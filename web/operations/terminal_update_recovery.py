@@ -1,4 +1,4 @@
-"""One recovery of a managed terminal restarted with an expired login file."""
+"""Bounded recovery of private MT5 terminals after an interrupted LiveUpdate."""
 from datetime import datetime, timedelta
 import hashlib
 import json
@@ -18,8 +18,7 @@ def journal_time(day, row):
         return None
 
 
-def expired_update_marker(path, *, now=None):
-    now=now or datetime.now()
+def _journal(path, now):
     rows=[]
     # The update and failed restart can straddle midnight. Read only bounded
     # tails of these two local-date journals, preserving chronology and later
@@ -35,7 +34,13 @@ def expired_update_marker(path, *, now=None):
                 if offset:lines=lines[1:]  # Never interpret a truncated first row.
             rows.extend((file.name,row,journal_time(day,row)) for row in lines)
         except FileNotFoundError:continue
-        except OSError:return None
+        except OSError:return []
+    return rows
+
+
+def expired_update_marker(path, *, now=None):
+    now=now or datetime.now()
+    rows=_journal(path, now)
     for index in range(len(rows)-1,-1,-1):
         filename,row,at=rows[index]
         match=re.search(r'cannot load config "([^"]+)" at start',row,re.I)
@@ -54,6 +59,103 @@ def expired_update_marker(path, *, now=None):
                    for _,item,update_at in rows[:index]):return None
         return hashlib.sha256((str(path).casefold()+filename+row).encode()).hexdigest()
     return None
+
+
+def _abandoned_handoff(path, updater, now):
+    """Require this exact portable installation and the latest failed handoff."""
+    launch = f'start "{updater}" /update /path:"{path.parent}" /portable'.casefold()
+    failed = f'failed to create copy {path} -> {updater} [32]'.casefold()
+    rows = _journal(path, now)
+    for index in range(len(rows)-1, -1, -1):
+        _, line, at = rows[index]
+        text = line.casefold()
+        if any(word in text for word in ('authorized on ', 'trading has been enabled', 'launched with')):
+            return False
+        if 'liveupdate' in text and '/update' in text:
+            if not at or not timedelta(minutes=3) <= now-at <= timedelta(days=1) or launch not in text:
+                return False
+            suffix = text.split(launch, 1)[1].strip()
+            if suffix and not re.fullmatch(r'/config:"(?:signaldesk-[a-f0-9]{32}|observer-start)\.ini"', suffix):
+                return False
+            if suffix and (path.parent / suffix.split('"')[1]).exists():
+                return False
+            return any('liveupdate' in row.casefold() and failed in row.casefold() and stamp
+                       and timedelta(0) <= at-stamp <= timedelta(seconds=30)
+                       for _, row, stamp in rows[max(0,index-8):index])
+    return False
+
+
+# Hold handles through the second image check. Never stop a terminal from
+# the installation itself or a young updater which may still be installing.
+_STOP_STALE_UPDATERS = r"""
+$ErrorActionPreference = 'Stop'
+$cutoff = [DateTime]::UtcNow.AddMinutes(-3)
+$stale = @(foreach ($p in [Diagnostics.Process]::GetProcessesByName('terminal64')) {
+    if ($p.HasExited) { continue }
+    if (!$p.Path -or $p.Path -eq $env:TRADEHUM_INSTALL_IMAGE) { exit 2 }
+    if ($p.Path -ne $env:TRADEHUM_UPDATE_IMAGE) { continue }
+    $null = $p.Handle
+    if ($p.Path -ne $env:TRADEHUM_UPDATE_IMAGE -or $p.StartTime.ToUniversalTime() -gt $cutoff) { exit 3 }
+    $p
+})
+if (!$stale.Count) { exit 4 }
+foreach ($p in $stale) {
+    if (!$p.HasExited) { $p.Kill() }
+}
+foreach ($p in $stale) {
+    if (!$p.WaitForExit(3000)) { exit 5 }
+}
+"""
+
+
+def _stop_stale_updaters(path, updater):
+    subprocess.run(['powershell.exe', '-NoProfile', '-NonInteractive', '-Command', _STOP_STALE_UPDATERS],
+                   env={**os.environ, 'TRADEHUM_INSTALL_IMAGE':str(path), 'TRADEHUM_UPDATE_IMAGE':str(updater)},
+                   check=True, capture_output=True, timeout=15, creationflags=subprocess.CREATE_NO_WINDOW)
+
+
+def guard_managed_start(path, *, now=None):
+    """Avoid stacking another updater on a stopped account's locked cache."""
+    from operations.terminal_desktop import name_for
+    from operations.terminal_profile import profile_path, _verify_origin, _check_entry
+    from reporting.mt5_source import terminal_paths, CaptureError
+
+    def images():
+        names, complete = terminal_paths()
+        if not complete:
+            raise ValueError('PORTABLE_START_NOT_CONFIRMED')
+        return {Path(name) for name in names}
+
+    if not name_for(path) or not os.environ.get('APPDATA'):
+        raise ValueError('PORTABLE_START_NOT_CONFIRMED')
+    profile = profile_path(os.environ['APPDATA'], path.parent)
+    cache = profile / 'liveupdate'
+    updater = cache / 'terminal64.exe'
+    try:
+        running = images()
+        if path in running:
+            raise ValueError('PORTABLE_START_NOT_CONFIRMED')
+        if updater not in running:
+            return
+        if not profile.is_absolute() or '..' in profile.parts or profile.drive.startswith('\\'):
+            raise ValueError('Invalid roaming folder')
+        for folder in reversed(updater.parents):
+            _check_entry(folder.lstat(), directory=True)
+        _check_entry(updater.lstat(), directory=False)
+        if (updater.stat().st_nlink != 1 or not _verify_origin(profile, path.parent)
+                or not _abandoned_handoff(path, updater, now or datetime.now())):
+            raise ValueError('Unconfirmed updater ownership or age')
+        # Keep at most one interrupted download for diagnosis. MT5 can
+        # acquire a new vendor update normally, with the usual signature checks.
+        saved = profile / 'liveupdate.interrupted'
+        if os.path.lexists(saved):
+            raise ValueError('Previous repair needs review')
+        _stop_stale_updaters(path, updater)
+        if images().intersection({path, updater}):
+            raise ValueError('Handoff still running')
+        cache.rename(saved)
+    except (OSError, ValueError, CaptureError, subprocess.SubprocessError):
+        raise ValueError('PORTABLE_START_NOT_CONFIRMED') from None
 
 
 RECYCLE = r'''

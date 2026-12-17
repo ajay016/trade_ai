@@ -90,12 +90,19 @@ if (-not $p[0].CloseMainWindow() -or -not $p[0].WaitForExit(15000)) { exit 3 }
 
 
 def close_terminal_window(path):
-    from operations.terminal_desktop import join
-    if join(path):
+    from operations.terminal_desktop import join, name_for
+    # Enrolled terminals from an older installation can still run hidden on
+    # the default service desktop. CloseMainWindow ignores hidden windows.
+    # Pin the exact image and window on either service desktop.
+    if name_for(path):
+        join(path)
         from operations.mt5_directory import attached_process
         import ctypes
         from ctypes import wintypes
         user = ctypes.WinDLL('user32', use_last_error=True)
+        user.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
+        user.GetClassNameW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+        user.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
         kernel = ctypes.WinDLL('kernel32', use_last_error=True)
         kernel.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
         with attached_process(path) as process:
@@ -105,7 +112,7 @@ def close_terminal_window(path):
                 user.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
                 name = ctypes.create_unicode_buffer(128)
                 user.GetClassNameW(hwnd, name, 128)
-                if pid.value == process.pid and name.value == 'MetaQuotes::MetaTrader::5.00':
+                if pid.value == process.pid and name.value == 'MetaQuotes::MetaTrader::5.00' and process.poll() is None:
                     user.PostMessageW(hwnd, 0x0010, 0, 0)
                 return True
             user.EnumWindows(callback(close), 0)

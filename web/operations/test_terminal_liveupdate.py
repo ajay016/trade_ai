@@ -1,0 +1,181 @@
+"""Managed startup and hidden window regressions. No broker or accounts are used."""
+from datetime import datetime, timedelta
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+from unittest import TestCase, skipUnless
+from unittest.mock import patch
+from uuid import uuid4
+
+from . import terminal_desktop, terminal_update_recovery as recovery
+from .provisioning_files import close_terminal_window
+from .test_terminal_profile import make_profile
+
+
+class ManagedStartTests(TestCase):
+    def setUp(self):
+        self.base = Path(self.enterContext(TemporaryDirectory())).resolve()
+        self.appdata = self.base / 'roaming'
+        self.enterContext(patch.dict(os.environ, APPDATA=str(self.appdata)))
+        self.path = self.base / 'terminals' / uuid4().hex / 'terminal64.exe'
+        self.path.parent.mkdir(parents=True)
+        self.path.touch()
+        self.profile = make_profile(self.appdata, self.path)
+        self.updater = self.profile / 'liveupdate' / 'terminal64.exe'
+        self.updater.touch()
+        self.saved = self.profile / 'liveupdate.interrupted'
+        self.now = datetime(2026,12,17,5,10)
+        self.log = self.path.parent / 'logs' / '20261217.log'
+        self.log.parent.mkdir()
+        self.cfg = self.path.parent / ('signaldesk-' + uuid4().hex + '.ini')
+        self.failed = f'XX\t2\t05:05:37.851\tLiveUpdate\tfailed to create copy {self.path} -> {self.updater} [32]'
+        self.launch = (f'XY\t0\t05:05:38.032\tLiveUpdate\tstart "{self.updater}" /update '
+                       f'/path:"{self.path.parent}" /portable /config:"{self.cfg.name}"')
+        self.write(self.failed, self.launch)
+        self.enterContext(patch.object(terminal_desktop, 'name_for', return_value='managed'))
+        self.scan = self.enterContext(patch('reporting.mt5_source.terminal_paths', return_value=([str(self.updater)],True)))
+        self.stop = self.enterContext(patch.object(recovery, '_stop_stale_updaters'))
+
+    def write(self, *rows):
+        self.log.write_text('\n'.join(rows), encoding='utf-16')
+
+    def blocked(self):
+        with self.assertRaisesRegex(ValueError, 'PORTABLE_START_NOT_CONFIRMED'):
+            recovery.guard_managed_start(self.path, now=self.now)
+        self.assertTrue(self.updater.exists())
+
+    def test_failed_copy_exact_image_only_and_cache_preserved(self):
+        other = str(self.base/'peer'/'terminal64.exe')
+        self.scan.side_effect = [([str(self.updater)]*48+[other],True), ([other],True)]
+        recovery.guard_managed_start(self.path, now=self.now)
+        self.stop.assert_called_once_with(self.path, self.updater)
+        self.assertTrue((self.saved / 'terminal64.exe').exists())
+        self.assertTrue((self.profile/'config'/'servers.dat').exists())
+        self.assertTrue(self.path.exists())
+
+    def test_peer_or_no_updater_allows_normal_launch(self):
+        self.scan.return_value = ([str(self.base/'peer'/'terminal64.exe')], True)
+        recovery.guard_managed_start(self.path, now=self.now)
+        self.stop.assert_not_called()
+
+    def test_no_parallel_launch_and_no_recycle_without_evidence(self):
+        for rows in [(self.launch,), (self.failed.replace('[32]','[5]'),self.launch),
+                     (self.failed,self.launch.replace(str(self.path.parent), 'other')),
+                     (self.failed,self.launch,'Network authorized on test'),
+                     (self.failed,self.launch,'Terminal launched with other.ini'),
+                     (self.failed,self.launch.replace(self.cfg.name,'other.ini')),
+                     (self.failed,self.launch.replace('05:05:38','05:09:00'))]:
+            self.write(*rows)
+            self.blocked()
+        self.write(self.failed,self.launch)
+        self.cfg.touch()
+        self.blocked()
+        self.cfg.unlink()
+        self.now -= timedelta(minutes=3)
+        self.blocked()
+        self.now += timedelta(minutes=3)
+        (self.profile/'origin.txt').write_text('another installation',encoding='utf-16')
+        self.blocked()
+        self.stop.assert_not_called()
+
+    def test_unknown_or_active_process_and_previous_backup_block_repair(self):
+        for scan in [([], False), ([str(self.path),str(self.updater)], True)]:
+            self.scan.return_value = scan
+            self.blocked()
+        self.scan.return_value = ([str(self.updater)], True)
+        self.saved.mkdir()
+        self.blocked()
+        self.stop.assert_not_called()
+
+    def test_recheck_after_cleanup_and_failed_cleanup_preserve_cache(self):
+        self.blocked()
+        self.stop.assert_called_once()
+        self.stop.side_effect = subprocess.TimeoutExpired('fixture', 1)
+        self.blocked()
+
+    def test_both_managed_launches_fenced_before_creating_process(self):
+        with patch.object(sys, 'path', [str(Path(__file__).resolve().parents[2]/'src'), *sys.path]):
+            from . import enrollment_probe, trading_terminal_probe
+        with patch.object(terminal_desktop, '_launch') as launch:
+            with self.assertRaisesRegex(ValueError, 'PORTABLE_START_NOT_CONFIRMED'):
+                enrollment_probe.start_terminal(self.path, {'config':self.cfg.name})
+            with self.assertRaisesRegex(ValueError, 'PORTABLE_START_NOT_CONFIRMED'):
+                trading_terminal_probe.start_terminal(self.path, True, self.cfg)
+            launch.assert_not_called()
+
+
+@skipUnless(os.name == 'nt', 'Windows process and window APIs')
+class WindowsProcessTests(TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(TemporaryDirectory())).resolve()
+        self.enterContext(patch.object(terminal_desktop, 'ROOT', self.root))
+
+    def child(self, image, code):
+        image.parent.mkdir(exist_ok=True, parents=True)
+        base = Path(sys._base_executable)
+        if not image.exists():
+            shutil.copyfile(base, image)
+        proc = subprocess.Popen([str(image), '-S', '-c', code], stdout=subprocess.PIPE, text=True,
+                                env={**os.environ,'PYTHONHOME':str(base.parent),
+                                     'PATH':str(base.parent)+os.pathsep+os.environ['PATH']},
+                                creationflags=subprocess.CREATE_NO_WINDOW)
+        self.addCleanup(proc.stdout.close)
+        self.addCleanup(proc.wait, 5)
+        self.addCleanup(proc.terminate)
+        self.assertEqual(proc.stdout.readline().strip(), 'ready')
+        return proc
+
+    def test_recent_process_and_other_path_protected_during_batch_recovery(self):
+        main = self.root / uuid4().hex / 'terminal64.exe'
+        updater = self.root / 'liveupdate' / 'terminal64.exe'
+        code = "import time; print('ready',flush=True); time.sleep(30)"
+        peer = self.child(self.root/'other'/'terminal64.exe',code)
+        stale = [self.child(updater,code) for _ in range(2)]
+        with self.assertRaises(subprocess.CalledProcessError) as error:
+            recovery._stop_stale_updaters(main, updater)
+        self.assertEqual(error.exception.returncode, 3)
+        self.assertTrue(all(p.poll() is None for p in stale))
+        with patch.object(recovery, '_STOP_STALE_UPDATERS',
+                          recovery._STOP_STALE_UPDATERS.replace('AddMinutes(-3)','AddMinutes(0)')):
+            recovery._stop_stale_updaters(main, updater)
+        self.assertTrue(all(p.poll() is not None for p in stale))
+        self.assertIsNone(peer.poll())
+
+    def test_hidden_legacy_window_gets_graceful_close(self):
+        # A real, deliberately hidden test window on the default desktop.
+        code = """
+import ctypes as c
+from ctypes import wintypes as w
+u=c.windll.user32
+u.DefWindowProcW.restype=c.c_ssize_t
+u.DefWindowProcW.argtypes=[w.HWND,w.UINT,w.WPARAM,w.LPARAM]
+callback=c.WINFUNCTYPE(c.c_ssize_t,w.HWND,w.UINT,w.WPARAM,w.LPARAM)
+@callback
+def proc(hwnd,msg,wp,lp):
+    if msg==16:
+        u.PostQuitMessage(0)
+        return 0
+    return u.DefWindowProcW(hwnd,msg,wp,lp)
+class Window(c.Structure):
+    _fields_=[('style',w.UINT),('proc',callback),('extra',w.INT),('win',w.INT),
+        ('module',w.HANDLE),('icon',w.HANDLE),('cursor',w.HANDLE),('bg',w.HANDLE),
+        ('menu',w.LPCWSTR),('name',w.LPCWSTR)]
+name='MetaQuotes::MetaTrader::5.00'
+wc=Window(proc=proc,name=name)
+assert u.RegisterClassW(c.byref(wc))
+assert u.CreateWindowExW(0,name,'fixture',0,0,0,1,1,0,0,0,None)
+print('ready',flush=True)
+msg=w.MSG()
+while u.GetMessageW(c.byref(msg),0,0,0)>0:
+    u.DispatchMessageW(c.byref(msg))
+"""
+        terminal = self.root / uuid4().hex / 'terminal64.exe'
+        other = self.child(self.root / uuid4().hex / 'terminal64.exe', code)
+        owned = self.child(terminal, code)
+        self.assertIsNone(terminal_desktop.join(terminal))
+        close_terminal_window(terminal)
+        self.assertEqual(owned.wait(2), 0)
+        self.assertIsNone(other.poll())

@@ -1,3 +1,28 @@
+## Worker 1.6 checks
+
+In VS Code open the repository root and use PowerShell. The web interpreter runs the isolated Django test suite. The optional MT5 case must point to a known clean disposable template. Substitute the local template path as needed. The final command uses the native interpreter with the source and test directories on the current shell's Python path.
+
+```powershell
+.\web\.venv\Scripts\python.exe -B web/scripts/test_product.py operations.test_terminal_liveupdate operations.test_terminal_update_recovery operations.test_terminal_desktop operations.test_terminal_profile operations.test_startup_handoff operations.test_terminal_activation operations.test_worker_release operations.test_remote_hosts operations.test_terminal_cleanup operations.test_enrollment --parallel 1 -v 1
+$env:SIGNALDESK_TEST_MT5_BASE=(Resolve-Path -LiteralPath 'data\product_platform\terminal_provisioning\templates\075f1818-de61-4d7a-b348-8c439f9449c3\terminal64.exe').Path
+.\web\.venv\Scripts\python.exe -B web/scripts/test_product.py operations.test_terminal_cleanup.TerminalCleanupTests.test_running_disposable_mt5 --parallel 1 -v 1
+$env:PYTHONPATH='src;tests'
+.\venv\Scripts\python.exe -B -m unittest test_p2_account_terminal_startup test_p2_paired_worker
+```
+
+Expect OK on all runs. The first run skips the disposable terminal test if the template variable is unset. Run on a Windows desktop that can create hidden test windows. No broker credentials are necessary.
+
+After applying the update kit to the enrolled server, verify its signed response from Linux. Replace OWNER and HOST with the owner username and registered machine name.
+
+```sh
+cd /opt/tradehum/web
+source /opt/tradehum/.venv/bin/activate
+python manage.py product_host_setup check-worker --owner OWNER --name HOST
+python manage.py product_readiness --trading --owner OWNER
+```
+
+Confirm agent 1.6, the expected release hash, open terminal paths and advancing report timestamps. A persistent `PORTABLE_START_NOT_CONFIRMED` needs a journal and process path check. Do not repeatedly restart the worker, delete the roaming profile or terminate all terminals. Confirm a fresh no-order recovery result separately before treating the account as ready.
+
 ## 17 December · Phase 3 · Broker report freshness
 
 On Linux run `python manage.py product_readiness --trading --owner OWNER` from the web directory with the virtual environment active. Replace OWNER with the owner username. `broker_reports_overdue` counts scheduled reports more than 150 seconds past their due time, allowing for a full login check. A zero count does not cover accounts without a schedule. Verify the last successful import and covered dates separately. The owner evidence page preserves the last collection result alongside any overdue warning.
