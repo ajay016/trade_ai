@@ -1,5 +1,7 @@
 ## 17 December · After demo removal
 
+Release `7f8ee82` is active on the Linux VPS. The isolated rollback, deletion and Celery recovery checks passed. All 187 selected tests passed across the suite and separate disposable Windows MT5 run. The next normal deletion can be verified using the queue and inventory checks in `project_commands.md`.
+
 Two demo listeners and their reporting remained healthy. Both deleted slots were released and both stale Linux manifests were removed. Central file cleanup now runs after commit, with independent retries and Windows receipts. Keep regression coverage for local and remote paths, rollback, retries, transfers and unrelated accounts. Independent verification of protected Windows roaming data remains open. Trading and research logic are unchanged.
 
 ## 17 December · Four-demo observation

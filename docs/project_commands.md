@@ -7,6 +7,17 @@ Run these checks in PowerShell from the repository root. The first command runs 
 docker compose config --quiet
 ```
 
+For the Windows process test on the development PC, open the repository in VS Code and choose the web virtual environment. In a fresh PowerShell terminal use the verified blank MT5 reference below. `SIGNALDESK_TEST_MT5_BASE` selects a reference executable for this shell. The test copies it, runs the isolated copy without a login and checks that a locked file delays slot release until a new host process finishes cleanup. Expect one passing test and no skip.
+
+```powershell
+$env:SIGNALDESK_TEST_MT5_BASE='E:\Software\MetaTrader5 Apps\MT5 Base\terminal64.exe'
+if ((Get-AuthenticodeSignature -LiteralPath $env:SIGNALDESK_TEST_MT5_BASE).Status -ne 'Valid') {throw 'Unverified template'}
+.\web\.venv\Scripts\python.exe -B web/scripts/test_product.py operations.test_terminal_cleanup.TerminalCleanupTests.test_running_disposable_mt5 --parallel 1 -v 1
+Remove-Item Env:\SIGNALDESK_TEST_MT5_BASE
+```
+
+To load the new shared volume on a development stack, run `docker compose up -d --build` in a maintenance window. This can recreate the local gateway. Expect the web, gateway and capacity services to share `account-exports`. The Linux VPS uses the existing filesystem directly.
+
 On a native Linux deployment, apply operations migration 0047 before restarting the web and capacity services. From `/opt/tradehum/web` inspect the outstanding work without printing account details.
 
 ```bash
