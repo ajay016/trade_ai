@@ -21,7 +21,7 @@ from .services import entitlement
     REQUIRE_ROOT_MFA=False,REQUIRE_VERIFIED_EMAIL=False,PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
 class CryptoTests(TestCase):
     def setUp(self):
-        self.enterContext(override_settings(NOWPAYMENTS_USDT_NETWORKS='usdtbsc'))
+        self.enterContext(patch('billing.nowpayments.merchant_currencies', return_value={'usdtbsc'}))
         self.enterContext(patch('billing.nowpayments.minimum_payment', return_value=Decimal('1')))
         U=get_user_model()
         self.owner=U.objects.create_superuser('root','root@example.test','fixture-password')
@@ -140,7 +140,7 @@ class CryptoTests(TestCase):
     def test_network_choice_binds_hosted_invoice_and_receipt(self):
         path = f'/billing/invoices/{self.invoice.pk}/crypto/'
         self.client.force_login(self.user)
-        with override_settings(NOWPAYMENTS_USDT_NETWORKS='usdtbsc,usdttrc20'):
+        with patch('billing.nowpayments.merchant_currencies', return_value={'usdtbsc','usdttrc20'}):
             self.assertRedirects(self.client.post(path, {'action':'pay'}), path)
             self.assertContains(self.client.get(path), 'Tron (TRC20)')
             with patch('billing.nowpayments.api') as api:
@@ -169,11 +169,11 @@ class CryptoTests(TestCase):
         self.assertFalse(CryptoCheckout.objects.exists())
         self.assertEqual(self.create().state, 'ready')
 
-    @override_settings(NOWPAYMENTS_BTC_ENABLED=True, NOWPAYMENTS_USDT_NETWORKS='usdttrc20,usdtbsc,usdterc20')
-    def test_bitcoin_is_opt_in_and_verified_in_its_own_units(self):
+    @patch('billing.nowpayments.merchant_currencies', return_value={'btc','usdttrc20','usdtbsc','usdterc20'})
+    def test_bitcoin_is_opt_in_and_verified_in_its_own_units(self, merchant):
         from .nowpayments import enabled_networks
-        self.assertEqual(set(enabled_networks('USD')), {'btc','usdttrc20','usdtbsc','usdterc20'})
-        self.assertNotIn('btc', enabled_networks('USDT'))
+        self.assertEqual(set(enabled_networks('USD', environment='production')), {'btc','usdttrc20','usdtbsc','usdterc20'})
+        self.assertNotIn('btc', enabled_networks('USDT', environment='production'))
         path = f'/billing/invoices/{self.invoice.pk}/crypto/'
         self.client.force_login(self.user)
         self.assertRedirects(self.client.post(path, {'action':'pay'}), path)
@@ -195,8 +195,8 @@ class CryptoTests(TestCase):
             self.verify(item, pay_currency='btc', pay_amount='0.00123456', actually_paid='0.00123456')
         self.assertEqual(CryptoPayment.objects.filter(credited=True).count(), 1)
 
-    @override_settings(NOWPAYMENTS_BTC_ENABLED=True)
-    def test_bitcoin_wrong_network_and_small_amount_are_not_credited(self):
+    @patch('billing.nowpayments.merchant_currencies', return_value={'btc','usdtbsc'})
+    def test_bitcoin_wrong_network_and_small_amount_are_not_credited(self, merchant):
         from .crypto import checkout as create_checkout
         with patch('billing.nowpayments.api', return_value={'id':'1001','invoice_url':'https://nowpayments.io/payment/?iid=1001'}):
             item = create_checkout(self.user, self.invoice.pk, network='btc')
@@ -466,3 +466,78 @@ class CryptoTests(TestCase):
         with patch('billing.nowpayments.api',return_value=self.receipt(item,payment_id='102',invoice_id='1002')):
             verify_payment(item.pk,'102')
         self.assertEqual(entitlement(other_sub)['state'],'paid')
+
+
+@override_settings(NOWPAYMENTS_ENABLED=True, NOWPAYMENTS_ENVIRONMENT='production',
+    NOWPAYMENTS_API_KEY='fixture-key', NOWPAYMENTS_IPN_SECRET='fixture-secret',
+    NOWPAYMENTS_PUBLIC_URL='https://billing.example.test', REQUIRE_ROOT_MFA=False, REQUIRE_VERIFIED_EMAIL=False)
+class MerchantCoinTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user('buyer', 'buyer@example.test')
+        plan = PackageVersion.objects.create(name='Solo', mode='fixed', price=100)
+        self.invoice = choose_plan(self.user, plan.pk).invoices.get()
+        self.path = f'/billing/invoices/{self.invoice.pk}/crypto/'
+        self.client.force_login(self.user)
+
+    def test_dashboard_selection_uses_the_current_merchant_and_environment(self):
+        from .nowpayments import enabled_networks
+        for env, host in [('production', 'api.nowpayments.io'), ('sandbox', 'api-sandbox.nowpayments.io')]:
+            with self.subTest(env=env), self.settings(NOWPAYMENTS_ENVIRONMENT=env), \
+                    patch('billing.nowpayments.build_opener') as opener:
+                transport = opener.return_value.open
+                transport.return_value.__enter__.return_value.read.return_value = json.dumps({
+                    'selectedCurrencies': ['BtC', 'USDTTRC20', 'USDTBSC', 'usdterc20', 'USDTBSC',
+                                           'ETH', 'BTCLN', 'USDC', 'USDT', 'WBTC'],
+                }).encode()
+                self.assertEqual(set(enabled_networks('USD', environment=env)),
+                                 {'btc', 'usdtbsc', 'usdttrc20', 'usdterc20'})
+                request = transport.call_args.args[0]
+                self.assertEqual(request.full_url, f'https://{host}/v1/merchant/coins')
+                self.assertEqual(request.get_method(), 'GET')
+                self.assertEqual(request.get_header('X-api-key'), 'fixture-key')
+
+    def test_dashboard_change_never_substitutes_a_different_coin_on_submit(self):
+        with patch('billing.nowpayments.api', return_value={'selectedCurrencies':['BTC']}) as provider:
+            response = self.client.get(self.path)
+            self.assertContains(response, 'name="network" value="btc"')
+            provider.return_value = {'selectedCurrencies':['USDTTRC20']}
+            response = self.client.post(self.path, {'action':'create','network':'btc'})
+            self.assertContains(response, 'Choose an available USDT network', status_code=400)
+            self.assertContains(response, 'name="network" value="usdttrc20"', status_code=400)
+            self.assertTrue(all(c.args == ('GET', '/merchant/coins') for c in provider.call_args_list))
+            self.assertFalse(CryptoCheckout.objects.exists())
+
+    def test_empty_invalid_and_unavailable_lists_never_enable_a_default(self):
+        for data in ({}, {'selectedCurrencies':'BTC'}, {'selectedCurrencies':[None,'btc']},
+                     {'selectedCurrencies':[]}, {'selectedCurrencies':['ETH']}, ValidationError('Unavailable')):
+            with self.subTest(data=data), patch('billing.nowpayments.api') as provider:
+                if isinstance(data, ValidationError):
+                    provider.side_effect = data
+                else:
+                    provider.return_value = data
+                response = self.client.get(self.path)
+                self.assertContains(response, 'Reload payment methods')
+                self.assertNotContains(response, 'Continue to crypto payment')
+                provider.reset_mock()
+                response = self.client.post(self.path, {'action':'pay'})
+                self.assertContains(response, 'Online checkout is unavailable', status_code=400)
+                provider.assert_called_once_with('GET', '/merchant/coins', environment='production', timeout=5)
+                self.assertFalse(CryptoCheckout.objects.exists())
+
+    def test_one_coin_direct_payment_existing_invoice_and_receipt_survive_dashboard_change(self):
+        target = 'https://nowpayments.io/payment/?iid=501'
+        with patch('billing.nowpayments.api', side_effect=[
+                {'selectedCurrencies':['BTC', 'ETH']},
+                {'currency_from':'btc', 'fiat_equivalent':5},
+                {'id':'501', 'invoice_url':target}]) as provider:
+            self.assertRedirects(self.client.post(self.path, {'action':'pay'}), target, fetch_redirect_response=False)
+            self.assertEqual(provider.call_count, 3)
+            self.assertEqual(provider.call_args.args[2]['pay_currency'], 'btc')
+        item = CryptoCheckout.objects.get(invoice=self.invoice)
+        with patch('billing.nowpayments.merchant_currencies', side_effect=AssertionError('Unexpected lookup')), \
+                patch('billing.nowpayments.api', return_value={
+                    'payment_id':'502','invoice_id':'501','order_id':str(item.pk),'payment_status':'finished',
+                    'price_amount':'100','price_currency':'usd','pay_currency':'btc',
+                    'pay_amount':'0.001','actually_paid':'0.001'}):
+            self.assertEqual(checkout(self.user, self.invoice.pk).pk, item.pk)
+            self.assertEqual(verify_payment(item.pk, '502').state, 'paid')

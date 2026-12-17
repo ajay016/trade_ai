@@ -57,11 +57,12 @@ def sandbox_replay(owner, plan):
     customer = get_user_model().objects.create_user("payment", "sandbox@example.invalid", email_verified_at=timezone.now())
     with override_settings(NOWPAYMENTS_ENABLED=True, NOWPAYMENTS_ENVIRONMENT="sandbox",
             NOWPAYMENTS_API_KEY="fixture", NOWPAYMENTS_IPN_SECRET="fixture",
-            NOWPAYMENTS_PUBLIC_URL="https://sandbox.example.test", NOWPAYMENTS_USDT_NETWORKS="usdtbsc"):
+            NOWPAYMENTS_PUBLIC_URL="https://sandbox.example.test"):
         set_membership(owner, "sandbox", customer.email, add=True)
         sub = choose_plan(customer, plan.pk)
         invoice = sub.invoices.get()
-        with patch("billing.nowpayments.minimum_payment", return_value=Decimal("1")), patch("billing.nowpayments.api",
+        with patch("billing.nowpayments.merchant_currencies", return_value={"usdtbsc"}), \
+                patch("billing.nowpayments.minimum_payment", return_value=Decimal("1")), patch("billing.nowpayments.api",
                 return_value={"id": "8001", "invoice_url": "https://sandbox.nowpayments.io/payment/?iid=8001"}):
             item = checkout(customer, invoice.pk, network="usdtbsc")
         boundary = None

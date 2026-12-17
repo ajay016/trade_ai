@@ -1,9 +1,11 @@
 ## NOWPayments production review
 
-Run the isolated billing checks from the project root in PowerShell. Expect 63 tests and `OK` for the reviewed revision.
+In the [production dashboard](https://account.nowpayments.io/coins-settings) or [sandbox dashboard](https://account-sandbox.nowpayments.io/coins-settings), use **Settings → Coins**. Each dashboard controls its own merchant account. TradeHum supports native Bitcoin on USD invoices and USDT on TRON, Ethereum and BNB Smart Chain. Turn off other currencies in the merchant dashboard if you want them excluded from all hosted payment pages. Check other integrations sharing the store first. No currency flags or restart are needed for dashboard changes after deploying this version.
+
+Run the isolated billing checks from the project root in PowerShell. Expect `OK`.
 
 ```powershell
-.\web\.venv\Scripts\python.exe -B web/scripts/test_product.py billing.test_nowpayments billing.test_customer_access_pilot billing.test_customer_access_cycle --parallel 1 -v 1
+.\web\.venv\Scripts\python.exe -B web/scripts/test_product.py billing.test_nowpayments billing.test_payment_providers billing.test_billing_delivery billing.test_crypto_browser billing.test_customer_access_pilot billing.test_customer_access_cycle --parallel 1 -v 1
 ```
 
 Before switching, check the merchant custody destination and coin list, any outstanding sandbox checkouts and simulated periods. Validate live minimums for each USD payment method with the production key in an isolated process. Keep the running service in sandbox until the owner is ready. The per-invoice IPN address is `https://tradehum.com/payments/nowpayments/ipn/`. A GET returning 405 checks routing only. Verify a signed POST and independently fetched receipt before counting a payment as successful.
@@ -13710,7 +13712,7 @@ For a local visual check use `docker compose up` from the repository root with y
 
 ### NOWPayments production checklist
 
-1. Review the existing merchant account in Settings → Coins. TradeHum can request USDT on Tron TRC20, Ethereum ERC20 and BNB Smart Chain BEP20, plus native BTC for USD invoices. Check any other integration sharing the merchant before restricting the whole store. Verify custody or payout destination and withdrawal controls separately.
+1. Use the [dashboard currency checklist](#nowpayments-production-review). Verify custody or payout destination and withdrawal controls separately.
 2. Use Settings → Payments → API keys and Instant payment notifications. Save the production API key and the one-time IPN secret privately. Do not reuse sandbox secrets. The integration sends `https://tradehum.com/payments/nowpayments/ipn/` with the invoice. Keep the final slash. If using a global callback, check whether another integration relies on the same account first.
 3. On Linux, use `nano /etc/tradehum/web.env` to edit the existing settings once approved. The planned production values are below. Replace the two private placeholders before use. Leave production disabled until the merchant account, HTTPS callback and credentials are ready. Preserve the existing sandbox configuration privately for rollback.
 
@@ -13721,8 +13723,6 @@ WEB_NOWPAYMENTS_ENVIRONMENT=production
 WEB_NOWPAYMENTS_PUBLIC_URL=https://tradehum.com
 WEB_NOWPAYMENTS_API_KEY='PRIVATE_PRODUCTION_API_KEY'
 WEB_NOWPAYMENTS_IPN_SECRET='PRIVATE_PRODUCTION_IPN_SECRET'
-WEB_NOWPAYMENTS_USDT_NETWORKS=usdttrc20,usdtbsc,usdterc20
-WEB_NOWPAYMENTS_BTC_ENABLED=1
 ```
 
 4. After owner approval, change only the enable flag to 1 and restart TradeHum services that read this file. Verify that the payment selector offers only the intended methods. A price below the provider's current minimum will be rejected before invoice creation. Keep the normal public price unchanged while arranging a private test. Check the final receipt, access and duplicate callback handling separately. Never treat a return URL as proof of payment.

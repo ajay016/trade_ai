@@ -30,6 +30,7 @@
 {% elif invoice.review_required %}<p class="notice">This invoice is under review. Payment is paused.</p>
 {% elif expired_upgrade and not checkout %}<p class="notice">The billing period for this quote has ended. Review your subscription for the next available package.</p><a class="button" href="/billing/">View subscription</a>
 {% elif not gateway_available and not checkout %}<div class="payment-note"><h3>Online checkout is unavailable</h3>
+{% if methods_error %}<p role="alert">{{ methods_error }}</p><a class="button" href="{{ request.path }}">Reload payment methods</a>{% endif %}
 <p>This checkout has not charged you. To arrange a manual payment, contact the administrator with this invoice reference.</p>
 {% if contact_email %}<a class="button" href="mailto:{{ contact_email }}?subject=Payment%20for%20invoice%20{{ invoice.pk }}">Contact billing</a>{% endif %}</div>
 {% if request.user.is_superuser %}<a class="button" href="/billing/invoices/{{ invoice.pk }}/payment/">Record verified payment</a>{% endif %}
@@ -42,7 +43,7 @@
 <button type="submit" class="primary">Check payment status</button></form>
 {% else %}<form method="post" data-partner-payment="{{ request.path }}">{% csrf_token %}<input type="hidden" name="action" value="create"><input type="hidden" name="open_provider" value="1">
 {% if networks|length > 1 %}<label>{% if 'btc' in networks %}Payment currency and network{% else %}USDT payment network{% endif %}<select name="network" required><option value="">Select a payment method</option>{% for code, label in networks.items %}<option value="{{ code }}">{{ label }}</option>{% endfor %}</select></label>
-{% elif networks %}{% for label in networks.values %}<p>Pay with <strong>{{ label }}</strong>.</p>{% endfor %}{% endif %}
+{% elif networks %}{% for code, label in networks.items %}<input type="hidden" name="network" value="{{ code }}"><p>Pay with <strong>{{ label }}</strong>.</p>{% endfor %}{% endif %}
 <button type="submit" class="primary">{% if sandbox_checkout %}Continue to test checkout{% else %}Continue to crypto payment{% endif %}</button></form>{% endif %}
 {% if offer_manual_payment %}<p>For manual payment, give billing the invoice reference above.</p>{% if contact_email %}<a class="button" href="mailto:{{ contact_email }}?subject=Payment%20for%20invoice%20{{ invoice.pk }}">Contact billing</a>{% endif %}{% if request.user.is_superuser %}<a class="button" href="/billing/invoices/{{ invoice.pk }}/payment/">Record verified payment</a>{% endif %}{% endif %}
     </div>

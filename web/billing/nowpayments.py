@@ -23,13 +23,34 @@ PAYMENT_METHODS = {**{code: 'USDT on ' + label for code, label in USDT_NETWORKS.
                    'btc': 'Bitcoin (BTC) · Native network'}
 
 
-def enabled_networks(currency=None):
-    codes = [value.strip().lower() for value in settings.NOWPAYMENTS_USDT_NETWORKS.split(',')]
-    if any(code not in USDT_NETWORKS for code in codes):
-        raise ValidationError('USDT payment networks need administrator configuration.')
-    if settings.NOWPAYMENTS_BTC_ENABLED and currency == 'USD':
-        codes.append('btc')
-    return {code: PAYMENT_METHODS[code] for code in codes}
+class PaymentMethodsUnavailable(ValidationError):
+    """No current merchant selection can safely be offered for a new invoice."""
+
+
+class PaymentMethodRequired(ValidationError):
+    """The direct payment button needs to open the method selector first."""
+
+
+def merchant_currencies(environment):
+    # Use the merchant's Settings → Coins selection, never the global coin catalogue.
+    try:
+        data = api('GET', '/merchant/coins', environment=environment, timeout=5)
+        codes = data.get('selectedCurrencies')
+        if not isinstance(codes, list) or not all(isinstance(code, str) for code in codes):
+            raise ValueError('Invalid merchant currency list')
+        return {code.strip().lower() for code in codes}
+    except (ValidationError, ValueError) as exc:
+        raise PaymentMethodsUnavailable('We couldn’t load payment methods. Please try again.') from exc
+
+
+def enabled_networks(currency, *, environment):
+    # The store may also serve other products. Only offer methods TradeHum can verify.
+    selected = merchant_currencies(environment)
+    methods = {code: label for code, label in PAYMENT_METHODS.items()
+               if code in selected and (code != 'btc' or currency == 'USD')}
+    if not methods:
+        raise PaymentMethodsUnavailable('No supported payment method is enabled for this invoice.')
+    return methods
 
 
 def minimum_payment(network, currency, environment):
@@ -54,7 +75,6 @@ def minimum_payment(network, currency, environment):
 
 def configuration():
     env = settings.NOWPAYMENTS_ENVIRONMENT
-    enabled_networks()
     public_url = settings.NOWPAYMENTS_PUBLIC_URL or settings.PUBLIC_WEB_URL
     origin = urlsplit(public_url)
     if (not settings.NOWPAYMENTS_ENABLED or env not in BASES or not settings.NOWPAYMENTS_API_KEY or
@@ -65,7 +85,7 @@ def configuration():
     return env, public_url.rstrip('/')
 
 
-def api(method, path, payload=None, *, environment):
+def api(method, path, payload=None, *, environment, timeout=20):
     if environment != settings.NOWPAYMENTS_ENVIRONMENT or environment not in BASES:
         raise ValidationError('This checkout belongs to a different payment environment. Administrator review is required.')
     try:
@@ -75,7 +95,7 @@ def api(method, path, payload=None, *, environment):
             data=json.dumps(payload).encode() if payload is not None else None,
             headers={'x-api-key': settings.NOWPAYMENTS_API_KEY, 'Content-Type':'application/json',
                      'Accept':'application/json', 'User-Agent':'TradeHum-Billing/1.0'})
-        with build_opener(NoRedirect).open(request, timeout=20) as response:
+        with build_opener(NoRedirect).open(request, timeout=timeout) as response:
             raw=response.read(65537)
         if len(raw)>65536:raise ValueError('Oversized response')
         result=json.loads(raw)
@@ -120,12 +140,13 @@ class NowPaymentsAdapter:
     identifier=staticmethod(identifier)
 
     def prepare_payment(self, requested, currency, environment):
-        networks = enabled_networks(currency)
+        networks = enabled_networks(currency, environment=environment)
         network = requested or (next(iter(networks)) if len(networks) == 1 else '')
         if network not in networks:
+            error = ValidationError if requested else PaymentMethodRequired
             if 'btc' in networks:
-                raise ValidationError('Choose an available payment currency and network to continue.')
-            raise ValidationError('Choose an available USDT network to continue.')
+                raise error('Choose an available payment currency and network to continue.')
+            raise error('Choose an available USDT network to continue.')
         return network, minimum_payment(network, currency, environment)
 
     def create_invoice(self,item,invoice,origin):

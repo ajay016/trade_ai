@@ -1,3 +1,13 @@
+## 17 December · Dashboard currency selection
+
+**Local PC** · The owner wants one place to choose payment methods. The checkout now reads NOWPayments → Settings → Coins for new invoices. Removed duplicate currency flags from Django, the example environment and setup instructions. The [verification commands](project_commands.md#nowpayments-production-review) cover both the form and server-side checks. The first focused run redirected test clients to sign-in. After matching the existing billing test session settings all four merchant tests passed. Runtime authentication was unchanged.
+
+The other 82 billing and browser checks passed, including direct checkout, network selection, settlement and provider isolation. The local browser tests logged two broken pipes. All seven modified Python files compiled. The Celery acceptance fixture was updated but the full Celery scenario was not rerun.
+
+**Live server** · The two currency settings were absent from the local environment, server configuration and running web process. The server still runs the earlier sandbox implementation. No deployment, credential changes or dashboard changes were made.
+
+**Payment + email** · The existing sandbox merchant API returned 204 selections. A read-only call using the updated checkout returned only native BTC and USDT on TRON, BNB Smart Chain and Ethereum for USD invoices. Production account selection and real payments remain unverified. Never ask the owner to duplicate currency choices in an environment file.
+
 ## 17 December · NOWPayments production review
 
 **Payment + email** · Checkout remains in sandbox. The production merchant dashboard showed account verification complete, Custody enabled, no external payout wallets, the primary balance step checked, wallet and IP setup outstanding, a production API key and an ungenerated IPN secret. The primary asset was not identifiable from the conversion form. Extra coins and wrong-asset processing were enabled. Check the store-wide effects before narrowing the merchant settings. The owner will enter credentials privately. No key, live setting, withdrawal, email, price or payment was changed.

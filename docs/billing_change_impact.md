@@ -1,3 +1,9 @@
+## 17 December · Merchant payment methods
+
+The owner selects coins under NOWPayments → Settings → Coins. The merchant list can contain coins used by other products. `billing.nowpayments.enabled_networks` filters the current environment's `GET /merchant/coins` response to supported methods for the invoice currency. A failed, malformed or empty selection blocks new online checkout and leaves manual billing available. A single option is submitted by code to prevent a switch to another network between display and submission.
+
+Customer and owner invoice checkout pages use `billing.crypto_views.payment`. Direct payment and selected-network submission call `billing.crypto.checkout` and recheck the choice before quoting a minimum or creating a record. Existing provider invoices keep their original payment method. Signed callbacks, independent receipt verification, recurring jobs and stored data are unchanged. No migration is required. Run the [billing tests](project_commands.md#nowpayments-production-review) for currency changes, unsupported coins, unavailable methods, receipts, browser behaviour and sandbox credit.
+
 ## 14 December · Checkout and owner queues
 
 The owner chooses a registered profile under **Customer management → Customer access**. `CustomerAccessGrant.tester` follows the customer ID. Migration 0040 binds matches and marks unmatched sandbox invitations inactive. Deleting the customer through Django deletes the associated tester memberships. The separate complimentary list still allows invitations. Enrollment alone never pays a bill.

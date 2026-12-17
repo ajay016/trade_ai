@@ -20,11 +20,11 @@ from trading.models import TradingAccount
 
 @override_settings(REQUIRE_ROOT_MFA=False, REQUIRE_VERIFIED_EMAIL=False,
     NOWPAYMENTS_ENABLED=True,NOWPAYMENTS_ENVIRONMENT='sandbox',NOWPAYMENTS_API_KEY='fixture',
-    NOWPAYMENTS_IPN_SECRET='fixture',NOWPAYMENTS_PUBLIC_URL='https://sandbox.example.test',
-    NOWPAYMENTS_USDT_NETWORKS='usdtbsc')
+    NOWPAYMENTS_IPN_SECRET='fixture',NOWPAYMENTS_PUBLIC_URL='https://sandbox.example.test')
 @eligible_partner_report
 class CustomerAccessPilotTests(TestCase):
     def setUp(self):
+        self.enterContext(patch('billing.nowpayments.merchant_currencies', return_value={'usdtbsc'}))
         users = get_user_model().objects
         self.admin = users.create_superuser('owner','owner@example.test')
         self.user = users.create_user('member','tester@example.test', email_verified_at=timezone.now())

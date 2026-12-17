@@ -12,10 +12,14 @@ from .commercial import choose_plan
 
 @override_settings(DEBUG=True,REQUIRE_ROOT_MFA=False,REQUIRE_VERIFIED_EMAIL=False,
     NOWPAYMENTS_ENABLED=True,NOWPAYMENTS_ENVIRONMENT='production',NOWPAYMENTS_API_KEY='fixture',
-    NOWPAYMENTS_IPN_SECRET='fixture',NOWPAYMENTS_USDT_NETWORKS='usdttrc20',PUBLIC_WEB_URL='https://billing.example.test',
+    NOWPAYMENTS_IPN_SECRET='fixture',PUBLIC_WEB_URL='https://billing.example.test',
     PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
 class CryptoBrowserTests(StaticLiveServerTestCase):
     db=browser_helpers.BillingBrowserTests.db
+
+    def setUp(self):
+        super().setUp()
+        self.enterContext(patch('billing.nowpayments.merchant_currencies', return_value={'usdttrc20'}))
 
     def test_verified_transfer_states_across_billing_invoice_and_checkout(self):
         from billing.crypto import verify_payment
@@ -306,7 +310,7 @@ class CryptoBrowserTests(StaticLiveServerTestCase):
             login(user.email)
             expect(page).to_have_url(self.live_server_url + '/billing/')
             provider_url = 'https://nowpayments.io/payment/?iid=201'
-            with override_settings(NOWPAYMENTS_BTC_ENABLED=True, NOWPAYMENTS_USDT_NETWORKS='usdtbsc,usdttrc20'), patch('billing.nowpayments.minimum_payment',return_value=101):
+            with patch('billing.nowpayments.merchant_currencies', return_value={'usdtbsc','usdttrc20','btc'}), patch('billing.nowpayments.minimum_payment',return_value=101):
                 page.locator('.billing-summary').get_by_role('button',name='Pay now',exact=True).click()
                 dialog = page.get_by_role('dialog', name='Verify your Exness partner link')
                 expect(dialog).to_be_visible()
