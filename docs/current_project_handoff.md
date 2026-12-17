@@ -1,3 +1,11 @@
+## 17 December · Activation response and MT5 restart
+
+**Live server** · Nginx returned 504 at 06:32:06 UTC on a demo activation. Reconciliation recorded the failed startup at 06:32:09 with zero orders. MT5's own journal showed a successful login, download of build 6410 and handoff to LiveUpdate on the permission restart. Task Manager showed the updater and no replacement for that account. A previous caught-up report was stale. Check the most recent snapshot time separately.
+
+**Local PC** · All 13 targeted tests passed including Chromium with a 504, a malformed success response, a pending check and no duplicate POST. The account status API now includes an unexpired check indicator. Deploy the Nginx snippet with the web changes. Verify the actual Windows recovery separately.
+
+**Payment + email** · No changes.
+
 ## 17 December · Worker 1.8 running on the Windows VPS
 
 **Local PC** · Both [acceptance test groups](project_commands.md#worker-18-acceptance-checks) passed in the isolated test database. The first ran 150 tests and the second ran 54. The second emitted a Starlette test client deprecation warning. These local tests do not prove a successful activation on the VPS.

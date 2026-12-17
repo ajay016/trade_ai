@@ -1,3 +1,7 @@
+## Activation response
+
+`web/portal/views.py` scopes the current MT5 check to visible accounts. `account_setup.js` handles the account automation endpoint and reads activity on Accounts and connection details. The registration and setup templates share the asset version. Local Nginx and the production MT5 snippet give configuration and activation time for the existing checks. No order, billing, job or schema changes. Regression coverage lives in `portal.test_browser` and `portal.test_recovery_feedback`.
+
 ## Worker 1.8 provisioning and recovery
 
 - Acceptance uses separate evidence. `server_health.py` and the release report identify the responding worker and its open processes. `reporting/remote.py` imports broker snapshots and keeps a history cursor. `automation._set_automation` checks the broker and calls `account_configuration.reconcile` before configuring routes and starting the controller. A successful login or snapshot cannot replace that check. See the 17 December VPS results in the [handoff](current_project_handoff.md).

@@ -1285,6 +1285,38 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         expect(self.page.get_by_role('button',name='Activate trading')).to_be_visible()
         self.assertNotIn('manage.py',self.page.content())
 
+    def test_interrupted_activation_checks_status_without_reposting(self):
+        from operations.models import AccountConfiguration
+        self.login('alice')
+        self.go('/accounts/')
+        card=self.page.locator('.broker-card').filter(has_text='Alice account')
+        button=card.locator('[data-account-automation] button')
+        feedback=card.locator('.automation-feedback')
+        posts=[]
+        def interrupt(route):
+            posts.append(route.request.method)
+            route.fulfill(status=504, content_type='text/html', body='<html><h1>Gateway timeout</h1></html>')
+        self.page.route('**/automation/', interrupt)
+        self.page.evaluate('window.activationMarker=42')
+        self.db(lambda:AccountConfiguration.objects.create(account=self.account, actor=self.account.owner,
+            manifest={}, enrollment_version=uuid.uuid4(), check_token=uuid.uuid4(),
+            check_until=timezone.now()+timedelta(seconds=90)))
+        button.click()
+        expect(feedback).to_contain_text('MT5 check is still in progress')
+        expect(button).to_be_disabled()
+        self.db(lambda:AccountConfiguration.objects.filter(account=self.account).update(check_until=None,check_token=None))
+        expect(feedback).to_contain_text('Automation is off',timeout=10000)
+        expect(button).to_be_enabled()
+        self.assertEqual(posts, ['POST'])
+        self.assertEqual(self.page.evaluate('window.activationMarker'),42)
+        self.page.unroute('**/automation/', interrupt)
+        self.page.route('**/automation/', lambda route: route.fulfill(status=200,
+            content_type='application/json', body='<html>not JSON</html>'))
+        button.click()
+        expect(feedback).to_contain_text('Activation was not confirmed')
+        expect(button).to_be_enabled()
+        self.assertNotIn('Unexpected token', self.page.content())
+
     def test_activation_readiness_failure_demo_real(self):
         from unittest.mock import patch
         from django.core.exceptions import ValidationError

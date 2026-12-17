@@ -1699,11 +1699,18 @@ def account_activity(request,account_id=None):
     try:ids=[uuid.UUID(k) for k in keys]
     except ValueError:return HttpResponse('Invalid account ID',status=400)
     from operations.deletion_check import pending
-    accounts=status_accounts(TradingAccount.visible_to(request.user).filter(pk__in=ids))
+    from django.db.models import Exists, OuterRef
+    from django.utils import timezone
+    from operations.models import AccountConfiguration
+    # A lost POST response does not cancel an in-flight MT5 check.
+    accounts=status_accounts(TradingAccount.visible_to(request.user).filter(pk__in=ids)).annotate(
+        mt5_check_pending=Exists(AccountConfiguration.objects.filter(
+            account_id=OuterRef('pk'), check_token__isnull=False, check_until__gt=timezone.now())))
     states=activities(accounts,viewer=request.user)
     for account in accounts:
         key=str(account.pk)
         state=states[key]=card_activity(states[key])
+        state['mt5_check_pending']=account.mt5_check_pending
         state.update(login_snapshot(account, state['access_notice']))
     for key in pending().filter(account_id__in=states.keys()).values_list('account_id',flat=True):
         states[str(key)]['deleting']=True

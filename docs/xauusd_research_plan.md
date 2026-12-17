@@ -1,3 +1,7 @@
+## 17 December · Activation acceptance
+
+The demo permission restart revealed an MT5 LiveUpdate handoff failure and an independent HTTP timeout. The 13 portal checks passed. Verify the separate Windows fix against advancing reports and a new permission check before claiming trading readiness. No research or trading rules changed.
+
 ## 17 December · Common Windows worker 1.8
 
 - [x] Bundle validated MT5 support programs with the common release. Check two independent clean installs, partial installation, a stopped terminal, vendor updates, tampering and ambiguous repeated handoffs.

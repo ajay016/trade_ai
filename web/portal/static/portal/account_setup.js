@@ -432,6 +432,8 @@ document.addEventListener('submit', async event => {
   if(action==='resume'){form.dataset.requestId ||= crypto.randomUUID();data.set('request_id',form.dataset.requestId);}
   button.disabled=true;
   form.dataset.busy='true';
+  delete feedback.dataset.uncertain;
+  if (action==='activate') button.textContent='Checking MT5…';
   if(action==='resume') {
     button.setAttribute('aria-busy','true');
     button.textContent='Requesting recovery…';
@@ -439,16 +441,26 @@ document.addEventListener('submit', async event => {
   feedback.classList.remove('error');
   delete feedback.dataset.activating;
   feedback.textContent=action==='resume'?'Requesting account recovery…':action==='activate'?'Checking your MT5 connection and trading permissions…':'Disabling automation…';
+  let failure='';
   try {
     const response=await fetch(form.getAttribute('action'),{method:'POST',body:data,credentials:'same-origin',
-      headers:{'X-Requested-With':'XMLHttpRequest'}});
+      signal:AbortSignal.timeout(245000),headers:{'X-Requested-With':'XMLHttpRequest',Accept:'application/json'}});
     if (response.redirected && new URL(response.url).pathname === '/billing/offers/') {
       location.assign(response.url);
       return;
     }
-    if (response.redirected) throw new Error('Sign in again to manage this account.');
-    const result=await response.json();
-    if (!response.ok) throw new Error(result.error || 'Account action failed.');
+    if (response.redirected || response.status===401) {
+      failure='Sign in again to manage this account.';
+      throw new Error();
+    }
+    const json=response.headers.get('content-type')?.split(';')[0].trim()==='application/json';
+    const result=json ? await response.json().catch(()=>null) : null;
+    if (!response.ok || typeof result?.message!=='string' ||
+        (action!=='resume' && typeof result.activated!=='boolean')) {
+      if (!response.ok && typeof result?.error==='string') failure=result.error;
+      else if (response.status===403) failure='Refresh the page and check your access to this account.';
+      throw new Error();
+    }
     if(action!=='resume') {
       button.classList.toggle('primary',!result.activated);
       button.value=result.activated?'disable':'activate';
@@ -466,15 +478,19 @@ document.addEventListener('submit', async event => {
     }
     feedback.textContent=result.message;
     if (action==='activate') feedback.dataset.activating=result.verification_pending?'checking':'true';
-  } catch(error) {
+  } catch {
     if(action==='resume') {
       delete form.dataset.followRecovery;
       delete form.dataset.recoveryAcknowledgement;
       button.removeAttribute('aria-busy');
       button.textContent=originalLabel;
     }
+    if (action==='activate') button.textContent=originalLabel;
+    // Proxies may return HTML while the original POST is still executing.
+    // Reconcile from the normal status feed. Never replay an automation action.
+    if (!failure) feedback.dataset.uncertain=action;
     feedback.classList.add('error');
-    feedback.textContent=error.message || 'Check account status before retrying.';
+    feedback.textContent=failure || 'The response was interrupted. Checking your latest trading status…';
   } finally {
     delete form.dataset.busy;
     // Discard activity reads started before the server finished this action.
@@ -695,6 +711,22 @@ async function readAutomationCards(fastOnly) {
       const waitingForFeed=['Waiting for Telegram publisher','Waiting for signal feed'].includes(data.state);
       const ready=data.state==='Listening for signals';
       const feedback=scope.querySelector('.automation-feedback');
+      const uncertain=feedback.dataset.uncertain;
+      if (uncertain) {
+        const confirmed=uncertain==='disable' ? !data.activated :
+          uncertain==='resume' ? ready || recovering || data.resume_pending : data.activated;
+        if (confirmed) {
+          feedback.classList.remove('error');
+          feedback.textContent='';
+          delete feedback.dataset.uncertain;
+        } else if (data.mt5_check_pending) {
+          feedback.textContent='Your MT5 check is still in progress. This page will update automatically.';
+        } else {
+          feedback.textContent=data.activated ?
+            'The request was not confirmed. Automation is still enabled. Review the account status before retrying.' :
+            'Activation was not confirmed. Automation is off. Review your MT5 connection before retrying.';
+        }
+      }
       if (feedback.dataset.activating && (feedback.dataset.activating==='checking' ||
           ready || (!starting && !notice.pending_activation && !recovering))) {
         feedback.textContent='';
@@ -702,7 +734,7 @@ async function readAutomationCards(fastOnly) {
       }
       // A long wait (for example an account awaiting approval) must not keep a
       // directory polling at the short activation interval indefinitely.
-      const transition=data.checking_login || data.retrying_login || data.setup_pending || notice.pending_activation ||
+      const transition=data.mt5_check_pending || data.checking_login || data.retrying_login || data.setup_pending || notice.pending_activation ||
         (data.login_verified && data.partner_feedback?.state==='pending') ||
         starting || recovering || waitingForFeed || data.resume_pending;
       const phase=transition ? data.connection_label+'|'+data.state : '';
@@ -774,10 +806,10 @@ async function readAutomationCards(fastOnly) {
       const button=scope.querySelector('form[data-account-automation] button');
       if (button && button.form.dataset.busy!=='true') {
         button.form.hidden=Boolean(!data.activated && notice.permission_restricted);
-        button.disabled=!data.activated && notice.blocked && notice.can_resume===false && !notice.can_select;
+        button.disabled=!data.activated && (data.mt5_check_pending || notice.blocked && notice.can_resume===false && !notice.can_select);
         button.classList.toggle('primary',!data.activated);
         button.value=data.activated?'disable':'activate';
-        button.textContent=data.activated?'Disable automation':'Activate trading';
+        button.textContent=data.activated?'Disable automation':data.mt5_check_pending?'Checking MT5…':'Activate trading';
       }
       if (scope.closest('#trading-controls')) await refreshConnectionFields(data);
     }

@@ -1,3 +1,16 @@
+## Activation response checks
+
+Open the repository in VS Code with the web virtual environment selected. With the isolated test database running, use PowerShell.
+
+```powershell
+.\web\.venv\Scripts\python.exe -B web/scripts/test_product.py portal.test_recovery_feedback portal.test_browser.TemplateBrowserTests.test_interrupted_activation_checks_status_without_reposting portal.test_browser.TemplateBrowserTests.test_activation_readiness_failure_demo_real portal.test_browser.TemplateBrowserTests.test_resume_visibility_tracks_activation_demo_real portal.test_browser.TemplateBrowserTests.test_real_account_activation_uses_same_customer_controls_without_orders --parallel 1 -v 1
+node --check web/portal/static/portal/account_setup.js
+```
+
+Expect 13 tests and OK, then a successful syntax check. In Accounts and the account detail view, interrupted activation must follow the status feed and never repeat the POST. Check fresh login and reporting times before retrying.
+
+On native Linux install `deploy/linux/tradehum_mt5_checks.conf` as `/etc/nginx/snippets/tradehum_mt5_checks.conf`. Inside the TradeHum HTTPS server block include `include /etc/nginx/snippets/tradehum_mt5_checks.conf;` once. The upstream must match the web service on 127.0.0.1 port 8000. Validate with `nginx -t && systemctl reload nginx`. A 504 indicates the proxy did not receive a timely response. Check the latest reconciliation and broker snapshot before deciding whether to retry.
+
 ## Worker 1.8 acceptance checks
 
 In the owner workspace open Windows hosting and request a current worker check. Compare its running version, digest and open terminals with the latest login and report times for each account. A report timestamp must advance after recovery. Check MT5 account and Expert Advisor permissions separately from the controller state. Only run activation checks during authorized maintenance. They may restart MT5 and change its settings.
