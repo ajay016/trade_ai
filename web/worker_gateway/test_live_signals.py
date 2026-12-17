@@ -1,6 +1,7 @@
 import json
 import time
 from uuid import uuid4
+from unittest.mock import patch
 from cryptography.fernet import Fernet
 from django.test import TransactionTestCase,override_settings
 from fastapi.testclient import TestClient
@@ -38,10 +39,26 @@ class LiveSignalGatewayTests(LiveFixtures,TransactionTestCase):
         self.assertEqual(response.status_code,200,response.text)
         self.assertEqual(LiveSignalDelivery.objects.get().state,'done')
 
+    def test_empty_poll_budget_only_spends_remaining_time(self):
+        from .api import remaining_poll_wait
+        with patch('worker_gateway.api.monotonic', return_value=10):
+            self.assertEqual(remaining_poll_wait(9.8), 0.55)
+            self.assertEqual(remaining_poll_wait(9), 0.25)
+            self.assertEqual(remaining_poll_wait(8), 0)
+
+    def test_slow_empty_poll_skips_wait_and_records_only_timing(self):
+        route = f'/v1/accounts/{self.a.pk}/message-claim/'
+        with (patch('worker_gateway.api.monotonic', side_effect=[1.0, 2.6, 2.625]),
+              self.assertLogs('worker_gateway.api', level='WARNING') as log):
+            response = self.send(route, {'epoch':self.lease.epoch,'wait':True})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {'status':'EMPTY','orders_sent':0})
+        self.assertEqual([r.getMessage() for r in log.records],
+                         ['Slow gateway request scope=signals.consume duration_ms=1625'])
+
     def test_committed_receipt_wakes_waiter_then_still_requires_a_signed_claim(self):
         from concurrent.futures import ThreadPoolExecutor
         from threading import Event
-        from unittest.mock import patch
         from operations.live_signals import claim
         empty = Event()
         def observed(*args, **kwargs):

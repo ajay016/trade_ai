@@ -87,7 +87,7 @@ class NativeGrantGatewayTests(NativeAuthorizationFixtures,TransactionTestCase):
     def test_private_server_reuses_healthy_thread_connection_and_discards_failed_one(self):
         from concurrent.futures import ThreadPoolExecutor
         from django.db import connections
-        from .api import configure_private_server, database_call
+        from .api import private_app, database_call
 
         def check():
             db = connections['default']
@@ -96,7 +96,9 @@ class NativeGrantGatewayTests(NativeAuthorizationFixtures,TransactionTestCase):
                     cursor.execute('SELECT 1')
                 return db.connection
             with patch.dict(connections.settings['default']):
-                configure_private_server()
+                self.assertIs(private_app(), app)
+                self.assertEqual(db.settings_dict['CONN_MAX_AGE'], 30)
+                self.assertTrue(db.settings_dict['CONN_HEALTH_CHECKS'])
                 try:
                     first = database_call(connection)
                     self.assertIs(first, database_call(connection))

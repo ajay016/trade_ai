@@ -5,6 +5,8 @@ import django
 from django.apps import apps
 if not apps.ready:django.setup()
 import json
+import logging
+from time import monotonic
 from uuid import UUID
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
@@ -15,6 +17,19 @@ from django.db import DatabaseError, close_old_connections, connections
 from .security import verify, Rejected
 
 app=FastAPI(docs_url=None,redoc_url=None,openapi_url=None,redirect_slashes=False)
+logger = logging.getLogger(__name__)
+
+
+def private_app():
+    """Uvicorn factory for the dedicated gateway, never the Django web process."""
+    configure_private_server()
+    return app
+
+
+def remaining_poll_wait(started):
+    # Only the empty-queue notification hint can wait. Leave time for the
+    # response on the worker's two-second socket even after a slow DB call.
+    return max(0.0, min(0.55, 1.25 - (monotonic() - started)))
 
 
 @app.middleware('http')
@@ -139,6 +154,7 @@ def runtime_lease(account_id,worker_id,body,*,credential_id=None):
 
 
 async def handle(request,account_id,scope,operation):
+    started = monotonic()
     try:
         if not settings.WORKER_GATEWAY_ENABLED:raise Rejected('GATEWAY_DISABLED',503)
         if request.url.hostname not in settings.WORKER_ALLOWED_HOSTS:raise Rejected('HOST_DENIED',400)
@@ -168,9 +184,10 @@ async def handle(request,account_id,scope,operation):
             import asyncio
             with waiting(account_id) as event:
                 result = await run_in_threadpool(database_call, authenticated_operation)
-                if result.get('status') == 'EMPTY' and json_object(payload).get('wait') is True:
+                delay = remaining_poll_wait(started)
+                if delay and result.get('status') == 'EMPTY' and json_object(payload).get('wait') is True:
                     try:
-                        await asyncio.wait_for(event.wait(), timeout=0.55)
+                        await asyncio.wait_for(event.wait(), timeout=delay)
                     except asyncio.TimeoutError:
                         pass
                     else:
@@ -182,6 +199,12 @@ async def handle(request,account_id,scope,operation):
     except ValidationError:return JSONResponse({'error':'COMMAND_NOT_READY'},status_code=409)
     except DatabaseError:return JSONResponse({'error':'STORAGE_UNAVAILABLE'},status_code=503)
     except UnicodeError:return JSONResponse({'error':'INVALID_TARGET'},status_code=400)
+    finally:
+        elapsed = monotonic() - started
+        if elapsed >= 1.5:
+            # A client can disconnect before Uvicorn produces its access log.
+            # Only report server-defined scope and duration, never signed data.
+            logger.warning("Slow gateway request scope=%s duration_ms=%d", scope, round(elapsed * 1000))
 
 
 def setup_https(request):

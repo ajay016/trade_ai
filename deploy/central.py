@@ -20,9 +20,11 @@ def main():
     os.environ["PYTHONPATH"] = str(ROOT / "src")
     if args.service in {"web", "gateway"}:
         web = args.service == "web"
-        command = ["-m", "uvicorn", "config.central_asgi:application" if web else "worker_gateway.api:app",
+        command = ["-m", "uvicorn", "config.central_asgi:application" if web else "worker_gateway.api:private_app",
                    "--host", os.environ.get("TRADEHUM_BIND_HOST", "127.0.0.1"),
                    "--port", "8000" if web else "8001", "--forwarded-allow-ips", "127.0.0.1"]
+        if not web:
+            command.append("--factory")
         if web and os.environ.get("WEB_LOCAL_COMPOSE") == "1":
             # Nginx shares loopback with Uvicorn. Preserve Django's local-only
             # development checks without trusting browser-supplied proxy headers.

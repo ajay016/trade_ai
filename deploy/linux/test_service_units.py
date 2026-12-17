@@ -1,5 +1,7 @@
 import configparser
 import unittest
+from unittest.mock import patch
+import runpy
 from pathlib import Path
 
 
@@ -15,6 +17,18 @@ SERVICES = {
 
 
 class NativeServiceTests(unittest.TestCase):
+    def test_only_dedicated_gateway_uses_connection_reuse_factory(self):
+        launcher = str(UNITS.parent / "central.py")
+        for role, target in (("gateway", "worker_gateway.api:private_app"),
+                             ("web", "config.central_asgi:application")):
+            with (self.subTest(role=role), patch("sys.argv", [launcher, role]),
+                  patch.dict("os.environ", WEB_LOCAL_COMPOSE="0"),
+                  patch("os.chdir"), patch("os.execv") as execute):
+                runpy.run_path(launcher, run_name="__main__")
+                args = execute.call_args.args[1]
+                self.assertIn(target, args)
+                self.assertEqual("--factory" in args, role == "gateway")
+
     def test_installed_unit_names(self):
         self.assertEqual({unit.stem for unit in UNITS.glob("*.service")}, set(SERVICES))
 
