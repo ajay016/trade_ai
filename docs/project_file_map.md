@@ -1,3 +1,8 @@
+## Windows MT5 support files
+
+- `deploy/windows/Repair-MT5Components.ps1` is an operator tool for a stopped terminal after repeated LiveUpdate handoffs. It verifies account-specific profile ownership, nonredirected paths, matching terminal hashes, versioned signed components and copy integrity. It retains the previous download separately and leaves the current updater to the existing worker. No runtime callers, account changes, schema changes or trading rules. `deploy/windows/test_mt5_components.py` covers a foreign profile, unsigned binary, build floor, file conflicts, dry run, real signed copies, preservation and repeated use.
+- `deploy/windows/Update-Worker.ps1` explains the difference between staging and starting the task. `deploy/windows/test_worker_update.py` tests its stage-only message and the separate idle restart. The change affects future kits built by `publish.py`. Existing releases and both dashboards remain unchanged. See [verification](project_commands.md#mt5-support-files-and-worker-staging).
+
 ## Worker 1.7
 
 - `web/operations/terminal_update_recovery.py` recognizes a single stalled updater with a complete private startup and shutdown journal even when the executable copy succeeded. Verify image, process count, launch time and idle state again before stopping that updater. The existing guard still applies to login and activation in the two probes. The cache is preserved. No new callers, screens, background jobs, database migrations or strategy changes.

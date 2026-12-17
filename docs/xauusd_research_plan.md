@@ -3,7 +3,9 @@
 - [x] Confirm the signed 1.6 response, release the temporary retry hold and verify the first restored demo's login, report, no-order reconciliation and start validation with rollback.
 - [x] Isolate the other demo's stalled first LiveUpdate handoff after a cold restart. Add recovery for the exact journal sequence even when no duplicate updater exists.
 - [x] Pass 242 isolated worker and activation tests, 20 native tests and 208 reporting tests. Deploy the checked worker source on Linux and inspect broker snapshot timestamps separately from collection status.
-- [ ] Verify the 1.7 response and both demos' fresh reports and no-order reconciliation. Separate this from signal delivery, listening and broker execution.
+- [x] Verify the running 1.7 response and both demos' initial fresh reports. Confirm Demo 3 reconciliation and rollback-only start validation.
+- [x] Identify the second LiveUpdate stall during Demo 2 activation. Locally verify the isolated signed support file repair and the future staging message.
+- [ ] Confirm repair on the VPS, continued Demo 2 reporting after no-order reconciliation and rollback-only start validation. Signal delivery, listening and broker execution are separate checks.
 
 ## 17 December · Windows worker 1.6
 

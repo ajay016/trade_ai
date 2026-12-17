@@ -1,3 +1,27 @@
+## MT5 support files and worker staging
+
+The staged message means the scheduled task points to the new version for its next start. Let the update command finish. If it also restarts the task, verify the running release in Windows hosting and request a fresh worker check. A full Windows reboot is unnecessary. Check the agent version and digest separately from the account logins and broker reports.
+
+For repeated LiveUpdate handoffs on one stopped private terminal, inspect its journal and confirm which support builds MT5 requested. This maintenance tool is for a reviewed prior interrupted update, a second stalled updater and a healthy reference installation on the same host. Confirm automation is stopped, the account has no exposure, both installations use the same terminal and the reference has the signed MetaEditor and MetaTester files. Use the folder names under the TradeHum terminals directory as the IDs. Never supply a broker login. Run in Administrator Windows PowerShell from the repository root, replacing the values in angle brackets.
+
+```powershell
+$repair = @{ TargetId='<affected folder ID>'; SourceId='<healthy folder ID>'; RequiredBuild=6230 }
+.\deploy\windows\Repair-MT5Components.ps1 @repair
+.\deploy\windows\Repair-MT5Components.ps1 @repair -Apply
+```
+
+The build number above is the minimum reported by the affected VPS journal. For other cases use the number in their journal. The first command inspects. Run the second only after a successful inspection. It copies missing signed support files, rejects differing files and renames the earlier interrupted cache to `liveupdate.reviewed`. The current updater remains subject to the worker's ownership, age, process, journal and idle checks. A review failure requires inspection. Do not erase the archive or force a new attempt. Require fresh successful logins, advancing reports, a successful [no-order check](#worker-17-checks) and another fresh report before treating the account as ready.
+
+For local tests open the repository root in VS Code. Use the web interpreter and set the temporary variable to an existing folder containing genuine signed MT5, MetaEditor and MetaTester executables, with both support builds equal and at least 6230. The tests copy the three binaries into temporary directories. No MT5 session starts. The scheduler test simulates Windows Task Scheduler.
+
+```powershell
+$env:TRADEHUM_TEST_MT5_COMPONENTS = '<local MT5 installation folder>'
+.\web\.venv\Scripts\python.exe -B -m unittest discover -s deploy/windows -p test_mt5_components.py -v
+.\web\.venv\Scripts\python.exe -B -m unittest discover -s deploy/windows -p test_worker_update.py -v
+```
+
+Expect three tests and OK for each command. A skipped signed component test leaves the copy and preservation checks unverified.
+
 ## Worker 1.7 checks
 
 In VS Code open the repository root and run these PowerShell commands on Windows. The template variable is for the disposable cleanup test. Choose a clean local template if the path differs. These use the isolated project test database and local Python interpreters. The native command includes the source and test directories for this shell only.

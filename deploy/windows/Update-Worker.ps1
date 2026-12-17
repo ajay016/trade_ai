@@ -88,7 +88,7 @@ try {
         return
     }
     Set-ScheduledTask -TaskPath '\' -TaskName $name -Action $next | Out-Null
-    Write-Host 'Release staged. It takes effect on the next worker PC restart. Check its reported release in Windows hosting.'
+    Write-Host 'Release staged for the next worker task start. Wait for the update command to finish, then check the running version in Windows hosting. No PC reboot is required.'
 } finally {
     if ($acquired) { $lock.ReleaseMutex() }
     $lock.Dispose()

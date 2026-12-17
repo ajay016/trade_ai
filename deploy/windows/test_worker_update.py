@@ -61,7 +61,8 @@ function Set-ScheduledTask {param($TaskPath,$TaskName,$Action)
 & $env:UPDATE_SCRIPT -ActivateIdle:($env:ACTIVATE -eq 'yes')
 """
         return subprocess.run(['powershell.exe','-NoProfile','-Command',shell],capture_output=True,text=True,
-            timeout=35,env={**os.environ,'DISPOSABLE_ROOT':str(self.root),'ACTION_PATH':str(self.action),
+            timeout=35,env={**{k:v for k,v in os.environ.items() if k.upper()!='PSMODULEPATH'},
+                'DISPOSABLE_ROOT':str(self.root),'ACTION_PATH':str(self.action),
                 'UPDATE_SCRIPT':str(self.script),'INTERRUPT':'yes' if interrupt else 'no',
                 'ACTIVATE':'yes' if activate else 'no','REJECTED':str(int(rejected))})
 
@@ -85,6 +86,9 @@ function Set-ScheduledTask {param($TaskPath,$TaskName,$Action)
         self.assertFalse(self.action.exists())
         result = self.stage()
         self.assertEqual(result.returncode,0,result.stderr)
+        self.assertIn('next worker task start', result.stdout)
+        self.assertIn('No PC reboot is required', result.stdout)
+        self.assertNotIn('Worker task restarted', result.stdout)
         selected = Path(self.action.read_text().strip())
         self.assertEqual(choose(selected,self.root,lambda *_: True),selected)
         self.assertEqual(choose(selected,self.root,lambda *_: False),self.root)
