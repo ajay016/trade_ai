@@ -1,3 +1,9 @@
+## 17 December · Fresh checkout preparation
+
+The owner removed the test trading account and requested deletion of the corresponding test profile on the live site. Verified exact identity, a single owner-simulated sandbox settlement, zero received, no live payments, no shared partner claims and no pending cleanup. Removed that profile and its dependent test data in a transaction. A second session confirmed the email and tester membership were clear, both demo accounts still reported with zero failures, and the accepting host had two occupied slots, zero reservations and eight free. Both Linux exports matched current accounts. Windows cleanup was checked through platform records only.
+
+At 15:40 UTC, all three public offers showed USD 6.00 after discount. The first merchant request failed and subsequent checks succeeded. The production checkout adapter accepted USDT BSC with a USD 4.78 minimum. TRON exceeded USD 6. No payment or email was sent. Use a fresh signup and check the current minimum before paying. Live signed payment and credit remain unverified.
+
 ## 17 December · Owner NOWPayments settings
 
 **Local PC** · Added the [owner check](project_commands.md#nowpayments-production-review) and its operator equivalent. Local mode is sandbox. No secrets changed. The first focused test run reused a blank email across buyers and failed the database uniqueness check. Giving each fixture a unique address fixed it. Ten focused tests then passed, followed by 112 tests in the expanded billing and navigation suite. The local browser run logged expected 400 and 404 responses and two broken pipes, with no failing assertions. Inspected the desktop and phone captures at 1440 and 390 pixels. Eight Python files compiled.
