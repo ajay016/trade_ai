@@ -1,3 +1,21 @@
+## Verify a running worker without starting automation
+
+On Linux open `/opt/tradehum/web` in the owner administrator session. Replace the uppercase identifiers with the enrolled host and the approved configuration for the one intended demo. The first command requests a fresh process inventory. Check the returned time under Windows hosting. The second checks broker state without changing Algo Trading. It records the result and can retire a stale process record after successful reconciliation. Run it on a stopped demo only.
+
+```bash
+cd /opt/tradehum/web
+sudo -u tradehum -- /opt/tradehum/.venv/bin/python manage.py product_host_setup check-worker --owner OWNER --name HOST
+sudo -u tradehum -- /opt/tradehum/.venv/bin/python manage.py product_account_configuration reconcile --owner OWNER --account DEMO_UUID --configuration APPROVED_UUID
+```
+
+In Account configuration the equivalent is **Check recovery — no orders**. Read the result code even if the process exited normally. `ACCOUNT_RECONCILED_START_SEPARATELY` means the check passed and automation is still stopped. `P2_DEMO_TERMINAL_ALGO_TRADING_OFF` identifies the terminal switch. The separate owner action **Prepare MT5 and verify trading access** can restart MT5 and enable that switch. It does not start the signal listener. Do not use **Activate trading** for a read-only check.
+
+For the isolated regression tests, use PowerShell in the repository root with the local test database running. These cover eligibility, entry permissions, message routing, enrollment, recovery and status reporting.
+
+```powershell
+.\web\.venv\Scripts\python.exe -B web/scripts/test_product.py operations.test_account_access_status operations.test_entry_control operations.test_live_signals operations.test_terminal_activation operations.test_enrollment operations.test_activity_clock operations.test_account_auto_recovery portal.test_recovery_feedback --parallel 1 -v 1
+```
+
 ## Full MT5 update handoff
 
 From the repository root, run the isolated local database tests and then the disposable Windows installer checks using the approved build.

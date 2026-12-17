@@ -1,3 +1,7 @@
+## Worker 1.9 verification
+
+The owner process check uses `operations.server_health`. Check timestamps in `reporting.models.BrokerSnapshot` and `CollectionProgress` independently of the last successful login. `operations.account_configuration.reconcile` without activation asks the worker for a no-order check. `trading_app.p2.demo.run_control.recover_verified_broker` checks terminal Algo Trading separately from the broker permissions. The owner preparation button also runs `operations.trading_terminal_probe`. Full activation in `operations.automation._set_automation` connects the reviewed routes after successful reconciliation and requests a runtime start. Only a fresh runtime heartbeat and matching publisher can confirm listening. This verification pass changed no executable code.
+
 ## Managed MT5 full-update handoffs
 
 `terminal_desktop.start` distinguishes the dedicated execution profile from ordinary enrollment. `terminal_update_recovery.guard_managed_start` owns profile and update evidence. Both `enrollment_probe` and `trading_terminal_probe` use it. `remote_agent` reports 1.9. The repair is shared across enrolled machines. Accounts, connection details and owner hosting consume existing results. Private per-build cache folders remain within the account profile and its normal cleanup. No migrations, changes to strategy, new background jobs or new trading grants. Tests in `test_terminal_liveupdate` include cross-account isolation, incomplete downloads, start races and repeat repair refusal.

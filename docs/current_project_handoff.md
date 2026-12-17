@@ -1,3 +1,13 @@
+## 17 December · Worker 1.9 running and verified for observation
+
+**Live server** · The release digest matched at 07:08:29 UTC. A fresh inventory at 07:17:46 reported agent 1.9 and both demo terminals open. By 07:24:04 both had 15 distinct advancing captures since the upgrade, without a gap in covered history or any current collection failures. Demo 2's first capture after the 38-minute interruption covered the earlier interval. Both logins were verified, with broker trading and expert permissions on. Neither account had open positions or pending orders.
+
+The stopped-account reconciliation sent zero orders. Demo 3 passed. Demo 2 returned `P2_DEMO_TERMINAL_ALGO_TRADING_OFF`. Its earlier startup failure is no longer the latest diagnostic. Next check the approved Demo 2 terminal via **Prepare MT5 and verify trading access**, which can change MT5 permissions. Start automation only with explicit intent. The collector heartbeat was fresh and matched both policies. Demo 3 had no assigned route yet. Owner activation normally connects the route and initializes the platform entry setting after successful reconciliation. No active leases, signal receipts or execution were verified. Both accounts remained stopped.
+
+**Local PC** · The first run timed out reaching the isolated local PostgreSQL cluster. The retry with local database access passed all 116 tests. The procedure is at the top of `project_commands.md`.
+
+**Payment + email** · Unchanged.
+
 ## 17 December · Windows worker 1.9 candidate
 
 **Local PC** · Worker 1.8 could repair companion downloads but refused a later full terminal and editor update when the installation had older repair archives. The journal showed an authenticated login, a completed paired download and a clean handoff with no successor. Worker 1.9 uses the exact profile, matching build and two saved paths. A permission restart defers the complete pending download. Recovery after a stall still requires the original isolated, idle updater, matching process time, clean shutdown, expired credentials file and no running terminal. It keeps earlier archives and refuses repeated repair of the same build. The 192 local regression tests passed with a Starlette test-client deprecation warning. All 10 Windows setup tests passed. No service account, login, order or strategy changes.

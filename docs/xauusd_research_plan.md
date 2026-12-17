@@ -1,6 +1,6 @@
 ## 17 December · Full update handoff
 
-The Windows regression and packaging groups passed. Verify running version 1.9 and fresh reports for both demos on the Windows VPS. End-to-end activation and signal reception still require a separate result. No real orders, payments or customer messages were part of this test.
+Worker 1.9 reported running on the Windows VPS. Each demo sent 13 advancing reports by 07:22 UTC with continuous history windows across the earlier interruption. The no-order check passed for Demo 3. Demo 2 reported terminal Algo Trading off despite both broker permissions being on. Verify its permission restart separately. End-to-end automation and signal delivery remain unverified. No orders, payments or customer messages were part of this test.
 
 ## 17 December · Activation acceptance
 
