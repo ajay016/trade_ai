@@ -3,7 +3,7 @@ import json
 from datetime import timedelta
 from functools import wraps
 from django.contrib.auth import authenticate, login, logout
-from django.db import transaction
+from django.db import DatabaseError, connection, transaction
 from django.core.exceptions import ValidationError, ImproperlyConfigured
 from django.http import JsonResponse
 from django.middleware.csrf import get_token
@@ -49,7 +49,15 @@ def account_data(obj):
 
 
 @require_GET
+@never_cache
 def health(request):
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT 1")
+            cursor.fetchone()
+    except DatabaseError:
+        return JsonResponse({"service": "product-platform", "status": "unavailable",
+                             "execution_connected": None}, status=503)
     return JsonResponse({"service": "product-platform", "status": "ok", "execution_connected": None,
         "execution_scope":"Not checked by web health; inspect the account activity endpoint"})
 

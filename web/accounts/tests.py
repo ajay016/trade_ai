@@ -10,6 +10,25 @@ from trading.models import TradingAccount
 User = get_user_model()
 
 
+class HealthTests(TestCase):
+    def test_database_is_required_for_web_health(self):
+        from unittest.mock import patch
+        from django.db import OperationalError
+
+        url = '/api/v1/health/'
+        with patch('accounts.views.connection') as db:
+            db.cursor.side_effect = OperationalError('private connection details')
+            response = self.client.get(url)
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.json()['status'], 'unavailable')
+        self.assertNotIn(b'private connection details', response.content)
+        self.assertIn('no-store', response['Cache-Control'])
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['status'], 'ok')
+        self.assertIsNone(response.json()['execution_connected'])
+
+
 @override_settings(REQUIRE_ROOT_MFA=False)
 @override_settings(REQUIRE_VERIFIED_EMAIL=False)
 class IdentityTests(TestCase):

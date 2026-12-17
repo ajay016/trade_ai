@@ -1,3 +1,25 @@
+## Gateway connection and public page checks
+
+From the project root in PowerShell, run these suites with the local disposable PostgreSQL cluster. The first checks the database budget in three 100-call bursts, signed gateway operations, leases and web health on database failure. The second exercises signed-in account and queue pages. Expect `OK` from each.
+
+```powershell
+.\web\.venv\Scripts\python.exe -B web/scripts/test_product.py worker_gateway accounts.tests accounts.test_web_login operations.test_gateway_tls --parallel 2 -v 1
+.\web\.venv\Scripts\python.exe -B web/scripts/test_product.py portal.test_customer_workspaces portal.test_queue_badges --parallel 1 -v 1
+```
+
+In the Linux console, check real pages as well as the database probe. The operator queries show open sessions without revealing any signed payloads. A database failure should return HTTP 503 on the health endpoint. A successful probe does not verify trading.
+
+```bash
+for path in / /pricing/ /login/ /api/v1/health/
+do
+    curl --max-time 10 -sS -o /dev/null -w "$path %{http_code}\n" "https://tradehum.com$path"
+done
+sudo -u postgres psql -X -d product_platform -c "SELECT application_name, state, count(*), max(now() - state_change) AS oldest FROM pg_stat_activity WHERE usename='tradehum' GROUP BY 1,2 ORDER BY 1,2"
+systemctl is-active tradehum_worker_gateway tradehum_gateway_leases tradehum_web tradehum_signal_collector
+```
+
+Expect HTTP 200 on all four URLs. With one signal gateway and two lease processes, `tradehum_gateway` should use at most 24 concurrent sessions. Recalculate that budget before increasing the process count. Check the owner and customer workspaces, timestamps of broker reports and current lease state after any restart.
+
 ## Verify remote account deletion
 
 Run these checks in PowerShell from the repository root. The first command runs the account, cleanup, host transfer, credential, browser, billing and reporting regressions in disposable PostgreSQL databases. The second checks the merged development Compose configuration.

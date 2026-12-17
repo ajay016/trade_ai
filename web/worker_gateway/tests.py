@@ -18,6 +18,46 @@ from .models import Worker, Credential, Nonce, SecurityEvent
 from .security import issue_key, signature, revoke
 
 
+class GatewayConnectionsTests(TransactionTestCase):
+    def test_bursts_share_bounded_database_sessions_across_request_loops(self):
+        import asyncio
+        from threading import Barrier
+        from django.db import connections
+        from . import api
+
+        def probe(sync=None):
+            with connections['default'].cursor() as cursor:
+                cursor.execute("SELECT pg_backend_pid(), current_setting('application_name'), "
+                               "setting::int FROM pg_settings WHERE name = 'idle_session_timeout'")
+                result = cursor.fetchone()
+                if sync:
+                    sync.wait(timeout=15)
+                return result
+
+        async def burst(fn, count):
+            return await asyncio.gather(*(api.run_database_call(fn) for _ in range(count)))
+
+        size = api.DATABASE_WORKERS
+        self.assertLessEqual(size * 3, 24)
+        with patch.dict(connections.settings['default']), ThreadPoolExecutor(max_workers=size) as pool, \
+                patch.object(api, '_database_threads', pool):
+            api.configure_private_server()
+            try:
+                ready = Barrier(size)
+                initial = asyncio.run(burst(lambda: probe(ready), size))
+                self.assertEqual(len(set(initial)), size)
+                self.assertEqual({r[1:] for r in initial}, {('tradehum_gateway', 60000)})
+                for _ in range(3):
+                    replies = asyncio.run(burst(probe, 100))
+                    self.assertTrue(set(replies).issubset(initial))
+            finally:
+                end = Barrier(size)
+                def close():
+                    connections.close_all()
+                    end.wait(timeout=15)
+                asyncio.run(burst(close, size))
+
+
 @override_settings(WORKER_GATEWAY_ENABLED=True,WORKER_ALLOWED_HOSTS=['testserver'],
                    WORKER_ENCRYPTION_KEY=Fernet.generate_key().decode(),WORKER_ALLOW_LOOPBACK_HTTP=False)
 class GatewayTests(TransactionTestCase):

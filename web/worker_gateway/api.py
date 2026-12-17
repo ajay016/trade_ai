@@ -1,4 +1,7 @@
 """Private FastAPI application. No real broker adapter or order endpoint exists."""
+import asyncio
+from concurrent.futures import ThreadPoolExecutor
+from contextvars import copy_context
 import os
 os.environ.setdefault('DJANGO_SETTINGS_MODULE','config.settings')
 import django
@@ -18,6 +21,13 @@ from .security import verify, Rejected
 
 app=FastAPI(docs_url=None,redoc_url=None,openapi_url=None,redirect_slashes=False)
 logger = logging.getLogger(__name__)
+
+# Django keeps a connection per thread. The general HTTP pool retires idle
+# threads, so their connections can outlive them until cyclic GC. Keep a
+# stable set for database work only, capped at 24 sessions across the three
+# production processes. Long polling waits outside this pool.
+DATABASE_WORKERS = 8
+_database_threads = ThreadPoolExecutor(max_workers=DATABASE_WORKERS, thread_name_prefix='gateway-db')
 
 
 def private_app():
@@ -52,9 +62,19 @@ def database_call(fn,*args):
         close_old_connections()
 
 
+async def run_database_call(fn, *args):
+    return await asyncio.get_running_loop().run_in_executor(
+        _database_threads, copy_context().run, database_call, fn, *args)
+
+
 def configure_private_server():
     """Called only on startup of a dedicated gateway process, before request threads exist."""
-    connections.settings['default'].update(CONN_MAX_AGE=30, CONN_HEALTH_CHECKS=True)
+    config = connections.settings['default']
+    options = dict(config['OPTIONS'])
+    # Age checks only run when a thread takes work. Have PostgreSQL reclaim
+    # inactive gateway sessions independently, including after thread exit.
+    options.update(application_name='tradehum_gateway', options='-c idle_session_timeout=60000')
+    config.update(CONN_MAX_AGE=30, CONN_HEALTH_CHECKS=True, OPTIONS=options)
 
 
 def commands(account_id,worker_id,body):
@@ -181,9 +201,8 @@ async def handle(request,account_id,scope,operation):
             return operation(account_id,worker_id,payload)
         if operation is claim_signal:
             from .signal_wakeup import waiting
-            import asyncio
             with waiting(account_id) as event:
-                result = await run_in_threadpool(database_call, authenticated_operation)
+                result = await run_database_call(authenticated_operation)
                 delay = remaining_poll_wait(started)
                 if delay and result.get('status') == 'EMPTY' and json_object(payload).get('wait') is True:
                     try:
@@ -193,7 +212,7 @@ async def handle(request,account_id,scope,operation):
                     else:
                         result = {'status':'WAKE'}
         else:
-            result=await run_in_threadpool(database_call,authenticated_operation)
+            result=await run_database_call(authenticated_operation)
         return JSONResponse(result,headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'})
     except Rejected as exc:return JSONResponse({'error':exc.code},status_code=exc.status,headers={'Cache-Control':'no-store'})
     except ValidationError:return JSONResponse({'error':'COMMAND_NOT_READY'},status_code=409)
@@ -242,7 +261,7 @@ async def poll_setup(request:Request):
         data = json_object(bytes(body))
         if set(data) != {'device_secret'}:
             raise Rejected('INVALID_DEVICE_REQUEST', 400)
-        return await run_in_threadpool(database_call, claim_pairing, data['device_secret'])
+        return await run_database_call(claim_pairing, data['device_secret'])
     except Rejected as error:
         return JSONResponse({'error':error.code}, status_code=error.status)
     except DatabaseError:
@@ -280,7 +299,7 @@ async def _worker_archive(request, digest, authorize):
             raise Rejected('RELEASE_CHANGED',409)
         return path
     try:
-        path = await run_in_threadpool(database_call, authorized_file)
+        path = await run_database_call(authorized_file)
     except Rejected as error:
         return JSONResponse({'error':error.code},status_code=error.status)
     except ValidationError:
@@ -305,7 +324,7 @@ async def enroll_remote(host_id:UUID, request:Request):
         data = json_object(bytes(raw))
         if set(data) != {'token'}:
             raise Rejected('INVALID_INVITATION',400)
-        return await run_in_threadpool(database_call,enroll_host,host_id,data['token'])
+        return await run_database_call(enroll_host,host_id,data['token'])
     except Rejected as error:
         return JSONResponse({'error':error.code},status_code=error.status)
 

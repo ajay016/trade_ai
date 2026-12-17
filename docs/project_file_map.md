@@ -1,3 +1,9 @@
+## Gateway database connections and availability
+
+`web/worker_gateway/api.py` routes signed requests, polling, enrollment, installer authorization and pairing checks through eight dedicated database threads per process. Keep long polling outside those threads. The main gateway and the two lease processes use the same startup configuration. Active connections are reused for up to 30 seconds. A 60-second PostgreSQL idle timeout applies only to connections opened by those gateways. There are no database migrations or changes to order logic, user data, or worker packages.
+
+`web/accounts/views.py::health` checks the application database before returning success. The health endpoint reports 503 if the database is unavailable. Public pricing and account pages require the same database. `web/worker_gateway/tests.py` verifies the backend count and session settings. `web/accounts/tests.py` covers HTTP 503, recovery and avoiding disclosure of connection errors.
+
 ## Remote account removal inspection
 
 `web/trading/account_removal.py::_erase_records` removes a locked registration and queues cleanup for the central exports and each private terminal. The queued owner and customer requests and direct removals share this path. `web/operations/models.py` and migration `0047_account_manifest_cleanup` store the central job independently of an account or slot. `web/operations/manifest_cleanup.py` checks file ownership and removes the normal and rotated exports created by `account_configuration.py`, `approval_renewal.py` and `credential_rollover.py` after commit. The existing capacity sweep retries failed or interrupted jobs. Local `compose.yaml` and `deploy/Dockerfile` share the export directory between services without granting access to the native Windows credentials.
