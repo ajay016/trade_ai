@@ -1,5 +1,7 @@
 ## 18 December · Public link previews
 
+Production static collection serves `web/staticfiles/portal/public/tradehum-share.jpg` at [the public image URL](https://tradehum.com/static/portal/public/tradehum-share.jpg). Only the source JPEG belongs in Git.
+
 `web/billing/catalogue.py` supplies public preview URLs and home and pricing metadata. `web/billing/website_policies.py` supplies page-specific titles and summaries. `web/portal/views.py` and the pricing view accept HEAD requests. `web/portal/templates/portal/public_base.html` renders the tags for home, pricing and policy templates. `web/scripts/render_share_card.py` uses the original `tradehum-logo.svg` to build `web/portal/static/portal/public/tradehum-share.jpg`. Regression coverage lives in `web/portal/test_home.py`.
 
 ## 18 December · Selected package, current access and receipts

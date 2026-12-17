@@ -1,5 +1,7 @@
 ## 18 December · Public link previews
 
+**Production check** · Run `curl -fsS https://tradehum.com/ | grep -E 'og:image|twitter:card'` on Linux to see the absolute image URL and card type. Run `curl -fsS https://tradehum.com/static/portal/public/tradehum-share.jpg | sha256sum` to compare the published image with the release. The initial JPEG digest is `9cc91a76fb8e36ce62e78f58ef0d944258e3cf01960dd5abbb1948f62ee747fb`. Use the [OpenGraph preview](https://www.opengraph.xyz/url/https%3A%2F%2Ftradehum.com%2F) to inspect the rendered card. The server's direct GitHub SSH pull failed during this rollout. Verify with `git ls-remote origin refs/heads/main` from the production checkout before relying on unattended pulls.
+
 In VS Code open `trade_ai`, select `web\.venv\Scripts\python.exe` and run these commands from the project root in PowerShell. The first rebuilds the 1200 × 630 JPEG offline using Playwright Chromium. Skip it unless the logo or artwork changes. The second checks public page metadata, image discovery, query removal and existing catalogue behaviour in the isolated test database.
 
 ```powershell

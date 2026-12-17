@@ -1,6 +1,10 @@
 ## 18 December · Public link previews
 
-The homepage, pricing and published information pages share a 1200 × 630 JPEG built from the existing logo. Their HTML includes page-specific Open Graph and X metadata with absolute URLs and no query parameters. Login has no preview image. All 16 targeted home and public catalogue tests passed locally, including HTTPS, HEAD and static image discovery. See `project_commands.md` for the checks. Production static collection, deployment and external preview verification remain open.
+The homepage, pricing and published information pages share a 1200 × 630 JPEG built from the existing logo. Their HTML includes page-specific Open Graph and X metadata with absolute URLs and no query parameters. Login has no preview image. All 16 targeted home and public catalogue tests passed locally, including HTTPS, HEAD and static image discovery. See `project_commands.md` for the checks.
+
+**Live server** · Pushed `5556c36` to GitHub and fast-forwarded production using a verified single-commit Git bundle after GitHub refused the server's SSH authentication. Direct server pulls over SSH remain unresolved. No key or persistent Git settings changed. Django checks passed, static collection copied one file and the web and five Celery services restarted. All ten TradeHum services were running and HTTPS health returned 200. The trading gateway and signal services stayed up.
+
+**External verification** · The homepage and image returned HTTP 200 with Facebook, WhatsApp, LinkedIn, Telegram and X crawler identifiers. The live JPEG matched the original. [OpenGraph](https://www.opengraph.xyz/url/https%3A%2F%2Ftradehum.com%2F) displayed the logo and title in its Facebook and WhatsApp previews. Zero errors and one optional marketing suggestion. No actual posts or messages were sent.
 
 ## 18 December · Subscription visibility after hosted checkout
 

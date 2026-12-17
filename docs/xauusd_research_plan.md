@@ -1,6 +1,6 @@
 ## 18 December · Public link previews
 
-Public website presentation only. The chart behind the logo is decorative. No research data, trading rules or order handling changed.
+Public website presentation only. The chart behind the logo is decorative. Production preview delivery was verified. No research data, trading rules or order handling changed.
 
 ## 18 December · Subscription status
 
