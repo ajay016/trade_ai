@@ -1,3 +1,7 @@
+## 17 December · Gateway database recovery
+
+Production release `a456b6f` bounds database sessions across the three Linux gateway processes and checks database access in the health probe. Deployment checks covered public pages, session counts, fresh reports and both demo leases. The incident and verification limits are recorded in the handoff. No strategy, execution policy or research input changed.
+
 ## 17 December · After demo removal
 
 Release `7f8ee82` is active on the Linux VPS. The isolated rollback, deletion and Celery recovery checks passed. All 187 selected tests passed across the suite and separate disposable Windows MT5 run. The next normal deletion can be verified using the queue and inventory checks in `project_commands.md`.
