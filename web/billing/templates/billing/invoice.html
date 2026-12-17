@@ -2,6 +2,7 @@
 {% block billing_header %}<nav class="invoice-back" aria-label="Billing"><a href="{{ billing_summary.url }}">← Billing &amp; invoices</a></nav>{% endblock %}
 {% block billing_body %}
 <article class="invoice-paper" aria-label="Invoice details">
+  {% include 'billing/payment_watch.html' with watched=invoice status=watch_status %}
   <header class="invoice-mast">
     <div class="invoice-brand">TradeHum</div><span class="bill-status" data-tone="{{ state_key }}">{{ state_label }}</span>
     <h1>Invoice</h1><p class="bill-reference">{{ invoice.pk }}</p>

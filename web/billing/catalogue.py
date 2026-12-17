@@ -14,7 +14,7 @@ from accounts.views import session_denial
 from trading.models import TradingAccount
 from .commercial import choose_plan, request_paid_access, request_renewal_invoice, trial_available
 from .models import BillingPolicy, PackageVersion, SalesEnquiry, Subscription
-from .presentation import first_payment_invoice
+from .presentation import current_receipt, first_payment_invoice, payment_progress
 from .portal import access
 from .public_offers import align_terms
 from .transitions import request_change
@@ -57,7 +57,8 @@ def first_invoice_context(sub):
     if not invoice:
         return {}
     package = invoice.billed_package or sub.package
-    return {'initial_checkout':invoice, 'initial_package_key':package.catalogue_key or package.pk}
+    return {'initial_checkout':invoice, 'initial_package_key':package.catalogue_key or package.pk,
+            'initial_name':package.name, 'initial_status':payment_progress(invoice)}
 
 
 def public_context(request):
@@ -153,7 +154,8 @@ def _offers(request):
     if request.method == 'POST':
         subscriptions = subscriptions.select_for_update(of=('self',))
     sub = subscriptions.filter(owner=request.user).first()
-    active_package_key = sub.active_catalogue_key() if sub else None
+    active = sub.active_package() if sub else None
+    active_package_key = (active.catalogue_key or active.pk) if active else None
     current_count = TradingAccount.objects.filter(owner=request.user).count()
     suggested = current_count + 1 if request.GET.get('upgrade') else 1
     data = request.POST if request.method == 'POST' else request.GET
@@ -243,8 +245,18 @@ def _offers(request):
                         form.add_error(None, ' '.join(exc.messages) if isinstance(exc, ValidationError) else str(exc))
     trial_label = trial_unavailable_reason(request.user, sub, policy)
     profit_offer = next((offer for offer, _ in choices if offer.billing_type == 'profit_share'), None)
-    return render(request, 'billing/offers.html', {'title':'Choose a package', 'form':form,
-                  'active_package_key': active_package_key, **first_invoice_context(sub), 'align':align_terms(profit_offer) if profit_offer else None,
+    selection = first_invoice_context(sub)
+    coverage = {}
+    if active and not preview:
+        from .customer_access import trading_access
+        from django.utils.dateparse import parse_datetime
+        access_state = trading_access(request.user, sub)
+        until = access_state.get('access_until')
+        coverage = {'current_plan': active, 'current_receipt':current_receipt(sub, active),
+                    'plan_slots':access_state['slots'], 'plan_active':access_state['state'] == 'paid',
+                    'plan_until':parse_datetime(until) if until else None}
+    return render(request, 'billing/offers.html', {'title':'Packages' if coverage or selection else 'Choose a package', 'form':form,
+                  'active_package_key': active_package_key, **coverage, **selection, 'align':align_terms(profit_offer) if profit_offer else None,
                   'monthly_choices':[(offer, total) for offer, total in choices if offer.billing_type == 'monthly'],
                   'count':form.cleaned_data.get('accounts'), 'sub':sub, 'preview':preview,
                   'trial_account_limit':policy.trial_account_limit, 'trial_description':policy.trial_description,

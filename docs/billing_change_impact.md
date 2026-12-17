@@ -1,3 +1,9 @@
+## 18 December · Delayed receipt and open subscription tabs
+
+A selected first package follows its outstanding invoice, including a replacement after withdrawal. Current access follows `Subscription.active_package()`, including prepaid boundaries. Package cards disable the relevant action. Subscription shows the last applicable receipt separately from the next price. Customer and owner detail share the display. Five customer screens read the same scoped progress endpoint through `payment_watch.js` (Packages, Subscription, package change, invoice and existing checkout). The payment result uses its own read-only view. Hidden pages pause checks and recheck on return.
+
+The existing `changes` job checks up to six uncredited production NOWPayments references with a signed event in the last day and no check in the past 30 seconds. It skips paid invoices, reviews, sandbox and unidentified attempts. The adapter reads the provider receipt with a short timeout. The existing order, amount, currency, network, time and credit checks still apply. A newer verification wins under the existing locks. No browser action or return URL can grant access by reporting a status. See [tests and rollout](project_commands.md).
+
 ## Standalone checkout and receipts
 
 - Two existing views consume the same invoice summary. Customer package selection, renewal, upgrade and invoice payment lead to checkout. The provider return and status refresh show the verified result. The customer and authorized owner see the same invoice with role-specific navigation. No other customer may read it.

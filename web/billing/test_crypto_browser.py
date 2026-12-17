@@ -21,6 +21,84 @@ class CryptoBrowserTests(StaticLiveServerTestCase):
         super().setUp()
         self.enterContext(patch('billing.nowpayments.merchant_currencies', return_value={'usdttrc20'}))
 
+    def test_changed_first_package_updates_open_tabs_after_confirmation(self):
+        from datetime import timedelta
+        from decimal import Decimal
+        from django.utils import timezone
+        from .crypto import verify_payment
+        from .models import CryptoCheckout
+        from .transitions import request_change
+
+        user = get_user_model().objects.create_user('payer', 'customer@example.test')
+        offer = dict(mode='fixed', price=12, discount_percent=Decimal('50'), discount_reason='christmas',
+                     discount_end=(timezone.now()+timedelta(days=1)).date())
+        duo = PackageVersion.objects.create(name='Duo', bundle_size=2, **offer)
+        solo = PackageVersion.objects.create(name='Solo', bundle_size=1, **offer)
+        sub = choose_plan(user, duo.pk)
+        bill = request_change(user, sub.pk, solo.pk).invoice
+        item = CryptoCheckout.objects.create(invoice=bill, amount=bill.amount, currency='USD',
+            environment='production', state='ready', pay_currency='usdtbsc', provider_invoice_id='201')
+        receipt = dict(invoice_id='201', payment_id='301', order_id=str(item.pk), price_amount=str(bill.amount),
+            price_currency='usd', pay_amount='6.17436987', actually_paid='0', pay_currency='usdtbsc',
+            payment_status='expired')
+        with patch('billing.nowpayments.api', return_value=receipt):
+            verify_payment(item.pk, '301', event_digest='1'*64)
+        self.client.force_login(user)
+        folder = Path(__file__).resolve().parents[2] / 'data/product_platform/browser/package-status'
+        folder.mkdir(parents=True, exist_ok=True)
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            offers, subscription, checkout, invoice, change, result = pages = [browser.new_page() for _ in range(6)]
+            errors = []
+            for page in pages:
+                page.on('pageerror', lambda error: errors.append(str(error)))
+                page.context.add_cookies([{'name':'sessionid', 'value':self.client.cookies['sessionid'].value,
+                                           'url':self.live_server_url}])
+            checkout.goto(self.live_server_url + f'/billing/invoices/{bill.pk}/crypto/')
+            expect(checkout.get_by_text('Payment attempt expired', exact=True).first).to_be_visible()
+            result.goto(self.live_server_url + f'/billing/invoices/{bill.pk}/result/')
+            expect(result.get_by_role('heading', name='Payment attempt expired')).to_be_visible()
+            receipt.update(payment_id='302', payment_status='waiting')
+            with patch('billing.nowpayments.api', return_value=receipt):
+                self.db(lambda: verify_payment(item.pk, '302', event_digest='2'*64))
+            offers.goto(self.live_server_url + '/billing/offers/')
+            subscription.goto(self.live_server_url + '/billing/')
+            invoice.goto(self.live_server_url + f'/billing/invoices/{bill.pk}/')
+            change.goto(self.live_server_url + f'/billing/subscriptions/{sub.pk}/change/')
+            expect(change.locator('#package-change')).to_contain_text('Awaiting transfer')
+            expect(change.locator('#package-change')).not_to_contain_text('Pay package change')
+            expect(offers.locator('.offers-hero h1')).to_have_text('Solo')
+            expect(offers.locator('.offers-hero')).to_contain_text('Awaiting transfer')
+            expect(offers.get_by_role('button', name='Selected package')).to_be_disabled()
+            expect(subscription.locator('#billing-plan-name')).to_have_text('Solo')
+            expect(subscription.locator('.package-overview')).to_contain_text('Selected package')
+            offers.screenshot(path=str(folder / 'selected.png'))
+
+            receipt.update(payment_status='finished', actually_paid='6.17436987')
+            with patch('billing.nowpayments.api', return_value=receipt):
+                self.db(lambda: verify_payment(item.pk, '302'))
+            result.evaluate('document.dispatchEvent(new Event("visibilitychange"))')
+            expect(result.get_by_role('heading', name='Payment successful')).to_be_visible()
+            expect(offers.get_by_role('button', name='Current package')).to_be_disabled(timeout=20000)
+            expect(offers.locator('.offers-hero h1')).to_have_text('Solo')
+            expect(offers.locator('.offers-hero')).to_contain_text('Active')
+            expect(offers.locator('.offers-hero')).to_contain_text('Paid USD 6.00')
+            expect(offers.get_by_text('View payment status')).to_have_count(0)
+            expect(subscription.locator('.package-overview')).to_contain_text('Paid USD 6.00', timeout=20000)
+            expect(subscription.locator('.package-overview')).to_contain_text('Renewal price · USD 12.00')
+            expect(checkout.get_by_role('heading', name='Payment successful')).to_be_visible(timeout=20000)
+            expect(invoice.locator('.invoice-mast .bill-status')).to_have_text('Paid', timeout=20000)
+            expect(change.locator('#package-change h2')).to_have_text('Current package · Solo', timeout=20000)
+            for page, name in ((offers, 'packages'), (subscription, 'subscription')):
+                for width in (1440, 390):
+                    page.set_viewport_size({'width':width, 'height':850})
+                    self.assertTrue(page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
+                    page.screenshot(path=str(folder / f'{name}-{width}.png'), animations='disabled')
+            offers.set_viewport_size({'width':1440, 'height':940})
+            offers.locator('.package-cards').screenshot(path=str(folder / 'cards.png'), animations='disabled')
+            self.assertEqual(errors, [])
+            browser.close()
+
     def test_standalone_discounted_checkout_and_return_states(self):
         from datetime import timedelta
         from decimal import Decimal

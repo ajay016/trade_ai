@@ -6,6 +6,7 @@
 {% block document %}
 {% include 'billing/checkout_partner_dialog.html' %}
 <article id="crypto-checkout" class="payment-document" aria-labelledby="checkout-title">
+  {% include 'billing/payment_watch.html' with watched=invoice status=watch_status %}
   <div class="checkout-heading">
     {% include 'billing/payment_banner.html' %}
   </div>
@@ -39,6 +40,9 @@
 {% elif checkout %}{% if stale_quote_message %}<p class="notice" role="status">{{ stale_quote_message }}</p>{% elif not gateway_available %}<p class="notice">Online payment is currently unavailable. If you already sent funds, keep your payment reference and check the status below.</p>{% else %}<p class="notice" role="status">{{ checkout.explanation|default:'Checkout is being prepared. Check again shortly.' }}</p>{% endif %}
 {% if checkout.environment == 'sandbox' and not sandbox_checkout and not invoice.test_settlement %}<p class="notice">This checkout was created in the sandbox.</p>{% endif %}
 {% if legacy_checkout %}<p>Contact billing with your invoice reference to reconcile this older checkout before sending funds.</p>{% elif selected_network %}<p>Payment method <strong>{{ selected_network }}</strong></p>{% endif %}
+{% if not request.user.is_superuser and not stale_quote_message and gateway_available and not legacy_checkout %}
+<p>Already sent funds? This page updates automatically. Wait for confirmation before sending another payment.</p>
+{% endif %}
 {% if gateway_available and checkout.url and can_open_provider and not legacy_checkout and not stale_quote_message %}<a class="button primary" data-partner-payment="{{ request.path }}" href="{{ checkout.url }}" rel="noreferrer noopener" target="_blank">Open secure crypto checkout ↗</a>{% endif %}
 <form method="post" data-inline-check data-check-fragment="#crypto-checkout">{% csrf_token %}<input type="hidden" name="action" value="check">
 {% if request.user.is_superuser %}<label>Provider payment reference (optional)<input name="payment_id" maxlength="80"><small>Use the payment ID from the payment provider dashboard to recover a missing notification.</small></label>{% endif %}

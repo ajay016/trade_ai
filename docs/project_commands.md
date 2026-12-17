@@ -1,3 +1,23 @@
+## 18 December · Recognising a paid subscription
+
+**Local PC** · Open `trade_ai` in VS Code and select `web\.venv\Scripts\python.exe` under **Python › Select Interpreter**. Keep `web/.env` on sandbox. From the project root in a PowerShell terminal, use `docker compose up -d web nginx` for the local preview. Sign in as a test customer, select a package and leave [Packages](http://127.0.0.1:8000/billing/offers/) and [Subscription](http://127.0.0.1:8000/billing/) open. Use the sandbox tester controls for an eligible unpaid invoice. Check the selected card while waiting, then look for a disabled **Current package**, the package name, access dates and receipt. Compare the receipt amount with the renewal price. No live funds or environment changes are needed for the automated checks.
+
+With the local test PostgreSQL cluster and Playwright Chromium available, run the following from that same folder.
+
+```powershell
+.\web\.venv\Scripts\python.exe -B web/scripts/test_product.py billing.test_billing_navigation billing.test_prepaid_cycles billing.test_payment_providers billing.test_background billing.test_upgrades --parallel 1 -v 1
+.\web\.venv\Scripts\python.exe -B web/scripts/test_product.py billing.test_nowpayments billing.test_commercial_browser --parallel 1 -v 1
+.\web\.venv\Scripts\python.exe -B web/scripts/test_product.py billing.test_crypto_browser --parallel 1 -v 1
+.\web\.venv\Scripts\python.exe -B web/scripts/test_product.py billing.test_crypto_browser.CryptoBrowserTests.test_changed_first_package_updates_open_tabs_after_confirmation billing.test_billing_navigation billing.test_prepaid_cycles --parallel 1 -v 1
+.\web\.venv\Scripts\python.exe -B web/scripts/test_product.py undefined --parallel 1 -v 1
+```
+
+The first checks access, prepaid switches, payment adapters, jobs and upgrades. The second checks receipt validation, privacy and commercial browser journeys. The third covers checkout, results and open tabs. The fourth repeats the package transition with navigation and prepaid tests. The last checks that refreshing an open tab preserves the hosted return and rechecks the mobile, desktop and multi-tab flows. Expect `OK` from each disposable test database. Browser captures go to `data/product_platform/browser/package-status/`.
+
+**Live server** · After authorised deployment publish the updated static files and restart the web service and the billing process that runs `changes`. No schema migration or new secrets. In an existing payment use **View payment status → Check payment status** if the dashboard lags. If the invoice is paid but a tab still shows another state, check the deployed `payment_watch.js`, the signed-in session and the invoice progress request. Compare the same invoice across [Packages](https://tradehum.com/billing/offers/) and [Subscription](https://tradehum.com/billing/).
+
+**Payment + email** · An expired transfer attempt can coexist with a later payment on one invoice. Never send another payment just to refresh the display. If no signed reference arrived, check provider notification delivery and the invoice reference before reviewing the receipt. In billing job output, `receipts_checked` counts rechecks and `receipts_deferred` identifies verification errors. Neither proves settlement. Email settings are unchanged.
+
 ## Standalone checkout and receipts
 
 The local sandbox checkout shows **View invoice** on narrow screens. Expand it for the full summary or use **Print invoice** directly. For a package change compare the remaining charge less the credit with the total due. **Back to invoice** opens the detailed calculation. The checkout button stays disabled until you select a method. A minimum error preserves your choice only while the method remains available.

@@ -164,8 +164,9 @@ class NowPaymentsAdapter:
         data=api('POST','/invoice',payload,environment=item.environment)
         return identifier(data.get('id')),str(data.get('invoice_url',''))
 
-    def fetch_receipt(self,item,payment_id):
-        data=api('GET','/payment/'+identifier(payment_id),environment=item.environment)
+    def fetch_receipt(self,item,payment_id,*,timeout=None):
+        options = {'timeout': timeout} if timeout is not None else {}
+        data=api('GET','/payment/'+identifier(payment_id),environment=item.environment,**options)
         # Translate into the common receipt contract; do not expose arbitrary
         # provider fields or merchant secrets to billing persistence.
         fields=('payment_id','invoice_id','order_id','payment_status','price_amount',

@@ -1,3 +1,10 @@
+## 18 December · Selected package, current access and receipts
+
+- `web/billing/models.py` owns effective package selection. `catalogue.py`, `presentation.py` and `portal.py` supply the package name, invoice state, current receipt and renewal price to Packages, Subscription and shared owner customer details.
+- Under `web/billing/templates/billing/`, `offers.html`, `offer_cards.html`, `festival_card.html`, `panel_monthly_action.html`, `profit_action.html`, `customer.html`, `customer_identity.html`, `receipt_label.html` and `change.html` present the selection and billing status. `invoice.html`, `crypto.html`, `payment_invoice.html`, `payment_result.html` and `payment_watch.html` keep invoices and checkout aligned. Styles and scripts live in `web/billing/static/billing/{offer_palette.css,payment_watch.js,payment_result.js}`.
+- `web/config/urls.py` maps the customer-only invoice progress GET to `billing/crypto_views.py`. The existing finance job in `billing/jobs.py` uses `crypto.py` and `nowpayments.py` to reconcile recent authenticated pending receipts. Existing eligible invoices can settle on the next successful check. No migration, automatic replacement invoice or change to prices.
+- Regression coverage in `web/billing/test_crypto_browser.py` and `test_nowpayments.py` plus the navigation, prepaid, commercial, provider, upgrade and background suites. See [billing impact](billing_change_impact.md) and [test and rollout instructions](project_commands.md).
+
 ## Customer checkout and receipts
 
 `web/billing/static/billing/payment_checkout.js` handles the mobile invoice disclosure and keeps the submit button in sync with the selected network. `payment-marks/` contains local network icons and a USDT badge. The selector in `crypto.html` and server validation in `crypto_views.payment` apply to the same checkout form. The compact upgrade view in `payment_invoice.html` reads the saved invoice terms. Full timing and previous credit details remain in `upgrade_breakdown.html` on the ordinary invoice.

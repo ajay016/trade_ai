@@ -185,6 +185,11 @@ class Subscription(models.Model):
 
     def active_catalogue_key(self, at=None):
         """Paid coverage follows the package family even after a catalogue revision."""
+        package = self.active_package(at)
+        return (package.catalogue_key or package.pk) if package else None
+
+    def active_package(self, at=None):
+        """Use the same effective package for the heading and the disabled card."""
         now = at or timezone.now()
         package = self.package
         if package.billing_type == 'monthly':
@@ -202,7 +207,7 @@ class Subscription(models.Model):
                 return None
         elif not self.profit_started_at or self.profit_started_at > now or self.cancelled_at:
             return None
-        return package.catalogue_key or package.pk
+        return package
 
     payment_hold = models.BooleanField(default=False)
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)

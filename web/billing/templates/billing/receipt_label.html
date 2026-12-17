@@ -1,0 +1,1 @@
+{% load presentation %}{% if current_receipt.promotion_covered %}Invoice covered{% else %}{% if current_receipt.test_settlement %}Test credit{% else %}Paid{% endif %} {{ current_receipt.currency }} {{ current_receipt.amount|money }}{% endif %}

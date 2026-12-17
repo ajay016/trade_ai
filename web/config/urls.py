@@ -31,6 +31,7 @@ urlpatterns = [
     path('payments/nowpayments/ipn/', crypto_views.ipn, name='nowpayments-ipn'),
     path('billing/invoices/<uuid:invoice_id>/crypto/', crypto_views.payment, name='invoice-checkout'),
     path('billing/invoices/<uuid:invoice_id>/result/', crypto_views.payment_result, name='invoice-result'),
+    path('billing/invoices/<uuid:invoice_id>/progress/', crypto_views.payment_progress_view, name='invoice-progress'),
     path("", include("portal.urls")),
     path("api/v1/payments/", payment_views.workspace),
     path("api/v1/payments/claims/", payment_views.claims),

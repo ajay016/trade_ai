@@ -49,6 +49,46 @@ def statements(now, limit):
     return result
 
 
+def recheck_receipts(now, limit):
+    """Recheck known references when a final callback is delayed or lost."""
+    from time import monotonic
+    from django.conf import settings
+    from django.core.exceptions import ValidationError
+    from django.db.models import Exists, OuterRef
+    from .crypto import verify_payment
+    from .gateway_models import CryptoEvent, CryptoPayment
+
+    result = {'receipts_checked': 0, 'receipts_deferred': 0}
+    if not settings.NOWPAYMENTS_ENABLED or settings.NOWPAYMENTS_ENVIRONMENT != 'production':
+        return result
+    # Only references previously authenticated by a signed notification. Never
+    # create a checkout or probe a payment ID supplied by the browser.
+    notified = CryptoEvent.objects.filter(
+        payment_id=OuterRef('pk'), checkout_id=OuterRef('checkout_id'),
+        provider='nowpayments', environment='production', received_at__gte=now-timedelta(days=1))
+    pending = CryptoPayment.objects.filter(
+        Exists(notified), provider='nowpayments', environment='production',
+        checkout__provider='nowpayments', checkout__environment='production',
+        checkout__state__in=('pending', 'ready'), credited=False,
+        checkout__invoice__paid_at=None, checkout__invoice__review_required=False,
+        provider_status__in=('waiting', *CryptoPayment.IN_FLIGHT),
+        verified_at__lt=now-timedelta(seconds=30),
+    ).order_by('verified_at', 'pk')
+    # The finance queue also handles renewals. Keep the pass bounded and do
+    # network I/O outside database transactions, even when a provider is slow.
+    deadline = monotonic() + 6
+    for payment in pending[:min(limit, 6)]:
+        if monotonic() >= deadline:
+            break
+        try:
+            verify_payment(payment.checkout_id, payment.payment_id, background=True)
+        except ValidationError:
+            result['receipts_deferred'] += 1
+        else:
+            result['receipts_checked'] += 1
+    return result
+
+
 def changes(now, limit):
     result = dict(errors=0, failures=[])
     from .models import PackageChange
@@ -64,6 +104,7 @@ def changes(now, limit):
         except Exception as exc:
             result['errors']+=1
             result['failures'].append({'change':change_id,'step':'package_change','error_type':type(exc).__name__})
+    result.update(recheck_receipts(now, limit))
     return result
 
 

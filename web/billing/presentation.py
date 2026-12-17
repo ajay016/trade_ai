@@ -159,6 +159,26 @@ def first_payment_invoice(sub):
     return with_payment_deadline(rows.select_related('billed_package')).order_by('period_start', 'pk').first()
 
 
+def current_receipt(sub, package):
+    """Keep the last applicable invoice separate from the next renewal quote."""
+    if not package:
+        return None
+    return sub.invoices.filter(
+        billed_package=package, kind__in=('monthly', 'joining', 'package_change'),
+        paid_at__isnull=False, review_required=False, period_start__lte=timezone.now(),
+    ).exclude(crypto_checkout__state='review').order_by('-paid_at', '-pk').first()
+
+
+def payment_progress(invoice):
+    if invoice.withdrawn:
+        return 'Withdrawn'
+    if invoice.review_required:
+        return 'Under review'
+    if invoice.paid_at:
+        return 'Paid'
+    return checkout_status(invoice) or 'Awaiting payment'
+
+
 def subscription_display(sub, access, invoice):
     # The trading access gate uses expired for both a lapsed term and an unactivated purchase.
     awaiting = bool(invoice and not sub.trial_start and access['state'] == 'expired' and not access.get('reason'))
@@ -242,6 +262,8 @@ def billing_summary(owner, *, viewer=None, at=None):
         route = 'billing-invoice' if admin else 'invoice-checkout'
         result.update(pay_url=reverse(route, args=[first.pk]), action='Review bill' if admin else 'Pay now')
     progress = checkout_status(first) if first else None
+    result['watch_invoice'] = first
+    result['watch_status'] = payment_progress(first) if first else None
     result['track_checkout'] = bool(progress and not sub.payment_hold)
     result['checkout_review'] = bool(first and first.checkout_state == 'review' and not sub.payment_hold)
     if result['track_checkout']:

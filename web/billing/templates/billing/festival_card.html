@@ -2,7 +2,7 @@
   {% include price.scene %}
   <div class="th-card__top">
     <p class="th-eyebrow">{% if kind == 'profit' %}Profit sharing{% else %}Monthly package{% endif %}</p>
-    {% if active_package_key == price.package.catalogue_key|default:price.package.pk %}<span class="th-status">Your package</span>{% endif %}
+    {% if active_package_key == price.package.catalogue_key|default:price.package.pk %}<span class="th-status">Your package</span>{% elif initial_checkout and not public_catalogue and initial_package_key == price.package.catalogue_key|default:price.package.pk %}<span class="th-status">Selected</span>{% endif %}
   </div>
   <h3 class="th-name">{{ price.package.name }}</h3>
   <div class="th-deal" data-occasion="{{ price.discount.event }}">

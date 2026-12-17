@@ -12,7 +12,7 @@ from .portal import access, response
 from .payment_providers import get_provider
 from . import crypto
 from .nowpayments import PAYMENT_METHODS, PaymentMethodRequired, PaymentMethodsUnavailable, enabled_networks
-from .presentation import can_open_hosted_checkout, invoice_state, with_payment_deadline
+from .presentation import can_open_hosted_checkout, invoice_state, payment_progress, with_payment_deadline
 
 
 @never_cache
@@ -44,6 +44,18 @@ def _invoice_details(invoice):
 
 @never_cache
 @require_http_methods(['GET'])
+def payment_progress_view(request, invoice_id):
+    """A browser refresh observes recorded state only. No provider calls or writes."""
+    denied = access(request)
+    if denied:
+        return denied
+    owned = Invoice.objects.filter(subscription__owner=request.user)
+    invoice = get_object_or_404(with_payment_deadline(owned), pk=invoice_id)
+    return JsonResponse({'status': payment_progress(invoice)})
+
+
+@never_cache
+@require_http_methods(['GET'])
 def payment_result(request, invoice_id):
     cancelled = request.GET.get('cancelled') == '1'
     denied = access(request)
@@ -70,7 +82,8 @@ def payment(request, invoice_id):
     # Older hosted invoices retain the checkout URL supplied at creation.
     if request.method == 'GET' and (
             request.headers.get('Sec-Fetch-Site') == 'cross-site'
-            or request.session.get('hosted_checkout_invoice') == str(invoice_id)):
+            or (request.headers.get('X-Billing-Refresh') != '1' and
+                request.session.get('hosted_checkout_invoice') == str(invoice_id))):
         return redirect('invoice-result', invoice_id)
     denied=access(request)
     if denied:
@@ -181,7 +194,8 @@ def payment(request, invoice_id):
         'stale_quote_message':('The upgrade period ended. Contact billing with this invoice reference if you sent funds.'
                                if expired_upgrade else crypto.STALE_CHECKOUT if stale_quote else ''),
         'offer_manual_payment':bool(error and available and not item),
-        'checkout':item,'contact_email':WebsiteOperator.objects.filter(pk=1).values_list('email', flat=True).first(),
+        'checkout':item, 'watch_status': payment_progress(invoice),
+        'contact_email':WebsiteOperator.objects.filter(pk=1).values_list('email', flat=True).first(),
         'gateway_available':available, 'can_open_provider':can_open_hosted_checkout(invoice),
         'sandbox_checkout':available and environment == 'sandbox',
         'state_key':state, 'state_label':label, 'error':error},notice,

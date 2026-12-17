@@ -243,7 +243,8 @@ def customer(request, customer_id=None):
     denied=access(request,customer_id is not None)
     if denied:return denied
     owner=get_object_or_404(get_user_model(),public_id=customer_id) if customer_id else request.user
-    if request.method == 'GET' and customer_id is None:
+    # A refresh of another open tab must leave the hosted return for the user.
+    if request.method == 'GET' and customer_id is None and request.headers.get('X-Billing-Refresh') != '1':
         returning_invoice = request.session.pop('hosted_checkout_invoice', None)
         if returning_invoice and Invoice.objects.filter(pk=returning_invoice, subscription__owner=owner).exists():
             return redirect('invoice-result', returning_invoice)
@@ -346,7 +347,7 @@ def customer(request, customer_id=None):
     for event in events:
         event.caption = event.action.replace('_', ' ').capitalize()
     from .customer_access import trading_access
-    from .presentation import first_payment_invoice, subscription_display
+    from .presentation import current_receipt, first_payment_invoice, subscription_display
     access_state = trading_access(owner, sub) if sub else None
     summary = billing_summary(owner,viewer=request.user)
     initial_invoice = first_payment_invoice(sub)
@@ -375,6 +376,7 @@ def customer(request, customer_id=None):
     trial_request = trial_requests().filter(owner=owner).first()
     return response(request,'billing/customer.html',{'trial_request':trial_request, 'title':'Customer billing' if customer_id else 'My billing',
         'billing_summary':summary, 'is_billing_overview':True, **display,
+        'current_receipt':current_receipt(sub, sub.active_package()) if sub else None,
         'initial_invoice':initial_invoice, 'can_open_first_payment':before_paid_access and not initial_invoice and not sub.payment_hold,
         'billing_owner':owner,'selected_customer':owner if customer_id else None,'events':events,'event_pages':event_pages,
         'free_accounts':TradingAccount.objects.filter(owner=owner,environment='live') if summary.get('complimentary') and owner==request.user else (),
@@ -393,7 +395,7 @@ def invoice_detail(request, invoice_id):
     if denied:return denied
     permitted=Invoice.objects.select_related('subscription__owner','subscription__package')
     if not request.user.is_superuser:permitted=permitted.filter(subscription__owner=request.user)
-    from .presentation import checkout_status, invoice_state, billing_summary, confirmed_receipts, with_payment_deadline
+    from .presentation import checkout_status, invoice_state, billing_summary, confirmed_receipts, with_payment_deadline, payment_progress
     invoice=get_object_or_404(with_payment_deadline(permitted),pk=invoice_id)
     invoice.track_checkout = bool(checkout_status(invoice))
     invoice.remaining=payment_balance(invoice)
@@ -406,6 +408,7 @@ def invoice_detail(request, invoice_id):
     positions = statement_positions(request, daily) if daily else {}
     return render(request,'billing/invoice.html',dict(title='Invoice',invoice=invoice,is_invoice_document=True,
         remaining=invoice.remaining, credited_amount=invoice.amount-invoice.remaining, state_key=state,state_label=label,
+        watch_status=payment_progress(invoice),
         deadline=invoice.deadline,
         daily=daily, **positions,
         billing_summary=billing_summary(invoice.subscription.owner,viewer=request.user),

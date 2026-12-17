@@ -73,7 +73,7 @@
         </div>
       {% endif %}
       {% if daily %}<p>Platform share of {{ daily.rate|floatformat:"-2" }}% on {{ daily.currency }} {{ daily.net|money }} net profit.</p><a href="{% url 'billing-invoice' invoice.pk %}#invoice-trades">View trade breakdown →</a>{% endif %}
-      {% if invoice.kind == 'package_change' and invoice.package_change.explanation %}<p>{{ invoice.package_change.explanation }}</p>{% endif %}
+      {% if invoice.kind == 'package_change' and invoice.package_change.explanation %}{% if invoice.paid_at or not invoice.checkout_state %}<p>{{ invoice.package_change.explanation }}</p>{% endif %}{% endif %}
     </div>
   {% endif %}
   {% if invoice.withdrawn %}

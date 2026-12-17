@@ -1,0 +1,5 @@
+{% load static %}
+{% if watched and not request.user.is_superuser and not watched.paid_at and not watched.review_required %}
+  <span hidden data-bill-watch="{% url 'invoice-progress' watched.pk %}" data-status="{{ status }}" data-result="{% url 'invoice-result' watched.pk %}"></span>
+  <script defer src="{% static 'billing/payment_watch.js' %}"></script>
+{% endif %}

@@ -55,6 +55,54 @@ class CryptoTests(TestCase):
             self.assertEqual(checkout(self.user,self.invoice.pk).pk,item.pk);call.assert_not_called()
         self.assertEqual(item.amount,100)
 
+    def test_recorded_progress_is_private_and_read_only(self):
+        item = self.create()
+        self.verify(item, payment_status='waiting', actually_paid='0')
+        url = reverse('invoice-progress', args=[self.invoice.pk])
+        with patch('billing.nowpayments.api') as api:
+            self.client.force_login(self.other)
+            self.assertEqual(self.client.get(url).status_code, 404)
+            self.client.force_login(self.user)
+            response = self.client.get(url)
+            self.assertEqual(response.json(), {'status':'Awaiting transfer'})
+            self.assertIn('no-store', response['Cache-Control'])
+            api.assert_not_called()
+
+    def test_missing_final_callback_reconciled_once(self):
+        from .jobs import changes
+        item = self.create()
+        self.verify(item, payment_status='confirming', actually_paid='100.123456')
+        now = timezone.now() + timedelta(minutes=1)
+        with patch('billing.nowpayments.api', return_value=self.receipt(item)) as api:
+            self.assertEqual(changes(now, 100)['receipts_checked'], 1)
+            self.assertEqual(changes(now + timedelta(minutes=1), 100)['receipts_checked'], 0)
+            api.assert_called_once_with('GET', '/payment/101', environment='production', timeout=3)
+        self.invoice.refresh_from_db()
+        self.assertIsNotNone(self.invoice.paid_at)
+        self.assertEqual(CryptoPayment.objects.filter(checkout=item, credited=True).count(), 1)
+
+    def test_recheck_requires_signed_reference_and_full_payment(self):
+        from .jobs import recheck_receipts
+        item = self.create()
+        with patch('billing.nowpayments.api', return_value=self.receipt(item, payment_status='waiting')):
+            verify_payment(item.pk, '101')
+        now = timezone.now() + timedelta(minutes=1)
+        with patch('billing.nowpayments.api') as api:
+            self.assertEqual(recheck_receipts(now, 10)['receipts_checked'], 0)
+            api.assert_not_called()
+        self.verify(item, payment_status='waiting', actually_paid='0')
+        with self.settings(NOWPAYMENTS_ENVIRONMENT='sandbox'), patch('billing.nowpayments.api') as api:
+            recheck_receipts(now, 10)
+            api.assert_not_called()
+        with patch('billing.nowpayments.api', side_effect=ValidationError('unavailable')):
+            self.assertEqual(recheck_receipts(now, 10)['receipts_deferred'], 1)
+        with patch('billing.nowpayments.api', return_value=self.receipt(item, actually_paid='1')):
+            self.assertEqual(recheck_receipts(now, 10)['receipts_checked'], 1)
+        self.invoice.refresh_from_db()
+        item.refresh_from_db()
+        self.assertIsNone(self.invoice.paid_at)
+        self.assertEqual(item.state, 'review')
+
     @override_settings(CAPACITY_HOSTLESS_FIXTURE=False)
     def test_can_pay_with_no_windows_hosts_and_add_account_waits(self):
         from operations.models import CapacityNotice, WindowsSeat
@@ -98,6 +146,8 @@ class CryptoTests(TestCase):
         checkout_url = f'/billing/invoices/{self.invoice.pk}/crypto/'
         handoff = self.client.post(checkout_url, {'action':'pay'})
         self.assertEqual(handoff.url, 'https://nowpayments.io/payment/?iid=1001')
+        for page in (checkout_url, '/billing/'):
+            self.assertEqual(self.client.get(page, HTTP_X_BILLING_REFRESH='1').status_code, 200)
         self.assertRedirects(self.client.get('/billing/'), f'/billing/invoices/{self.invoice.pk}/result/')
         self.assertEqual(self.client.get('/billing/').status_code, 200)
 

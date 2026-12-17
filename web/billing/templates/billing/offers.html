@@ -1,14 +1,41 @@
-{% extends 'billing/shell.html' %}{% load static %}
-{% block page_styles %}{{ block.super }}<link rel="stylesheet" href="{% static 'portal/partner_notice.css' %}"><link rel="stylesheet" href="{% static 'billing/offer_palette.css' %}?v=5"><link rel="stylesheet" href="{% static 'billing/profit_offer.css' %}?v=9"><link rel="stylesheet" href="{% static 'billing/seasonal_cards.css' %}?v=4">{% endblock %}
+{% extends 'billing/shell.html' %}{% load static presentation %}
+{% block page_styles %}{{ block.super }}<link rel="stylesheet" href="{% static 'portal/partner_notice.css' %}"><link rel="stylesheet" href="{% static 'billing/offer_palette.css' %}?v=6"><link rel="stylesheet" href="{% static 'billing/profit_offer.css' %}?v=9"><link rel="stylesheet" href="{% static 'billing/seasonal_cards.css' %}?v=4">{% endblock %}
 {% block title %}Packages · TradeHum{% endblock %}
 {% block billing_header %}
 <header class="offers-hero">
+  {% if current_plan %}
+  <div>
+    <p class="offers-kicker">Current package <span class="plan-pill{% if not plan_active %} pending{% endif %}">{% if plan_active %}Active{% else %}Review billing{% endif %}</span></p>
+    <h1>{{ current_plan.name }}</h1>
+    <p class="offers-intro">{{ current_plan.get_billing_type_display }} · {{ plan_slots }} trading account{{ plan_slots|pluralize }}{% if plan_until %} · Access through {{ plan_until|utcstamp }} UTC{% endif %}</p>
+  </div>
+  <nav aria-label="Current subscription">
+    {% if current_receipt %}<a href="{% url 'billing-invoice' current_receipt.pk %}">{% include 'billing/receipt_label.html' %} · View receipt</a>{% endif %}
+    <a href="/billing/">My billing <span aria-hidden="true">↗</span></a>
+  </nav>
+  {% elif initial_checkout and not preview %}
+  <div>
+    <p class="offers-kicker">Selected package <span class="plan-pill pending">{{ initial_status }}</span></p>
+    <h1>{{ initial_name }}</h1>
+    <p class="offers-intro">This package starts after payment confirmation. If you already sent funds, check the status before paying again.</p>
+  </div>
+  <nav aria-label="Selected package">
+    <a href="{% url 'invoice-checkout' initial_checkout.pk %}">{% if initial_checkout.checkout_state %}View payment status{% else %}Continue to payment{% endif %}</a>
+    <a href="/billing/">My billing <span aria-hidden="true">↗</span></a>
+  </nav>
+  {% else %}
   <div><p class="offers-kicker">Subscription</p><h1>Choose a package</h1>
     <p class="offers-intro">Compare pricing and trading account limits for your workspace.</p></div>
   {% if preview %}<nav aria-label="Billing navigation"><a href="/packages/">Manage packages</a><a href="/users/">Customers</a><a href="/billing/processing/">Billing processing</a></nav>{% else %}<a href="/billing/">My billing <span aria-hidden="true">↗</span></a>{% endif %}
+  {% endif %}
 </header>
 {% endblock %}
 {% block billing_body %}
+{% if initial_checkout %}
+  {% include 'billing/payment_watch.html' with watched=initial_checkout status=initial_status %}
+{% elif panel_billing.watch_invoice.checkout_state %}
+  {% include 'billing/payment_watch.html' with watched=panel_billing.watch_invoice status=panel_billing.watch_status %}
+{% endif %}
 {% include 'billing/partner_notice.html' %}
 {% if request.GET.access == 'required' %}<p class="notice" role="alert">Choose a package or renew your subscription before managing trading accounts.</p>{% endif %}
 {% if preview %}<p class="notice">Customer preview · Purchases are disabled here.</p>{% endif %}

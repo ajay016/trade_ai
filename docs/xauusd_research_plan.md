@@ -1,3 +1,7 @@
+## 18 December · Subscription status
+
+The current work covers customer billing visibility and reconciliation of delayed payment confirmations. The first real receipt was checked through the customer UI. The new behaviour still needs deployment verification. No changes to XAUUSD research, trading policy, signals or execution.
+
 ## 17 December · Checkout and receipt presentation
 
 Compact checkout uses the workspace colors, an expandable phone invoice and an explicit network selection. Provider verification, trading and account allocation rules remain unchanged. A disconnected host still needs to acknowledge terminal cleanup before a sandbox profile reset can finish.

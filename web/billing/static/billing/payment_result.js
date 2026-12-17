@@ -31,6 +31,9 @@
       schedule();
     }
   }
-  document.addEventListener('visibilitychange', schedule);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && region.querySelector('[data-watch="yes"], [data-tone="error"]')) refresh();
+    else schedule();
+  });
   schedule();
 })();

@@ -14,7 +14,9 @@
 {% for offer,total in monthly_choices %}{% package_price offer offer.card_slots False offer.card_at as price %}
 {% if price.discount %}{% include 'billing/festival_card.html' with kind='monthly' quoted_invoice=offer.existing_quote action_template='billing/panel_monthly_action.html' %}{% else %}
 <article class="package-card package-monthly{% if preferred_offer == offer.pk|stringformat:'s' %} highlighted{% endif %}">
-<header class="rate-head"><span class="rate-kind">{% if sub.package_id == offer.pk and sub.paid_through %}Your monthly package{% else %}Monthly package{% endif %}</span><h2 class="rate-name">{{ offer.name }}</h2></header>
+<header class="rate-head"><span class="rate-kind">{% if active_package_key == offer.catalogue_key|default:offer.pk %}Your monthly package{% else %}Monthly package{% endif %}</span><h2 class="rate-name">{{ offer.name }}</h2></header>
+{% if active_package_key == offer.catalogue_key|default:offer.pk and current_receipt %}<strong class="plan-paid">{% include 'billing/receipt_label.html' %}</strong>{% endif %}
+{% if current_plan.pk == offer.pk and offer.same_allowance and not sub.cancelled_at %}<span class="plan-renewal">Renewal price</span>{% endif %}
 {% include 'billing/package_price.html' with quote=price only %}
 <dl class="rate-facts"><div><dt>{% if offer.mode == 'bundle' %}Accounts per bundle{% else %}Trading accounts{% endif %}</dt><dd>{% if offer.mode == 'fixed' %}Up to {{ offer.bundle_size }}{% elif offer.mode == 'bundle' %}{{ offer.bundle_size }}{% else %}Billed individually{% endif %}</dd></div></dl>
 {% include 'billing/card_copy.html' with description=offer.description only %}

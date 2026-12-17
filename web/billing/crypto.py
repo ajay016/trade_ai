@@ -105,13 +105,17 @@ def checkout(actor, invoice_id, *, network=''):
     return reusable_checkout(locked, invoice)
 
 
-def verify_payment(checkout_id, payment_id, *, event_digest=None):
+def verify_payment(checkout_id, payment_id, *, event_digest=None, background=False):
     from .commercial import payment_balance
     from .services import settle_verified_invoice
     item=CryptoCheckout.objects.select_related('invoice').get(pk=checkout_id)
     adapter=get_provider(item.provider)
     payment_id=adapter.identifier(payment_id)
-    data=adapter.fetch_receipt(item,payment_id)
+    started = timezone.now() if background else None
+    if background and item.provider == 'nowpayments':
+        data = adapter.fetch_receipt(item, payment_id, timeout=3)
+    else:
+        data=adapter.fetch_receipt(item,payment_id)
     provider_invoice=adapter.identifier(data.get('invoice_id'))
     if (adapter.identifier(data.get('payment_id')) != payment_id or str(data.get('order_id')) != str(item.pk) or
             (item.provider_invoice_id and provider_invoice != item.provider_invoice_id) or
@@ -137,6 +141,11 @@ def verify_payment(checkout_id, payment_id, *, event_digest=None):
             raise ValidationError('Conflicting provider invoice.')
         payment=CryptoPayment.objects.filter(provider=item.provider,environment=item.environment,payment_id=payment_id).first()
         if payment and payment.checkout_id!=item.pk:raise ValidationError('This receipt is already assigned elsewhere.')
+        # A webhook or a manual check may have overtaken the background GET.
+        if background and (not payment or payment.credited or payment.verified_at >= started or
+                           item.state not in ('pending', 'ready') or invoice.paid_at or
+                           invoice.review_required or invoice.withdrawn):
+            return item
         if not payment:payment=CryptoPayment(checkout=item,provider=item.provider,environment=item.environment,payment_id=payment_id)
         if not payment.credited:
             payment.provider_status=status;payment.verified_at=now
