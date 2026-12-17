@@ -192,11 +192,66 @@ def _support_download(path, cache, at, build, now):
     return found == wanted
 
 
-def guard_managed_start(path, *, now=None):
+def _full_download(path, cache, before, now):
+    """Bind a terminal + editor update to the last running installation and one build."""
+    prefix = re.escape(f"'{cache}{os.sep}".casefold())
+    saved = {}
+    for _, row, stamp in reversed(_journal(path, now)):
+        if stamp is None or stamp >= before:
+            continue
+        fields = row.casefold().split('\t')
+        if len(fields) != 5:
+            continue
+        source, text = fields[3], fields[4].strip()
+        if source == 'terminal' and 'launched with' in text:
+            break
+        if source != 'liveupdate':
+            continue
+        if text == 'downloaded successfully':
+            if fields[1] == '0' and set(saved) == {'mt5clw64', 'mt5clwide64'} and len(set(saved.values())) == 1:
+                return saved['mt5clw64']
+            return None
+        if text.endswith("' saved"):
+            match = re.fullmatch(prefix + r"(mt5clw64|mt5clwide64)\.([1-9][0-9]{0,5})' saved", text)
+            if fields[1] != '0' or not match or match[1] in saved:
+                return None
+            saved[match[1]] = match[2]
+    return None
+
+
+def _verify_cache(profile, path):
+    from operations.terminal_profile import _verify_origin, _check_entry
+    if not profile.is_absolute() or '..' in profile.parts or profile.drive.startswith('\\'):
+        raise ValueError('Invalid roaming folder')
+    cache = profile / 'liveupdate'
+    for folder in (*reversed(cache.parents), cache):
+        _check_entry(folder.lstat(), directory=True)
+    if not _verify_origin(profile, path.parent):
+        raise ValueError('Unconfirmed updater ownership')
+
+
+def _defer_permission_update(path, profile, build, images):
+    """Keep an unattended updater out of the encrypted permission restart."""
+    from operations.terminal_profile import _check_entry
+    _verify_cache(profile, path)
+    cache = profile / 'liveupdate'
+    for program in ('mt5clw64', 'mt5clwide64'):
+        item = (cache / f'{program}.{build}').lstat()
+        _check_entry(item, directory=False)
+        if item.st_nlink != 1 or not 0 < item.st_size <= 256 * 1024 * 1024:
+            raise ValueError('Invalid update payload')
+    # Never overwrite evidence, unpack a vendor payload or edit update settings.
+    target = profile / f'liveupdate.deferred.{build}'
+    if os.path.lexists(target) or images().intersection({path, cache/'terminal64.exe'}):
+        raise ValueError('Pending update requires review')
+    cache.rename(target)
+
+
+def guard_managed_start(path, *, now=None, permission_restart=False):
     """Avoid stacking another updater on a stopped account's locked cache."""
     from operations.terminal_desktop import name_for
     from operations.mt5_components import plan_for
-    from operations.terminal_profile import profile_path, _verify_origin, _check_entry
+    from operations.terminal_profile import profile_path, _check_entry
     from reporting.mt5_source import terminal_paths, CaptureError
 
     def images():
@@ -214,26 +269,34 @@ def guard_managed_start(path, *, now=None):
         running = images()
         if path in running:
             raise ValueError('PORTABLE_START_NOT_CONFIRMED')
-        if updater not in running:
-            plan_for(path).install(path)
-            return
-        if not profile.is_absolute() or '..' in profile.parts or profile.drive.startswith('\\'):
-            raise ValueError('Invalid roaming folder')
-        for folder in reversed(updater.parents):
-            _check_entry(folder.lstat(), directory=True)
-        _check_entry(updater.lstat(), directory=False)
-        if updater.stat().st_nlink != 1 or not _verify_origin(profile, path.parent):
-            raise ValueError('Unconfirmed updater ownership')
         now = now or datetime.now()
+        if updater not in running:
+            plan = plan_for(path)
+            if permission_restart and plan.build and os.path.lexists(cache):
+                build = _full_download(path, cache, now, now)
+                if build:
+                    _defer_permission_update(path, profile, build, images)
+            plan.install(path)
+            return
+        _verify_cache(profile, path)
+        _check_entry(updater.lstat(), directory=False)
+        if updater.stat().st_nlink != 1:
+            raise ValueError('Unconfirmed updater ownership')
         evidence = _abandoned_handoff(path, updater, now)
         if not evidence:
             raise ValueError('Unconfirmed updater handoff')
         plan = plan_for(path)
-        # A pre-upgrade host may have already quarantined the first download.
-        # One additional repair requires both the full single-updater proof
-        # and a matching signed replacement for the missing components.
+        # A complete vendor update is distinct from a missing companion pair.
+        # Allow one stalled handoff per build, with the original time-bound
+        # process proof and both installed companion files already verified.
+        build = (_full_download(path, cache, evidence, now)
+                 if isinstance(evidence, datetime) and plan.build and not plan.missing else None)
         saved = profile / 'liveupdate.interrupted'
-        if os.path.lexists(saved):
+        if build:
+            saved = profile / f'liveupdate.stalled.{build}'
+            if os.path.lexists(saved):
+                raise ValueError('Repeated stalled update')
+        elif os.path.lexists(saved):
             _check_entry(saved.lstat(), directory=True)
             saved = profile / 'liveupdate.reviewed'
             if (os.path.lexists(saved) or not isinstance(evidence, datetime) or len(plan.missing) != 2

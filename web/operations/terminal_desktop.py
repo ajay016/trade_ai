@@ -98,7 +98,8 @@ def start(args):
     path = Path(args[0])
     if name_for(path):
         from operations.terminal_update_recovery import guard_managed_start
-        guard_managed_start(path)
+        guard_managed_start(path, permission_restart=any(
+            str(arg).startswith('/profile:SignalDesk-Execution-') for arg in args[1:]))
     name = join(path, create=True)
     if not name:
         startup = subprocess.STARTUPINFO()

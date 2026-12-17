@@ -1,3 +1,7 @@
+## 17 December · Full update handoff
+
+The Windows regression and packaging groups passed. Verify running version 1.9 and fresh reports for both demos on the Windows VPS. End-to-end activation and signal reception still require a separate result. No real orders, payments or customer messages were part of this test.
+
 ## 17 December · Activation acceptance
 
 The demo permission restart revealed an MT5 LiveUpdate handoff failure and an independent HTTP timeout. The 13 portal checks passed. Verify the separate Windows fix against advancing reports and a new permission check before claiming trading readiness. No research or trading rules changed.

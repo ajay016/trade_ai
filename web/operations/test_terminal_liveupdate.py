@@ -92,6 +92,64 @@ class ManagedStartTests(TestCase):
         for name in support.PRODUCTS:
             self.assertEqual((self.path.parent / name).read_bytes(), name.encode())
 
+    def complete_download(self):
+        self.support_files()
+        support.plan_for(self.path).install(self.path)
+        self.saved.mkdir()
+        (self.profile / 'liveupdate.reviewed').mkdir()
+        rows = ['MH\t0\t04:50:40.784\tLiveUpdate\tdownloaded successfully']
+        for i, program in enumerate(('mt5clw64', 'mt5clwide64')):
+            payload = self.updater.parent / f'{program}.6410'
+            payload.write_bytes(b'download')
+            rows.append(f"JS\t0\t04:50:40.79{i}\tLiveUpdate\t'{payload}' saved")
+        return rows
+
+    def test_full_download_stalled_after_previous_companion_repairs(self):
+        self.write(*self.complete_download(), *self.first_handoff())
+        self.scan.side_effect = [([str(self.updater)], True), ([], True)]
+        recovery.guard_managed_start(self.path, now=self.now)
+        self.stop.assert_called_once_with(self.path, self.updater, started=datetime(2026,12,17,5,4,37,996000))
+        self.assertTrue((self.profile/'liveupdate.stalled.6410'/'mt5clw64.6410').is_file())
+        for name in ('liveupdate.interrupted','liveupdate.reviewed'):
+            self.assertTrue((self.profile/name).is_dir())
+        self.assertTrue(self.path.exists())
+
+    def test_no_repeat_or_partial_full_download_recovery(self):
+        rows = self.complete_download()
+        for bad in (rows[:2], rows[1:], [*rows[:2], rows[-1].replace('6410', '6400')],
+                    [*rows[:2],rows[-1].replace('liveupdate','peer')],
+                    [*rows, 'FR\t0\t05:02:12.000\tTerminal\tlaunched with other.ini']):
+            self.write(*bad, *self.first_handoff())
+            self.blocked()
+        self.write(*rows, *self.first_handoff())
+        (self.profile/'liveupdate.stalled.6410').mkdir()
+        self.blocked()
+        self.stop.assert_not_called()
+
+    def test_permission_restart_defers_complete_download_only_before_launch(self):
+        self.write(*self.complete_download())
+        self.scan.return_value = ([], True)
+        recovery.guard_managed_start(self.path, now=self.now)
+        self.assertTrue(self.updater.exists())
+        self.scan.side_effect = [([], True), ([str(self.updater)], True)]
+        with self.assertRaisesRegex(ValueError, 'PORTABLE_START_NOT_CONFIRMED'):
+            recovery.guard_managed_start(self.path, now=self.now, permission_restart=True)
+        self.assertTrue(self.updater.exists())
+        self.scan.side_effect = None
+        recovery.guard_managed_start(self.path, now=self.now, permission_restart=True)
+        self.assertFalse(self.updater.parent.exists())
+        self.assertEqual((self.profile/'liveupdate.deferred.6410'/'mt5clw64.6410').read_bytes(),b'download')
+        self.stop.assert_not_called()
+
+    def test_permission_restart_never_moves_another_installations_cache(self):
+        self.write(*self.complete_download())
+        self.scan.return_value = ([], True)
+        (self.profile/'origin.txt').write_text('another installation',encoding='utf-16')
+        with self.assertRaisesRegex(ValueError, 'PORTABLE_START_NOT_CONFIRMED'):
+            recovery.guard_managed_start(self.path, now=self.now, permission_restart=True)
+        self.assertTrue(self.updater.exists())
+        self.stop.assert_not_called()
+
     def test_repair_stopped_only_and_leave_other_accounts_alone(self):
         self.support_files()
         self.scan.return_value = ([str(self.path)], True)

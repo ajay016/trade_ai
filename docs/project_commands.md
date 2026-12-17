@@ -1,3 +1,15 @@
+## Full MT5 update handoff
+
+From the repository root, run the isolated local database tests and then the disposable Windows installer checks using the approved build.
+
+```powershell
+.\web\.venv\Scripts\python.exe -B web/scripts/test_product.py operations.test_terminal_liveupdate operations.test_terminal_update_recovery operations.test_terminal_profile operations.test_startup_handoff operations.test_terminal_activation operations.test_remote_hosts operations.test_worker_release operations.test_account_configuration operations.test_runtime_controls reporting.test_broker_import reporting.test_collection reporting.test_fleet_collection --parallel 1 -v 1
+$env:TRADEHUM_TEST_WORKER_RELEASE=(Resolve-Path 'data\product_platform\windows-release-19\8d5bceadaff98b382d79e68cc0fb2e75a8a8b710a1160d2686ec1b6dd90b1251.zip').Path
+.\web\.venv\Scripts\python.exe -B -m unittest discover -s deploy/windows -p 'test_worker*.py' -v
+```
+
+Expect OK for 192 tests and 10 installer tests. In Windows hosting verify the running release and recent heartbeat. In Accounts check a new MT5 login, at least two advancing broker reports, and a separate activation result. A stalled updater can only be recovered after five minutes of inactivity evidence and a scheduled check. An existing archive for the same build requires review. Preserve the MT5 journal, prior repair folders and staged download for maintenance. Do not disable updates or close unrelated terminals.
+
 ## Activation response checks
 
 Open the repository in VS Code with the web virtual environment selected. With the isolated test database running, use PowerShell.

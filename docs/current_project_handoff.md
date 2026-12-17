@@ -1,3 +1,11 @@
+## 17 December · Windows worker 1.9 candidate
+
+**Local PC** · Worker 1.8 could repair companion downloads but refused a later full terminal and editor update when the installation had older repair archives. The journal showed an authenticated login, a completed paired download and a clean handoff with no successor. Worker 1.9 uses the exact profile, matching build and two saved paths. A permission restart defers the complete pending download. Recovery after a stall still requires the original isolated, idle updater, matching process time, clean shutdown, expired credentials file and no running terminal. It keeps earlier archives and refuses repeated repair of the same build. The 192 local regression tests passed with a Starlette test-client deprecation warning. All 10 Windows setup tests passed. No service account, login, order or strategy changes.
+
+**Live server** · The Linux web fix is active. The public JavaScript digest matched the collected file, health returned 200 and Nginx validated the two scoped routes. Before installing the Windows change the worker still reported 1.8, one demo had stale reports and neither was running automation. Recheck the running digest, login, continuous report coverage, then authorized activation. A published release alone proves none of those results.
+
+**Payment + email** · Unchanged.
+
 ## 17 December · Activation response and MT5 restart
 
 **Live server** · Nginx returned 504 at 06:32:06 UTC on a demo activation. Reconciliation recorded the failed startup at 06:32:09 with zero orders. MT5's own journal showed a successful login, download of build 6410 and handoff to LiveUpdate on the permission restart. Task Manager showed the updater and no replacement for that account. A previous caught-up report was stale. Check the most recent snapshot time separately.

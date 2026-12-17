@@ -1,3 +1,7 @@
+## Managed MT5 full-update handoffs
+
+`terminal_desktop.start` distinguishes the dedicated execution profile from ordinary enrollment. `terminal_update_recovery.guard_managed_start` owns profile and update evidence. Both `enrollment_probe` and `trading_terminal_probe` use it. `remote_agent` reports 1.9. The repair is shared across enrolled machines. Accounts, connection details and owner hosting consume existing results. Private per-build cache folders remain within the account profile and its normal cleanup. No migrations, changes to strategy, new background jobs or new trading grants. Tests in `test_terminal_liveupdate` include cross-account isolation, incomplete downloads, start races and repeat repair refusal.
+
 ## Activation response
 
 `web/portal/views.py` scopes the current MT5 check to visible accounts. `account_setup.js` handles the account automation endpoint and reads activity on Accounts and connection details. The registration and setup templates share the asset version. Local Nginx and the production MT5 snippet give configuration and activation time for the existing checks. No order, billing, job or schema changes. Regression coverage lives in `portal.test_browser` and `portal.test_recovery_feedback`.
