@@ -1,3 +1,16 @@
+## P1 local playbook screen
+
+VS Code PowerShell, trade_ai root, existing venv active. No MT5 login or environment changes. Already run; reruns optional and read-only.
+
+```powershell
+python -m unittest discover -s tests -p "test_playbook_screen.py" -v
+python -m unittest discover -s tests -p "test_decision_episode*.py"
+python -m trading_app.services.playbook_screen
+python -m trading_app.services.playbook_screen --video
+```
+
+Expect OK for the two test groups. The first study checks two PDF rules with/without activity; the second checks only the video sequence. Append `--json` to either study for period, side, regime and example levels. No files created by the screen. Both expect 87,377 development checkpoints. STOP_VARIANT and INSUFFICIENT are research decisions, not software failures. Missing protocol/data means check the workspace and existing archive; hash mismatch means stop and verify provenance, never substitute sealed data. See [results](p1_playbook_screen.md).
+
 ## 18 December · Public link previews
 
 **Production check** · Run `curl -fsS https://tradehum.com/ | grep -E 'og:image|twitter:card'` on Linux to see the absolute image URL and card type. Run `curl -fsS https://tradehum.com/static/portal/public/tradehum-share.jpg | sha256sum` to compare the published image with the release. The initial JPEG digest is `9cc91a76fb8e36ce62e78f58ef0d944258e3cf01960dd5abbb1948f62ee747fb`. Use the [OpenGraph preview](https://www.opengraph.xyz/url/https%3A%2F%2Ftradehum.com%2F) to inspect the rendered card. The server's direct GitHub SSH pull failed during this rollout. Verify with `git ls-remote origin refs/heads/main` from the production checkout before relying on unattended pulls.

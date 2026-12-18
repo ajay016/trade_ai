@@ -1,3 +1,7 @@
+## P1 local playbook screen
+
+Separate development study, no replacement of frozen protocols. [Evidence and exact rules](p1_playbook_screen.md). Library review, four PDF configurations, one distinct video configuration and first-touch diagnostic complete. Zero passed. Stop the two price-only variants and park the three sparse ones. One bounded follow-up remains: predefine TRAP breakout/retest versus breakout alone, same 60-minute gate; end this branch on failure or insufficient sample. Replication and realistic simulation conditional, no ML or execution approved.
+
 ## 18 December · Public link previews
 
 Public website presentation only. The chart behind the logo is decorative. Production preview delivery was verified. No research data, trading rules or order handling changed.

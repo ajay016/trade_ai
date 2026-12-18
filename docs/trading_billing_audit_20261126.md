@@ -1,3 +1,7 @@
+## P1 offline playbook observations
+
+[Research only](p1_playbook_screen.md). One offline CLI caller of the reference-level rules, zero execution or billing call sites, zero customer/owner screens or background jobs affected. No production changes or live acceptance applicable. Synthetic tests and both historical screens run; no fills calculated.
+
 ## 17 December · Trading settings transfer
 
 Three callers share the offline broker validation rules, the original upload, the operator transfer and copying an explicit scope to another worker. Reviewed Terminal provisioning and Telegram connection, with no new customer screen. The transfer is limited to owner-reviewed broker settings and the five source fields. It preserves server scope, does not import account approvals, and refuses mismatched destination files or policies. The deployment check reports AI differences without authorizing execution. Tests cover idempotence, rejection, rollback and scope. Broker reports, signal delivery and a live order are separate evidence.

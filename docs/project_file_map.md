@@ -1,3 +1,9 @@
+## P1 local playbook screen
+
+- `src/trading_app/decision_episodes/playbook.py` owns offline rule definitions. `detect` checks SNIPER and HUNT_PIN, `structure_retest` handles a separate video hypothesis and `reference` prices the next chart open, stop and target.
+- `src/trading_app/services/playbook_screen.py` is the only consumer. `screen` pins the archive; `checkpoints` reconstructs context; `paths`, `evaluate`, `first_touch` and `decision` measure development forecasts and chart thresholds. Stdout only. [Commands](project_commands.md#p1-local-playbook-screen).
+- `tests/test_playbook_screen.py`: chronology, mirrors, invalidations, barrier ambiguity, controls, gate and source isolation. [Source ledger and study](p1_playbook_screen.md). Zero owner/customer screens, jobs, database effects, runtime order paths or billing consumers.
+
 ## 18 December · Public link previews
 
 Production static collection serves `web/staticfiles/portal/public/tradehum-share.jpg` at [the public image URL](https://tradehum.com/static/portal/public/tradehum-share.jpg). Only the source JPEG belongs in Git.

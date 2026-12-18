@@ -1,3 +1,8 @@
+## P1 local playbook screen
+
+**Offline only.** Reviewed 33 videos and 12 PDFs (8 unique). [Rules, references, results and stop criteria](p1_playbook_screen.md).
+Executed both development commands with 87,377 eligible XAUUSD checkpoints each, not two independent samples. At 60 min: SNIPER 889 and HUNT_PIN 237 missed the comparison; activity subsets 33/48 and the separate video sweep/shift/gap rule 83 were insufficient. No candidate approved. 12 new tests and 152 decision-episode regression tests passed locally. First-touch counts are chart observations, not P&L. Next optional final comparison: TRAP retest versus breakout alone; no retuning. No ML, sealed data, P2, server, account, settings or billing actions. P2 can resume independently.
+
 ## 18 December · Public link previews
 
 The homepage, pricing and published information pages share a 1200 × 630 JPEG built from the existing logo. Their HTML includes page-specific Open Graph and X metadata with absolute URLs and no query parameters. Login has no preview image. All 16 targeted home and public catalogue tests passed locally, including HTTPS, HEAD and static image discovery. See `project_commands.md` for the checks.
