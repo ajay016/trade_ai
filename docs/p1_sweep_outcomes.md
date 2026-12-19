@@ -75,3 +75,90 @@ threshold, flip a failed forecast or pick the best subgroup.
   validation windows to consider another experiment. If feasible compare
   frozen sweep-time information against full information **both** forecasting
   from confirmation, never backdate the decision. Do not relax sparse rules.
+
+## Observed results · 19 December 2026
+
+[Run and inspect](project_commands.md#p1-o1-and-o1b) · [code map](project_file_map.md#p1-o1-and-o1b).
+The protocol above was committed before reading answers. Both parts ran
+on the local PC. No parameter search or performance-based rerun.
+
+### O1: stop this version
+
+The replay reproduced all 1,009 S02 confirmations across 199,353 M5 closes.
+579 fell in validation. Spacing retained 556. A missing minute prevented
+17 complete answers; those are excluded, not losses. This leaves 539 across
+87 weeks (279 LONG, 260 SHORT; 97 also S03, counted once; no flat outcomes).
+The first fold used 306 FIT / 37 calibration / 24 validation; the last
+853 / 28 / 26. Training sets expand and overlap; do not add up their sizes.
+Each of 20 folds fitted two logistic classifiers and two multi-output Ridge
+regressions. Validation covers November 2024–June 2026. No deployable model
+saved. Outputs are development predictions, not orders or trading results.
+
+| Rule or forecast | Correct | Direction | Brier ↓ | Calibration error ↓ | End / max up / max down absolute error ↓ |
+|---|---:|---:|---:|---:|---|
+| Always follow setup | 248 | 46.01% | — | — | — |
+| Follow recent movement | 250 | 46.38% | — | — | — |
+| Zero change / trailing hour | — | — | — | — | 7.221 / 5.471 / 6.486 |
+| Earlier frequency / scaled median | 274 | **50.83%** | **0.25206** | **2.84 pp** | **7.209 / 4.261 / 5.462** |
+| BASIC, 5 inputs | 271 | 50.28% | 0.25409 | 4.82 pp | 7.438 / 4.360 / 5.555 |
+| PLUS, 14 inputs | 270 | 50.09% | 0.25720 | 5.70 pp | 7.660 / 4.523 / 5.599 |
+
+The simple control means prior success frequency corrected by the preceding
+calibration window. A fixed 50% probability would score 0.25 here. The
+control won this comparison, not evidence of a useful directional edge.
+For 51 PLUS forecasts in the 60–80% bin, the predicted setup success
+averaged 63.91%; only 24/51 (47.06%) followed the setup. Binned errors
+depend on bin choice. Directional hit rate is **not** a trade win rate.
+
+| Later group | n | Setup hit | PLUS hit | Brier: frequency / BASIC / PLUS |
+|---|---:|---:|---:|---|
+| LONG setup | 279 | 46.24% | 51.97% | .25167 / .25231 / .25317 |
+| SHORT setup | 260 | 45.77% | 48.08% | .25246 / .25600 / .26151 |
+| Quiet | 51 | 49.02% | 35.29% | .26003 / .26634 / .28771 |
+| Active | 488 | 45.70% | 51.64% | .25122 / .25281 / .25401 |
+
+Groups describe the setup, not the predicted direction. Quiet observations
+are scarce. Average paired Brier gain vs frequency −0.00514 (weekly 95%
+interval −0.01125 to +0.00148, better 0/4 blocks); vs BASIC −0.00311
+(−0.00801 to +0.00183, better 1/4). Neither demonstrates an improvement;
+neither interval proves the richer inputs must always hurt. Simple scaled
+historical ranges beat copying the previous hour on these rows. The richer
+forecast did not beat that simple estimate. Movement errors are in XAUUSD
+price units, not dollars earned or lost.
+
+### O1b: insufficient examples, not a failed profitability test
+
+999,527 M1 bars, 730 observed weekdays: 489 matched accepted D1 count and
+OHLC, 43 incomplete, 198 without an accepted comparison. Four matches
+overlap the earlier native audit. There were 485 usable **decision** days;
+245 blocked by prior-day checks (195 without accepted reference, 40
+incomplete, 10 missing prior weekday). No inference beyond verified dates.
+
+| Count by side | Sweep | Swing known | Break | Gap | Contact | Engulf |
+|---|---:|---:|---:|---:|---:|---:|
+| All LONG | 174 | 112 | 15 | 9 | 6 | 3 |
+| All SHORT | 226 | 132 | 12 | 8 | 6 | 2 |
+| Later LONG | 144 | 89 | 12 | 8 | 5 | 3 |
+| Later SHORT | 172 | 96 | 10 | 6 | 5 | 2 |
+
+Later counts use each stage's own timestamp. The main reduction was from
+244 sweeps with a known swing to 27 qualifying breaks. Only five complete
+signals across five later weeks, below all three minimums. No V34 answer
+lookup, training, likelihood estimate or claim about profitability.
+
+## Next recommendation · O2 (not implemented)
+
+One distinct question from Batch 1: on S04 support/resistance returns, does
+the history of earlier visits and the current rejection improve prediction
+over the same simple controls? The existing archive has 2,955 S04 matches,
+2,472 with exactly two earlier visits, **before** spacing and eligibility.
+These are not independent examples. Unlike S02 no sweep, shift and gap are
+required. Unlike the earlier HUNT_PIN screen this tests the incremental
+information from repeated levels, not a fixed wick/body filter.
+
+Freeze a single 60-minute comparison using both sides, no subgroup selection,
+the same eligibility, paired uncertainty and stop criteria as O1. Include
+third versus later touch as a feature; never infer an edge from the best
+slice. If insufficient or unsuccessful stop this Batch 1 directional line
+and reassess before trying another family. Do not tune O1, simplify V34
+after counting or start a stop/TP simulation on this evidence.

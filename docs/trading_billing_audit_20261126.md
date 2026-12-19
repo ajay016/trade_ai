@@ -1,3 +1,10 @@
+## 19 December · P1 O1 and O1b
+
+[Offline forecast study](p1_sweep_outcomes.md): 1 local CLI, 0 customer or
+owner screens, workers, order or billing callers. 17 new and 96 related
+tests passed. No signal promoted, no change to payment, email, risk, P2 or
+live rules. No deployment or broker acceptance for this study.
+
 ## 19 December · P1 blind chart review
 
 [Phase 2.1–2.2](p1_blind_review.md): one new local CLI reading Phase 1 and

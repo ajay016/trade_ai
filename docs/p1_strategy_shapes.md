@@ -1,8 +1,9 @@
 # P1 strategy-first research · Batch 1
 
 19 December 2026 · Local PC, XAUUSD only. **Phases 1 and 2.1 complete.
-[Phase 2.2 scoring implemented; supervised recognition paused](p1_blind_review.md).** No model fit, new
-market forecast, trade decision, broker action or performance claim.
+[Phase 2.2 scoring implemented; supervised recognition paused](p1_blind_review.md).**
+[O1 forecast ML ran; O1b capacity checked](p1_sweep_outcomes.md).
+No trading model, broker action or profitability claim.
 
 ## What changed
 
@@ -117,7 +118,9 @@ A gap or archive end can interrupt a sequence; never count it as a failure.
 
 ## Outcome track
 
-**Recommended next, not implemented.** Separate the question “is this a
+**O1/O1b completed.** [Results, controls and proposed O2](p1_sweep_outcomes.md).
+S02 did not qualify. V34 too sparse to train. The original design below
+separates the question “is this a
 recognizable setup?” from “does knowing the setup improve a forecast of the
 next hour?” The [single-reader chart audit](p1_blind_review.md) cannot certify
 labels. Neither those judgments nor the enriched 216 examples enter the
@@ -176,7 +179,8 @@ reason to loosen thresholds. Do not let V34 rescue an O1 miss.
 
 ## What's left · decision gates
 
-- **Phase 2.1–2.2**: freeze a plain-language recognition rubric and
+- **Phase 2.1 done, 2.2 tools built, independent reviews pending**:
+  the [blind pilot](p1_blind_review.md) froze a recognition rubric. Its design:
   select blinded historical windows including ordinary, ambiguous, partial,
   overlapping and counterexamples in both directions. Include enough M15
   history for earlier visits. Hide rule marks and subsequent candles. Keep
