@@ -1,3 +1,17 @@
+## 19 December · P1 strategy-first plan (local PC)
+
+[Active Batch 1 definitions, decisions and coverage](p1_strategy_shapes.md).
+This supersedes the **next action** below, not any frozen experiment or negative result.
+Phase 1.1 source mapping, 1.2 flexible chart measurements and 1.3 chronological
+multiframe archive and visual checks complete. Four families, both directions;
+11,482 distinct times matched at least one rule; usefulness unknown.
+
+Next 2.1–2.2: blinded examples and independent label reliability. Only then
+2.3 recognition ML versus simpler scores. 3 fixed-stop and two-target
+simulation, 4 selective combinations and direction choice, 5 independent
+validation, 6 shadow and separately approved demo are conditional. Batches
+2–3 deferred. No change to existing protected data, P2, server or billing.
+
 ## P1 local playbook screen
 
 Separate development study, no replacement of frozen protocols. [Evidence and exact rules](p1_playbook_screen.md). Library review, four PDF configurations, one distinct video configuration and first-touch diagnostic complete. Zero passed. Stop the two price-only variants and park the three sparse ones. One bounded follow-up remains: predefine TRAP breakout/retest versus breakout alone, same 60-minute gate; end this branch on failure or insufficient sample. Replication and realistic simulation conditional, no ML or execution approved.

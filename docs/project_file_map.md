@@ -1,3 +1,13 @@
+## P1 strategy shapes
+
+[Local Phase 1 rules and verified counts](p1_strategy_shapes.md) · [commands](project_commands.md#p1-strategy-shapes).
+
+- `src/trading_app/decision_episodes/strategy_shapes.py`: rule owner. `ShapeStream.push` reuses chart frame aggregation; `describe` measures shape; `Levels.update/nearest` track confirmed visits. `Side.step` calls `_breakout` (S01), `_sweep` and `_return` (S02/03), `_touch` (S04). Changes require reviewing the archive version, training allowlist and review sampler.
+- `src/trading_app/decision_episodes/shape_dataset.py`: `build` pins the parent; `_extract` streams minutes; `_roles` preserves development boundaries; `_validate` and `inspect` check timestamps, evidence, hashes and counts. Rule-specific fields are separate from candidate inputs. No edits to existing archives.
+- `src/trading_app/decision_episodes/shape_review.py`: `cases` chooses FIT examples; `render` exports annotated past-only charts and an index, not labels.
+- `src/trading_app/services/strategy_shapes.py`: `main` is the single offline CLI entry point for build/inspect/charts; no observer, trainer, Telegram, execution, billing, database, operator/customer UI or service job consumer.
+- `tests/test_strategy_shapes.py`: chronology, missing minutes, mirroring, scale, near misses, independent features, splits, pinning, tamper/overwrite checks and chart export. Also run playbook and decision-episode regression suites.
+
 ## P1 local playbook screen
 
 - `src/trading_app/decision_episodes/playbook.py` owns offline rule definitions. `detect` checks SNIPER and HUNT_PIN, `structure_retest` handles a separate video hypothesis and `reference` prices the next chart open, stop and target.

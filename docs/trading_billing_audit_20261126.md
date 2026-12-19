@@ -1,3 +1,10 @@
+## 19 December · P1 strategy-shape observations
+
+[Phase 1](p1_strategy_shapes.md): one offline CLI with archive and chart paths.
+Zero order, billing, screen or background-job consumers. Only new local data;
+no changes to stops, targets, user settings or execution. Verified archive,
+charts and 183 targeted tests. No deployed acceptance applicable.
+
 ## P1 offline playbook observations
 
 [Research only](p1_playbook_screen.md). One offline CLI caller of the reference-level rules, zero execution or billing call sites, zero customer/owner screens or background jobs affected. No production changes or live acceptance applicable. Synthetic tests and both historical screens run; no fills calculated.

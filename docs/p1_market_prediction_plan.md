@@ -1,4 +1,8 @@
-# P1 continuous market prediction — active plan, updated 5 December 2026
+# P1 continuous market prediction — plan of 5 December 2026
+
+**19 December:** Preserved forecast work. The current local experiment is
+[strategy-first Batch 1](p1_strategy_shapes.md), with its own phase numbers.
+This does not reopen prior outcomes or change the protocols below.
 
 ## December 5 refinement: bounded missing-concept screen M1–M3
 

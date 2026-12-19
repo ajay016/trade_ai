@@ -1,3 +1,21 @@
+## 19 December 2026 · P1 strategy shapes
+
+**Local PC:** Strategy-first Batch 1, Phase 1.1–1.3 implemented, built and inspected.
+[Exact definitions, evidence, remaining phases](p1_strategy_shapes.md) · [commands](project_commands.md#p1-strategy-shapes).
+Use only `icmarkets-xauusd-batch1-shapes-02` (v2); -01 superseded. ICMarkets
+Standard historical development only: 999,527 M1 bars → 199,353 M5 observations;
+11,896 S01–S04 rule matches at 11,482 distinct times. Not trades, accuracy or
+independent labels. All 112 fields available together only 3,510 times; keep
+partial observations. Verified file hashes, reconstruction of counts and code
+fingerprints. Rendered and inspected 12 annotated FIT examples. Local tests:
+19 strategy shapes + 152 decision episode + 12 playbook passed.
+
+**Next: Phase 2.1–2.2** blinded chart recognition examples and label reliability,
+not the older standalone TRAP performance screen. Never use `review_only.npz`
+as model input or truth. Phase 2.3 fitting conditional. No sealed outcomes, MT5,
+trading or model approval. **Live server / Payment + email:** untouched. P2 may
+resume independently; no runtime inspection or action, no restart required.
+
 ## P1 local playbook screen
 
 **Offline only.** Reviewed 33 videos and 12 PDFs (8 unique). [Rules, references, results and stop criteria](p1_playbook_screen.md).

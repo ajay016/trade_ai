@@ -1,3 +1,38 @@
+## P1 strategy shapes
+
+Local PC · [Phase 1 findings and definitions](p1_strategy_shapes.md). In VS Code open
+`trade_ai` and select the existing venv interpreter. With that venv active, run
+from the repo root in PowerShell. No MT5, account switch or .env edit. Already
+built and verified; these read-only checks are optional.
+
+```powershell
+python -m trading_app.services.strategy_shapes inspect
+Invoke-Item "data\research\xauusd\strategy_shape_review\icmarkets-xauusd-batch1-shapes-02\examples.png"
+python -m unittest discover -s tests -p "test_strategy_shapes.py" -v
+python -m unittest discover -s tests -p "test_decision_episode*.py"
+python -m unittest discover -s tests -p "test_playbook_screen.py"
+```
+
+Expect `DEVELOPMENT_INPUTS_ONLY_NEEDS_INDEPENDENT_LABELS`, 199353 checkpoints,
+11482 different confirmation times and 399 with multiple tags. Add `--json` to
+`inspect` for coverage, stage and split counts. The image shows 12 past-only
+examples, not subsequent prices. Tests cover the new shape logic/export and
+two earlier suites respectively; expect OK. The chart test needs the optional
+`reports` extra or is skipped. Missing files: check root and local archives;
+hash, timing or count mismatch: stop and verify the pinned copy.
+
+**Reproduction only, not a repeat step:** only on a workspace with the original
+verified development archive and protocol but no output. Both commands create
+immutable local folders with built-in ID `icmarkets-xauusd-batch1-shapes-02`.
+The first writes under `data\features\xauusd\strategy_shapes`; the second needs
+Matplotlib and writes the PNG and its index. If already present, use inspect,
+not a new ID. No ongoing process.
+
+```powershell
+python -m trading_app.services.strategy_shapes build
+python -m trading_app.services.strategy_shapes charts
+```
+
 ## P1 local playbook screen
 
 VS Code PowerShell, trade_ai root, existing venv active. No MT5 login or environment changes. Already run; reruns optional and read-only.
