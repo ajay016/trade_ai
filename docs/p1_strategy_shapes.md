@@ -4,6 +4,8 @@
 [Phase 2.2 scoring implemented; supervised recognition paused](p1_blind_review.md).**
 [O1 forecast ML ran; O1b capacity checked](p1_sweep_outcomes.md).
 [O2 completed; Batch 1 directional research closed](p1_rejection_outcomes.md).
+[Phase 3.1–3.2: event-driven group simulator and labels](p1_trade_groups.md)
+are a separately requested offline study, not promotion of those forecasts.
 No trading model, broker action or profitability claim.
 
 ## What changed
@@ -183,8 +185,8 @@ reason to loosen thresholds. Do not let V34 rescue an O1 miss.
 ## What's left · decision gates
 
 Below are conditional product stages, not automatic next actions. Batch 1
-directional research stops here. [Separate range question](p1_rejection_outcomes.md#decision-and-next-step)
-is proposed only.
+directional research stops here. The owner prioritized [trade-group
+labels](p1_trade_groups.md) over the separate range benchmark.
 
 - **Phase 2.1 done, 2.2 tools built, independent reviews pending**:
   the [blind pilot](p1_blind_review.md) froze a recognition rubric. Its design:
@@ -200,10 +202,10 @@ is proposed only.
   gradient-boosted recognizer on later independently labeled development
   windows. Report per-family precision, recall, counts, misses and uncertainty.
   No improvement over the simpler comparison means no ML promotion.
-- **3**: separately simulate executable entries, a fixed protective stop,
-  TP1 (+4 or +5 gold price units, close 60% or 70%) and a predeclared TP2
-  for the remainder. No dynamic exit. Include bid/ask, latency, slippage,
-  costs, broker constraints and ambiguous paths; not M5 touches as fills.
+- **3.1–3.2 implemented**: simulate bid/ask entries, fixed initial protection,
+  partial TP1 and entry stops on the remaining TP2 and optional TP3 legs.
+  No fixed holding timeout. **3.3 pending**: establish adequate path coverage
+  and chronological training eligibility; no policy backtest or ML approval.
 - **4**: if justified, compare individual components with a few prespecified
   combinations and LONG/SHORT/skip selection. Stop if no robust net benefit.
 - **5–6**: independent validation under a new frozen protocol only for a

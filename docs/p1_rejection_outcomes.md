@@ -137,6 +137,10 @@ inspects unchanged. No entire-product, trading, P2 or live acceptance claim.
 
 ## Decision and next step
 
+**Subsequent owner decision:** prioritize [Phase 3.1–3.2 trade group
+simulation and labels](p1_trade_groups.md) as a separate question, not a
+promotion of O2. The range-only proposal below is parked.
+
 Close the Batch 1 directional line as promised. Do not search another
 pattern, side, threshold or combination to rescue these results. No model
 advances to Phase 3. Independent chart recognition remains a separate task.

@@ -63,6 +63,59 @@ Use two inboxes you control. Rehearse the capacity shortage on an isolated stagi
 4. On staging, sign up with the second inbox and settle a sandbox package that cannot yet fit. Leave the account form unopened. Expect one waiting email. Find the subscriber in **Servers & waiting customers**. Follow the [Connection guide](https://tradehum.com/controllers/hosting/guide/) on that environment to bring sufficient new capacity online. Check the subscriber’s own reserved count. A partially available package must keep waiting.
 5. Confirm one access email arrives and opens Add account after sign-in. If details were submitted earlier, check **Account setup requests** and the separate connection result instead. On the owner capacity page see **Hosting requests** for mail status. Queued means processing is outstanding. Accepted by mail server means the provider accepted the handoff. Verify the inbox and spam folder before advertising. Never blindly retry an unconfirmed send.
 
+## P1 trade group labels
+
+**Local PC, research only** · [Plan and results](p1_trade_groups.md) ·
+[Code map](project_file_map.md#p1-trade-group-labels). Open `trade_ai` in VS Code,
+select the existing `venv\Scripts\python.exe` and use the activated PowerShell
+terminal. No .env, account, terminal, worker, install or server change.
+This is not a broker, Telegram or owner-dashboard command.
+
+**Run this to check the saved results** (no training or price replay):
+
+```powershell
+python -m trading_app.services.trade_group_labels inspect --inert-ties
+```
+
+It checks the original 01 study and compares all known labels to 02.
+Expected: 40,117,559 quotes, 1,046 candidates, 996 entries per alternative
+and 50 without entries. `two` = 0.06/0.04; `three` = 0.06/0.02/0.02.
+`tp1_first_known` counts only the observed TP1 vs original stop races;
+`SETTLED` counts groups with a known final result. Never add these
+alternatives together. `UNRESOLVED` is not a loss.
+
+Optional: original strict reference alone, tests and dependency check:
+
+```powershell
+python -m trading_app.services.trade_group_labels inspect
+python -m unittest discover -s tests -p "test_trade_groups.py" -v
+python -m unittest discover -s tests -p "test_decision_episode_tick_outcomes.py"
+python -m unittest discover -s tests -p "test_strategy_shapes.py"
+python -m unittest discover -s tests -p "test_simulator*.py"
+python -m unittest discover -s tests -p "test_mt5_history*.py"
+python -m pip check
+```
+
+Expected: 27 / 29 / 19 / 24 / 8 tests `OK`. Negative fixtures deliberately
+print refusal messages. Look at the suite result. No broken requirements.
+
+**Build reference only — already executed; do not repeat here.** To rebuild
+on a clean research machine, first restore the exact protocol, shapes-02,
+M1 and tick sources. In order, once each:
+
+```powershell
+python -m trading_app.services.trade_group_labels run
+python -m trading_app.services.trade_group_labels run --inert-ties
+```
+
+Look under `data\normalized\mt5\xauusd\trade_group_labels\` for
+`icmarkets-xauusd-groups-01` and `icmarkets-xauusd-groups-02`.
+Each has `manifest.json`, `report.json`, `paths.jsonl` and `labels.jsonl`.
+An existing study is protected: inspect it instead of rebuilding. A missing
+file means an input or the local study is absent. A changed hash, label or
+reference is a failed consistency check: stop and verify the original files,
+do not edit manifests, remove studies or change source periods.
+
 ## P1 O2 repeated levels
 
 Local PC · [design and results](p1_rejection_outcomes.md). Already trained,

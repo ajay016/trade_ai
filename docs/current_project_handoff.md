@@ -16,6 +16,35 @@ Open `../TradeHum-Media/Preview.html` beside the repository to play the ten 1080
 
 **Payment + email** · Final isolated run passed 224 tests, including simulated NOWPayments verification, no early reservation, duplicate and stale delivery protection, a disconnected server, owner UI and 1,000 customers competing for ten places. Windows denied 55438. The existing test cluster recovered on temporary loopback port 45438 and was stopped after testing. Local SMTP authentication passed with zero messages sent. Real inbox delivery and the production fleet have not been tested in this change.
 
+## 19 December 2026 · P1 3.1–3.2 trade groups complete; 3.3 next
+
+**Local PC** · [Design, verified SELL example and results](p1_trade_groups.md)
+· [inspect, no rebuild](project_commands.md#p1-trade-group-labels) ·
+[functions and impact](project_file_map.md#p1-trade-group-labels).
+The owner prioritized trade outcomes over the proposed range study.
+O1/O2 remain stopped, not promoted. Offline fixed two/three-leg BUY/SELL
+simulation: partial TP1, protect all remaining positions at entry after
+confirmed TP1 fill, retain actual fills and separately timed labels.
+No time exit. No P2 runtime call, settings, MT5, credentials or sealed data.
+
+Both local builds ran and inspected: `icmarkets-xauusd-groups-01` strict,
+`-02` separate order-invariant non-event ties. Same 40,117,559 quotes,
+1,046 candidates, 996 filled per alternative. Known first events 168 → 706
+without revising any observed answers: 345 TP1, 361 stops, 290 unknown.
+157 took TP1 then stopped at entry. On 637 common complete cases, average
+net -$8.60 two legs, -$8.58 three. Neither qualifies as a strategy. Missing
+paths are not losses; candidates overlap. No ML trained. 27 new and 80
+related tests passed after deferring a P1 recorder import to fix a cycle.
+Pip check clean. Independently reconciled paths/labels and one source SELL.
+
+**Next: 3.3** audit coverage and chronological eligibility before fitting;
+do not count alternative profiles twice. Phases 1 and 2.1 done, 2.2–2.3
+independent reviews/recognition paused, 4–6 conditional. No order approval.
+
+**Live server** · No deployment, operator action or service change. P2
+source reference only; resume P2 from its own handoff. **Payment + email**
+· Unchanged. No settings or data migrations.
+
 ## 19 December 2026 · P1 O2 completed — close Batch 1 directional work
 
 **Local PC** · [Fixed O2 design and actual results](p1_rejection_outcomes.md)

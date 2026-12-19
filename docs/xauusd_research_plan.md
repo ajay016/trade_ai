@@ -28,14 +28,20 @@ repeated-level/third-touch model scored 493/980 directions right, versus
 blocks and its movement errors were larger. Close this Batch 1 directional
 line; do not try variants or combinations on the same results.
 
-**Proposed, separate question only:** one past-volatility range benchmark
-on a pattern-independent hourly grid against unscaled medians and the
-previous hour. See [scope and stopping boundary](p1_rejection_outcomes.md#decision-and-next-step).
-No signal, directional training or approval implied. If direction is the
-only goal, pause pending new evidence. 3 fixed-stop and two-target
-simulation, 4 selective combinations and direction choice, 5 independent
-validation, 6 shadow and separately approved demo are conditional. Batches
-2–3 deferred. No change to existing protected data, P2, server or billing.
+**[3.1 simulator and 3.2 group labels completed](p1_trade_groups.md)**.
+Owner priority supersedes the separate range idea. This is a new question:
+which target or stop occurs first, not the one-hour closing price. No O1/O2
+promotion. 996 simulated entries, 706 known TP1 races (345 TP1, 361 stops),
+290 unknown. Average simulated net on the same 637 settled development
+cases: two targets -$8.60, three -$8.58. No evidence to prefer either.
+
+**3.3 next**: check missing outcomes and distinct chronological examples
+after overlap controls before any ML. If inadequate, stop for additional
+permitted tick history. Otherwise freeze a small TP1-first baseline
+comparison. No automatic approval. 4 selective combinations and side
+choice, 5 independent validation, 6 shadow and separately approved demo
+remain conditional. Batches 2–3 deferred. Protected data, P2, live server,
+payment and email unchanged.
 
 ## P1 local playbook screen
 

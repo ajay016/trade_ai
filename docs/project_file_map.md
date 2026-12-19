@@ -12,6 +12,36 @@
 - `web/operations/capacity.py`, `capacity_alerts.py` and `operations/account_ready_email.html` handle paid shortages and account access through the existing capacity and communications jobs. `portal/capacity.html` distinguishes waiting and access mail.
 - Tests changed in `accounts/test_customer_email_flow.py`, `billing/test_trial_requests.py`, `billing/test_nowpayments.py`, `operations/test_capacity_reservations.py` and `operations/test_notifications.py` under `web`. See [callers, screens and existing data](billing_change_impact.md#19-december--trial-and-subscription-emails-before-advertising) and [commands](project_commands.md#customer-emails-before-advertising).
 
+## P1 trade group labels
+
+Local Phase 3.1–3.2 · [design and evidence](p1_trade_groups.md) · [commands](project_commands.md#p1-trade-group-labels).
+
+- `src/trading_app/simulator/trade_groups.py`: `Plan` and `Rules` define
+  the leg sizes, distances and execution assumptions. `Group.observe` owns
+  the event order, `observe_tie` checks every tied quote for possible
+  stop/target or pending protection events in the optional 02 replay,
+  `_protect` models TP1-triggered entry stops or fresh
+  crossed-entry exits, `_close` books individual fills and costs, and
+  `interrupt` / `result` preserve unresolved positions without liquidation.
+- `src/trading_app/decision_episodes/trade_group_labels.py`: `rules_from`
+  checks the unit convention, `candidates` merges simultaneous same-side
+  triggers, `quote_blocks` verifies bound quotes, `replay` preserves active
+  groups across file boundaries, `label` separates observed outcomes and
+  their end times, `summarize` reports capacity without a portfolio return.
+- `src/trading_app/services/trade_group_labels.py`: `run` uses fixed
+  development inputs, `publish` atomically writes an ignored artifact,
+  `inspect` reconciles the saved labels and simulated paths without replay,
+  `check_extension` checks the later study preserved every known answer.
+- `tests/test_trade_groups.py`: synthetic accounting, protection latency,
+  unfavorable gaps, two-hour positions, data interruptions and publication.
+- `src/trading_app/services/mt5_history_backfill.py`: defer recorder import
+  until `run_history_backfill` to break an existing storage/research import
+  cycle exposed by the simulator batch CLI test. No collection logic changed.
+- Impact: 1 offline CLI caller. Zero online callers, jobs, owner/customer
+  screens, P2 or billing changes. P2 read as source reference only, not
+  imported. Existing archives, simulator paths and O1/O2 results unchanged.
+  Regression scope: P1 simulator, tick outcomes, shapes and history fixtures.
+
 ## P1 O2 repeated levels
 
 [Frozen design and findings](p1_rejection_outcomes.md) · [local commands](project_commands.md#p1-o2-repeated-levels).
