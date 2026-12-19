@@ -50,3 +50,25 @@ trading, model fitting, settings, terminal, API or reserved outcomes.
 - Existing history has been studied before. Test/holdout/prospective data
   stay sealed. Next decide whether there is adequate continuous coverage
   before any training. Keep ambiguous paths missing even if coverage is low.
+
+## First replay and bounded coverage correction
+
+Strict version `icmarkets-xauusd-groups-01`: 1,046 candidates, 996 filled.
+Of the 168 known first events, 83 reached TP1 and 85 hit the original stop.
+Only 127 two-leg and 122 three-leg outcomes settled. Of 828 unknown
+first events, 75 stopped on gaps and 753 on invalid/unordered quotes.
+Directly checked those 753 first interruptions at 750 distinct milliseconds
+against the bound source. All were valid quotes with conflicting prices,
+strictly inside the open levels. None could change a filled group's state
+at that instant, irrespective of ordering. This does **not** settle them.
+
+**One separate sensitivity run, fixed before replay**, `icmarkets-xauusd-groups-02`:
+only after entry, and with no stop change pending, allow a tied timestamp
+to advance the clock if each quote is valid and strictly inside **every**
+active target and stop on the executable side. No trade event is inferred.
+Keep all conflicting entries, protection attempts and potential touches
+ambiguous. Never sort by price, invent a sequence or interpolate. Keep the
+same five-second gap rule, candidates, prices, costs, profiles and deadlines.
+Require all previously known answers and times to match. Preserve 01,
+do not pool evidence, do not choose settings on profitability. The
+original quote policy for all prior research is unchanged.

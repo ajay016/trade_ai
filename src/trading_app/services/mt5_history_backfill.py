@@ -13,7 +13,6 @@ from pathlib import Path
 from trading_app.config import Settings, load_settings
 from trading_app.mt5_gateway.interface import MT5MarketDataGateway
 from trading_app.mt5_gateway.real import MT5GatewayError
-from trading_app.services.mt5_history_recorder import collect_historical_xauusd
 from trading_app.services.mt5_recorder import build_real_xauusd_gateway
 
 _SAFE_PREFIX = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$")
@@ -74,6 +73,10 @@ def run_history_backfill(
     gateway: MT5MarketDataGateway | None = None,
 ) -> BackfillSummary:
     """Download one fixed UTC session for each date in an inclusive range."""
+
+    # The recorder imports storage, which exposes research helpers that import
+    # this module. Only the actual backfill needs the recorder, not its callers.
+    from trading_app.services.mt5_history_recorder import collect_historical_xauusd
 
     _validate_request(start_date, end_date, session_start, session_end, run_prefix)
     owned_gateway = gateway is None
