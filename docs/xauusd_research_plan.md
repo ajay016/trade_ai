@@ -47,10 +47,14 @@ Diagnostic 1 → 7 informative comparisons, all LONG, only 6 earlier and
 1 later. Better observation, no supported strategy gain. Of 176 older
 blocks, 113 possible returns on M1; not known fills, not later dates.
 Prior 3.2 study separately has 647 known first outcomes after grouping,
-with selective coverage. No 3.3c training. **Proposed next**, an S01
-repeated-level breakout vs retest study: freeze M15/M5 rules; pre-count
-both directions before outcomes, replay only if adequate. Not built.
-4 selective combinations/side choice, 5 independent validation, 6 shadow
+with selective coverage. No 3.3c training.
+
+**[S01 · first bounded Phase 4 comparison](p1_s01.md).** Revised plan:
+all four wait for M15 level breakout and M5 retest confirmation. Compare
+that alone, with rejection, with completed H1 trend, and with both.
+Count first; use the same verified two-leg development paths only if
+adequate. Separate repeated levels from single-visit controls. No tuning.
+Remaining 4 selective combinations/side choice, 5 independent validation, 6 shadow
 then separately approved demo remain conditional. Older next actions
 below are historical. Protected data, P2, live server, payment and email
 unchanged.
