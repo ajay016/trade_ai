@@ -70,7 +70,9 @@ def request_trial(owner, package_id, at=None, *, requested_slots=None):
     if type(slots) is not int or not 1 <= slots <= policy.trial_account_limit:
         raise ValidationError('Choose an allowance within the trial policy.')
     item = TrialRequest.objects.create(owner=owner, package=sub.package if sub else package, slots=slots)
-    queue_alerts(item, at or timezone.now())
+    now = at or timezone.now()
+    TrialNotification.objects.create(request=item, kind='requested', destination=owner.email, retry_at=now)
+    queue_alerts(item, now)
     return item
 
 

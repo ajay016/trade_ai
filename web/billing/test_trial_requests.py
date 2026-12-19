@@ -39,15 +39,22 @@ class TrialApprovals(TransactionTestCase):
     def test_one_request_no_access_until_approved_and_delivery_retry(self):
         item = self.request(self.user)
         self.assertEqual(self.request(self.user).pk,item.pk)
+        reconcile()
         self.assertFalse(Subscription.objects.filter(owner=self.user).exists())
         self.assertEqual(WindowsSeat.objects.count(),0)
-        self.assertEqual(TrialNotification.objects.count(),3)
+        self.assertEqual(TrialNotification.objects.count(),4)
         with patch('billing.trial_notifications.send_telegram') as telegram:
             deliver(8)
             self.assertEqual(telegram.call_count,1)
-        self.assertEqual(len(mail.outbox),2)
-        self.assertIn('Free trial awaiting approval',mail.outbox[0].subject)
-        self.assertIn(self.user.email,mail.outbox[0].body)
+        self.assertEqual(len(mail.outbox),3)
+        receipt, = [m for m in mail.outbox if m.to == [self.user.email]]
+        for part in (receipt.body, receipt.alternatives[0].content):
+            self.assertIn('waiting for approval', part)
+            self.assertIn('we’ll email you the start and end times', part)
+            self.assertNotIn('/accounts/new/', part)
+        alert, = [m for m in mail.outbox if m.to == [self.root.email]]
+        self.assertIn('Free trial awaiting approval',alert.subject)
+        self.assertIn(self.user.email,alert.body)
         decide(self.root,item.pk,'approve',self.host.pk)
         decide(self.root,item.pk,'approve',self.host.pk)
         reconcile()
@@ -62,10 +69,32 @@ class TrialApprovals(TransactionTestCase):
         TrialNotification.objects.filter(pk=alert.pk).update(retry_at=timezone.now())
         deliver(1)
         self.assertEqual(mail.outbox[-1].to,[self.user.email])
+        sub = Subscription.objects.get(owner=self.user)
+        for part in (mail.outbox[-1].body, mail.outbox[-1].alternatives[0].content):
+            self.assertIn(f'started on {sub.trial_start:%d %b %Y at %H:%M UTC}', part)
+            self.assertIn(f'ends on {sub.trial_end:%d %b %Y at %H:%M UTC}', part)
+            self.assertIn('/accounts/new/', part)
         Subscription.objects.filter(owner=self.user).update(trial_end=timezone.now()-timedelta(seconds=1))
         reconcile()
         self.assertFalse(WindowsSeat.objects.filter(owner=self.user).exists())
         self.assertEqual(requests().get(pk=item.pk).status,'expired')
+
+    def test_customer_receipt_is_independent_of_alert_settings_and_skips_stale_requests(self):
+        CapacitySettings.objects.update(email_enabled=False, telegram_enabled=False)
+        self.request(self.user)
+        other = self.request(self.other)
+        decide(self.root, other.pk, 'approve')
+        deliver(10)
+        deliver(10)
+        self.assertCountEqual([(m.to[0], m.subject) for m in mail.outbox], [
+            (self.user.email, 'We received your TradeHum free trial request'),
+            (self.other.email, 'Your TradeHum free trial is approved')])
+        self.assertFalse(WindowsSeat.objects.filter(owner=self.user).exists())
+        self.client.force_login(self.root)
+        self.assertContains(self.client.get(reverse('trial-queue')), 'Request email · Accepted by mail server')
+        active = self.client.get(reverse('trial-queue'), {'status':'active'})
+        self.assertContains(active, 'Approval email · Accepted by mail server')
+        self.assertNotContains(active, 'Request email')
 
     def test_fragmented_trial_requires_explicit_approval_and_keeps_its_layout(self):
         from .models import BillingPolicy, BillingAudit
@@ -218,6 +247,9 @@ class TrialApprovals(TransactionTestCase):
         sub.refresh_from_db()
         self.assertIsNotNone(sub.paid_through)
         self.assertEqual(requests().get(pk=item.pk).status,'subscribed')
+        with patch('billing.trial_notifications.send_telegram'):
+            deliver(10)
+        self.assertFalse(any(self.user.email in m.to for m in mail.outbox))
         self.assertEqual(WindowsSeat.objects.filter(owner=self.user).count(),1)
         self.assertFalse(pending().exists())
 

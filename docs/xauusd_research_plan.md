@@ -1,3 +1,7 @@
+## 19 December · Customer onboarding before advertising
+
+**Local PC** · Signup, pending trial and paid capacity notifications are implemented. **Live server** · Rollout and queue checks remain. **Payment + email** · Confirm receipt in controlled inboxes with a sandbox capacity rehearsal before promoting the service. [Test sequence](project_commands.md#customer-emails-before-advertising). Trading and research rules are unchanged.
+
 ## 19 December · P1 strategy-first plan (local PC)
 
 [Active Batch 1 definitions, decisions and coverage](p1_strategy_shapes.md).

@@ -14,6 +14,7 @@
 <p style="margin:24px 0"><a href="{{ link }}" style="display:inline-block;background:#ff5a1f;color:#121417;padding:12px 22px;border-radius:9px;font-weight:bold;text-decoration:none">{% if verify %}Verify email{% else %}Reset password{% endif %}</a></p>
 <p>This link expires in {{ minutes }} minutes. If the button doesn’t open, copy this address into your browser:</p>
 <p style="font-size:13px;overflow-wrap:anywhere;word-break:break-all"><a style="color:#743219" href="{{ link }}">{{ link }}</a></p>
+{% if next_steps %}<h2 style="margin:22px 0 6px;font-size:19px">What happens next?</h2><p style="margin:0">{{ next_steps }}</p>{% endif %}
 {% endif %}</td></tr>
 <tr><td style="padding:17px 30px;border-top:1px solid #b5b7a2;font-size:13px">If you didn’t request this email, you can ignore it.</td></tr>
 </table></td></tr></table></body></html>

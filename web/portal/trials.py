@@ -1,13 +1,13 @@
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
-from django.db.models import Q
+from django.db.models import Prefetch, Q
 from django.http import HttpResponseBadRequest, JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
 from billing.portal import access
 from billing.trials import FILTERS, trial_options, decide, pending, requests
-from operations.models import TrialRequest
+from operations.models import TrialNotification, TrialRequest
 from .tables import paginate
 
 
@@ -20,7 +20,9 @@ def queue(request):
     status = request.GET.get('status', 'pending')
     if status not in FILTERS:
         return HttpResponseBadRequest('Unknown trial status.')
-    rows = requests().filter(status=status)
+    mail = TrialNotification.objects.filter(kind__in=('requested', 'approved')).order_by('pk')
+    rows = requests().filter(status=status).prefetch_related(
+        Prefetch('trialnotification_set', queryset=mail, to_attr='customer_mail'))
     query = request.GET.get('q', '').strip()
     if query:
         rows = rows.filter(Q(owner__email__icontains=query) | Q(owner__username__icontains=query))

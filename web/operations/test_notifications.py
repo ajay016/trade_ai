@@ -10,7 +10,7 @@ from django.utils import timezone
 
 from billing.models import PackageVersion, BillingAudit
 from billing.trials import queue_alerts
-from .capacity_alerts import queue, queue_account_ready
+from .capacity_alerts import queue, queue_access_emails
 from .models import CapacitySettings, CapacityDelivery, CapacityNotice, TrialNotification, TrialRequest
 from .notifications import current, revision
 
@@ -53,7 +53,7 @@ class OwnerAlertTests(TestCase):
         self.assertEqual(TrialNotification.objects.count(),4)
         self.assertEqual(CapacityDelivery.objects.count(),4)
         TrialNotification.objects.create(request=item,kind='approved',destination=self.user.email,retry_at=now)
-        queue_account_ready(incident,now)
+        queue_access_emails([incident], 'ready_email', now)
         self.assertTrue(self.client.post(self.url,dict(revision=version)).json()['confirm'])
         self.assertEqual(self.client.post(self.url,dict(revision=version,confirm='yes')).status_code,200)
         queue(incident,now)

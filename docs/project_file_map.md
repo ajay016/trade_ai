@@ -1,3 +1,10 @@
+## Customer signup, trial and reservation emails
+
+- `web/accounts/identity.py` and `accounts/identity_email.html` own signup guidance in both formats.
+- `web/billing/trials.py` records requests and approvals. `trial_notifications.py` delivers current decisions. `web/portal/trials.py` and `portal/trials.html` expose customer delivery state on the owner’s paged queue.
+- `web/operations/capacity.py`, `capacity_alerts.py` and `operations/account_ready_email.html` handle paid shortages and account access through the existing capacity and communications jobs. `portal/capacity.html` distinguishes waiting and access mail.
+- Tests changed in `accounts/test_customer_email_flow.py`, `billing/test_trial_requests.py`, `billing/test_nowpayments.py`, `operations/test_capacity_reservations.py` and `operations/test_notifications.py` under `web`. See [callers, screens and existing data](billing_change_impact.md#19-december--trial-and-subscription-emails-before-advertising) and [commands](project_commands.md#customer-emails-before-advertising).
+
 ## P1 strategy shapes
 
 [Local Phase 1 rules and verified counts](p1_strategy_shapes.md) · [commands](project_commands.md#p1-strategy-shapes).

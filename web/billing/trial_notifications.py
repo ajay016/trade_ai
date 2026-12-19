@@ -8,15 +8,30 @@ from operations.capacity_alerts import send_telegram, allowed_destination
 
 def transmit(row):
     from .trials import requests
-    if row.kind != 'approved' and not allowed_destination(row.kind, row.destination):
+    customer = row.kind in ('requested', 'approved')
+    if not customer and not allowed_destination(row.kind, row.destination):
         return False
     item = requests().get(pk=row.request_id)
+    if customer and (not item.owner.is_active or item.owner.email != row.destination or
+                     (settings.REQUIRE_VERIFIED_EMAIL and not item.owner.email_verified_at)):
+        return False
     origin = (settings.IDENTITY_PUBLIC_URL or settings.PUBLIC_WEB_URL).rstrip('/')
-    if row.kind == 'approved':
+    if row.kind == 'requested':
+        if item.status != 'pending':
+            return False
+        subject = 'We received your TradeHum free trial request'
+        detail = (f'Your request for {item.package.name} is waiting for approval. Your trial hasn’t started yet. '
+                  'Reviews usually take 1–2 days. If approved, we’ll email you the start and end times '
+                  'and a link to add your MT5 account. No action is needed while you wait.')
+        link, action = origin + reverse('customer-offers'), 'View packages'
+    elif row.kind == 'approved':
         if item.status != 'active':
             return 'Trial ended before delivery.'
         subject = 'Your TradeHum free trial is approved'
-        detail = f'Your trial is ready. You can now add up to {item.slots} MT5 account(s). Your trial ends {item.owner.subscription.trial_end:%d %b %Y at %H:%M UTC}.'
+        sub = item.owner.subscription
+        detail = (f'Your {item.package.name} trial started on {sub.trial_start:%d %b %Y at %H:%M UTC} '
+                  f'and ends on {sub.trial_end:%d %b %Y at %H:%M UTC}. '
+                  f'You can now add up to {item.slots} MT5 account{"s" if item.slots != 1 else ""}.')
         link, action = origin + reverse('account-register'), 'Add your MT5 account'
     else:
         subject = ('TradeHum · Free trial awaiting approval' if item.status == 'pending' else

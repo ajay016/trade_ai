@@ -104,7 +104,7 @@ def apply_plan(plan, now):
         reason='reserved_for_submission') for pk in queued], batch_size=500)
     # Reconciliation holds the pool lock. Batch shortages and their outbox rows
     # so a thousand waiting subscriptions do not add a thousand database round trips.
-    notices = list(CapacityNotice.objects.filter(resolved_at=None).select_related('owner'))
+    notices = list(CapacityNotice.objects.filter(resolved_at=None))
     current = {item.owner_id: item for item in notices if item.stage == 'payment'}
     new, revised = [], []
     for owner, target in plan.targets.items():
@@ -116,46 +116,55 @@ def apply_plan(plan, now):
         elif item.required != target:
             item.required = target
             revised.append(item)
-    from .capacity_alerts import queue_many
-    queue_many(CapacityNotice.objects.bulk_create(new, batch_size=500), now)
+    from .capacity_alerts import queue_access_emails, queue_many
+    created = CapacityNotice.objects.bulk_create(new, batch_size=500)
+    queue_many(created, now)
+    queue_access_emails(created, 'wait_email', now)
     CapacityNotice.objects.bulk_update(revised, ['required'], batch_size=500)
-    account_notices = [item.owner_id for item in notices if item.stage == 'account']
+    account_notices = {item.owner_id for item in notices if item.stage == 'account'}
     from billing.models import Invoice
-    formerly_paid = set(Invoice.objects.filter(subscription__owner_id__in=set(account_notices)-plan.targets.keys(),
+    formerly_paid = set(Invoice.objects.filter(subscription__owner_id__in=account_notices-plan.targets.keys(),
         kind__in=('monthly','joining','package_change'), paid_at__isnull=False)
         .values_list('subscription__owner_id',flat=True).distinct())
     waiting = defaultdict(set)
-    for owner, host in PendingAccountSetup.objects.filter(account__owner_id__in=account_notices,
+    for owner, host in PendingAccountSetup.objects.filter(account__owner_id__in={item.owner_id for item in notices},
             state='waiting').values_list('account__owner_id', 'account__windowsseat__host_id'):
         waiting[owner].add(host)
-    resolved_ids = []
+    resolved_ids, ready = [], {}
     for item in notices:
+        owner = item.owner_id
+        covered = owner in plan.targets and plan.coverage[owner] >= plan.targets[owner]
+        available = any(b.account_id is None and b.host_id in plan.accepting for b in plan.bookings[owner])
         if item.stage == 'payment':
-            resolved = plan.coverage[item.owner_id] >= plan.targets.get(item.owner_id, 0)
-        elif item.stage == 'signup' and item.owner_id in plan.targets:
+            resolved = owner not in plan.targets or covered
+        elif item.stage == 'signup' and owner in plan.targets:
             # A full pool can mean that this customer received the last place.
-            resolved = plan.coverage[item.owner_id] >= plan.targets[item.owner_id] or any(plan.free.values())
+            resolved = covered or any(plan.free.values())
         elif item.stage == 'checkout':
             # Legacy checkout blockers no longer apply. Paid shortages have their own notices.
             resolved = True
-        elif item.stage == 'account' and item.owner_id in formerly_paid:
+        elif item.stage == 'account' and owner in formerly_paid:
             # The paid request ended. A later subscription starts its own capacity wait.
             resolved = True
-        elif item.stage == 'account' and item.owner_id in plan.targets:
+        elif item.stage == 'account' and owner in plan.targets:
             # Notify a paying customer only once a place is reserved specifically for them.
-            if item.owner_id in waiting:
-                if waiting[item.owner_id].issubset(plan.accepting):
+            if owner in waiting:
+                if waiting[owner].issubset(plan.accepting):
                     resolved_ids.append(item.pk)
                 continue
-            resolved = any(b.account_id is None and b.host_id in plan.accepting for b in plan.bookings[item.owner_id])
-            if resolved and item.owner.email:
-                from .capacity_alerts import queue_account_ready
-                queue_account_ready(item, now)
+            resolved = covered and available
         else:
-            resolved = any(plan.free.values()) or any(b.account_id is None and b.host_id in plan.accepting for b in plan.bookings[item.owner_id])
+            resolved = any(plan.free.values()) or available
         if resolved:
             resolved_ids.append(item.pk)
+            # A paid customer may never have opened the account form. Coalesce
+            # overlapping waits and leave submitted accounts to setup completion.
+            if (item.stage in ('payment', 'account', 'signup') and covered and available
+                    and owner not in waiting
+                    and (owner not in ready or item.pk > ready[owner].pk)):
+                ready[owner] = item
     CapacityNotice.objects.filter(pk__in=resolved_ids).update(resolved_at=now)
+    queue_access_emails(list(ready.values()), 'ready_email', now)
     return plan.free, plan.coverage
 
 

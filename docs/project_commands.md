@@ -1,3 +1,37 @@
+## Customer emails before advertising
+
+### Local PC
+
+In VS Code open `trade_ai`, select `web\.venv\Scripts\python.exe` and open PowerShell at the repository root. Use the existing isolated development cluster only. No production credentials or real payments are needed. If that cluster already runs on 55438, skip the alternate port and start/stop commands. This run used 45438 because Windows refused port 55438. The temporary environment variable applies only to the test runner in this shell.
+
+```powershell
+& 'E:\Software\PostgreSQL18\bin\pg_ctl.exe' -D 'data\product_platform\postgres' status
+# Only when this specific test cluster is stopped and port 45438 is free
+& 'E:\Software\PostgreSQL18\bin\pg_ctl.exe' -D 'data\product_platform\postgres' -l 'data\product_platform\postgres.log' -o '-h 127.0.0.1 -p 45438' -w -t 240 start
+$env:TRADEHUM_TEST_CLUSTER_PORT='45438'
+.\web\.venv\Scripts\python.exe -B web/scripts/test_product.py billing.test_trial_requests operations.test_capacity_reservations operations.test_notifications accounts.test_customer_email_flow accounts.test_identity operations.test_group_placement operations.test_fleet_scale billing.test_background billing.test_nowpayments accounts.test_mail_check accounts.test_verification_controls billing.test_billing_delivery billing.test_commercial portal.test_queue_badges --parallel 3 -v 1
+Remove-Item Env:TRADEHUM_TEST_CLUSTER_PORT
+# Stop only the test cluster you started for this run
+.\web\.venv\Scripts\python.exe -B web/scripts/local_postgres.py stop --bin E:\Software\PostgreSQL18\bin
+```
+
+Expect `OK` and destruction of the isolated databases. The suite exercises signup, trial decisions, verified payment fixtures, placement, mail retries, owner queues and concurrency. It uses captured mail and requires the project test browser. For local UI checks with Docker running, use `docker compose up` in `web` and [local sign-in](http://127.0.0.1:8000/login/).
+
+### Live server
+
+1. Deploy the reviewed web code and templates through the usual release process. Reload the running web, capacity and communications processes together. Check [Billing processing](https://tradehum.com/billing/processing/) for successful capacity and notification jobs. No new environment variable, schema change, static asset or Windows worker installation is required.
+2. Sign in as owner at [TradeHum](https://tradehum.com/login/). Under **Connections & delivery** open [Email connection check](https://tradehum.com/controllers/email-check/) and select **Check email connection**. Expect “The email connection is working.” The equivalent command in the configured service environment is `/opt/tradehum/.venv/bin/python /opt/tradehum/web/manage.py product_email_check`. Locally use `.\web\.venv\Scripts\python.exe -B web/manage.py product_email_check`. A pass means SMTP authentication worked and zero messages were sent. Check the sender, TLS and credentials for failures.
+
+### Payment + email
+
+Use two inboxes you control. Rehearse the capacity shortage on an isolated staging fleet with sandbox billing. Leave active customer machines and live payment settings alone.
+
+1. [Register](https://tradehum.com/register/) with the trial inbox. Check the verification email and verify the address. Signup alone should reserve zero slots.
+2. In [Packages](https://tradehum.com/billing/offers/) request a free trial. Confirm the pending email arrives. In [Free trials](https://tradehum.com/users/free-trials/) check **Pending**. Check [Capacity alerts & reservations](https://tradehum.com/controllers/capacity/) for zero trial reservations. The clock has not started.
+3. In **Free trials** choose **Review** then **Approve & auto-assign** when there is room. Check the **Active** filter, the allocation and the inbox for the start, expiry and Add account link. A failed approval leaves the request pending.
+4. On staging, sign up with the second inbox and settle a sandbox package that cannot yet fit. Leave the account form unopened. Expect one waiting email. Find the subscriber in **Servers & waiting customers**. Follow the [Connection guide](https://tradehum.com/controllers/hosting/guide/) on that environment to bring sufficient new capacity online. Check the subscriber’s own reserved count. A partially available package must keep waiting.
+5. Confirm one access email arrives and opens Add account after sign-in. If details were submitted earlier, check **Account setup requests** and the separate connection result instead. On the owner capacity page see **Hosting requests** for mail status. Queued means processing is outstanding. Accepted by mail server means the provider accepted the handoff. Verify the inbox and spam folder before advertising. Never blindly retry an unconfirmed send.
+
 ## P1 strategy shapes
 
 Local PC · [Phase 1 findings and definitions](p1_strategy_shapes.md). In VS Code open

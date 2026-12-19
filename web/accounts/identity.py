@@ -55,10 +55,18 @@ def send_identity(user, purpose):
     subject = "Verify your TradeHum email" if purpose == "verify" else "Reset your TradeHum password"
     minutes = settings.PASSWORD_RESET_TIMEOUT // 60
     text = f"{subject}\n\n{link}\n\nThis link expires in {minutes} minutes. If you did not request this, ignore it. Never share the link."
+    next_steps = ""
+    if purpose == "verify" and user.signup_pending:
+        next_steps = ("After verification, visit Packages to choose a subscription or request a free trial. "
+                      "Signing up alone doesn’t reserve space for MT5 accounts. If we don’t have enough "
+                      "space for your paid package, we’ll email you when we’ve reserved it for you "
+                      "and you can add your MT5 accounts. "
+                      "Free trials start only after approval.")
+        text += f"\n\nWhat happens next?\n{next_steps}"
     try:
         html = render_to_string('accounts/identity_email.html', {
             'subject':subject, 'link':link, 'verify':purpose == 'verify', 'name':user.first_name,
-            'minutes':minutes})
+            'minutes':minutes, 'next_steps':next_steps})
         if send_mail(subject, text, settings.DEFAULT_FROM_EMAIL, [user.email], html_message=html) != 1:
             raise OSError("Email was not accepted")
     except (OSError, smtplib.SMTPException):

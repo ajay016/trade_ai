@@ -1,3 +1,11 @@
+## 19 December 2026 · Signup, trial and paid reservation emails
+
+**Local PC** · Signup verification includes next steps. A pending trial has a receipt and no reservation or running clock. Approval includes UTC dates and the account link. Paid customers now receive a wait email on a new shortage and one invitation when reserved space becomes usable, even if they never tried to register an MT5 account. Existing pending logins retain their connection result path. The two owner screens show outbound mail status. [Scope and files](project_file_map.md#customer-signup-trial-and-reservation-emails).
+
+**Live server** · Deployment and live service checks remain. No schema or worker change. [Ordered instructions and exact commands](project_commands.md#customer-emails-before-advertising). No ad started.
+
+**Payment + email** · Final isolated run passed 224 tests, including simulated NOWPayments verification, no early reservation, duplicate and stale delivery protection, a disconnected server, owner UI and 1,000 customers competing for ten places. Windows denied 55438. The existing test cluster recovered on temporary loopback port 45438 and was stopped after testing. Local SMTP authentication passed with zero messages sent. Real inbox delivery and the production fleet have not been tested in this change.
+
 ## 19 December 2026 · P1 strategy shapes
 
 **Local PC:** Strategy-first Batch 1, Phase 1.1–1.3 implemented, built and inspected.

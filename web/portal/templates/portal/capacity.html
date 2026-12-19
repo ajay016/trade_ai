@@ -40,7 +40,7 @@
 <section class="panel" id="hosting-requests"><h2>Hosting requests</h2>
 {% for item in incidents %}<article class="capacity-request" id="request-{{ item.pk }}"><div><strong>{% row_number incident_page forloop.counter0 %}. {{ item.owner.email }}</strong><small>{{ item.stage_label }} · {{ item.required }} slot{{ item.required|pluralize }} · {{ item.created_at|date:"d M Y H:i" }} UTC</small></div>
 <div><b>{% if item.stage == 'distribution' %}<a href="{% url 'hosting-placement' item.pk %}">View approved allocation</a>{% elif item.resolved_at %}Capacity restored{% else %}Waiting for capacity{% endif %}</b>
-{% for row in item.deliveries.all %}<small>{% if row.channel == 'ready_email' %}Customer email{% else %}{{ row.channel|capfirst }}{% endif %} · {{ row.destination }} · {% if row.sent_at %}Sent{% elif row.issue %}{{ row.issue }}{% else %}Queued{% endif %}</small>{% endfor %}</div></article>
+{% for row in item.deliveries.all %}<small>{% if row.channel == 'ready_email' %}Customer access email{% elif row.channel == 'wait_email' %}Customer waiting email{% else %}{{ row.channel|capfirst }}{% endif %} · {{ row.destination }} · {% if row.issue %}{{ row.issue }}{% elif row.sent_at %}{% if row.channel == 'telegram' %}Sent{% else %}Accepted by mail server{% endif %}{% else %}Queued{% endif %}</small>{% endfor %}</div></article>
 {% empty %}<p>No capacity shortages have been reported.</p>{% endfor %}{% include 'portal/pagination.html' with paging=incident_page page_anchor='hosting-requests' %}</section>
 <section class="panel"><h2>Notification settings</h2><p>Manage email and Telegram alerts for capacity and free trials.</p>
 <a href="{% url 'notification-settings' %}" class="button">Edit notification settings</a></section></main>{% endblock %}

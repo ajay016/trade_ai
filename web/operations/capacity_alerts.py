@@ -76,16 +76,21 @@ def queue_many(items, now):
     request_work("capacity_mail")
 
 
-def queue_account_ready(item, now):
-    _, created = CapacityDelivery.objects.get_or_create(
-        notice=item, channel='ready_email', destination=item.owner.email, defaults={'retry_at': now}
-    )
-    if created:
-        from billing.background import request_work
-        request_work("capacity_mail")
+def queue_access_emails(items, channel, now):
+    """Customer mail is independent of the owner's optional alert destinations."""
+    if not items:
+        return
+    addresses = dict(get_user_model().objects.filter(pk__in=[item.owner_id for item in items],
+        is_active=True).values_list('pk', 'email'))
+    CapacityDelivery.objects.bulk_create([
+        CapacityDelivery(notice=item, channel=channel, destination=addresses[item.owner_id], retry_at=now)
+        for item in items if addresses.get(item.owner_id)
+    ], batch_size=500, ignore_conflicts=True)
+    from billing.background import request_work
+    request_work("capacity_mail")
 
 
-def send_account_ready(row):
+def send_access_email(row):
     from billing.models import Subscription
     from billing.services import entitlement
     from trading.models import TradingAccount
@@ -93,20 +98,38 @@ def send_account_ready(row):
     sub = Subscription.objects.filter(owner=owner).select_related('package').first()
     access = entitlement(sub) if sub else {}
     accounts = TradingAccount.objects.filter(owner=owner)
-    if (not owner.is_active or not owner.email or access.get('state') not in ('paid', 'grace')
-            or accounts.count() >= access['slots'] or accounts.filter(created_at__gte=row.notice.created_at).exists()):
+    if (not owner.is_active or not owner.email or owner.email != row.destination
+            or (settings.REQUIRE_VERIFIED_EMAIL and not owner.email_verified_at)
+            or access.get('state') not in ('paid', 'grace')):
         return False
-    if CapacityNotice.objects.filter(owner=owner, stage='account', pk__gt=row.notice_id).exists():
+    remaining = access['slots'] - accounts.count()
+    if remaining <= 0 or accounts.filter(created_at__gte=row.notice.created_at).exists():
         return False
-    from .capacity import accepting_hosts
-    if not WindowsSeat.objects.filter(owner=owner, account=None, host__in=accepting_hosts()).exists():
-        raise ValueError('Waiting for account access')
+    package = sub.active_package() or sub.package
     origin = (settings.IDENTITY_PUBLIC_URL or settings.PUBLIC_WEB_URL).rstrip('/')
-    link = origin + reverse('account-register')
-    subject = 'You can now add your MT5 account'
-    body = f'Thank you for your patience. Your TradeHum package is ready for you to add your MT5 account.\n\nAdd your MT5 account: {link}'
-    html = render_to_string('operations/account_ready_email.html', {'link': link})
-    row.destination = owner.email
+    if row.channel == 'wait_email':
+        if row.notice.resolved_at:
+            return False
+        subject = 'We’re preparing your TradeHum package'
+        detail = (f'Your {package.name} subscription is active. We’re preparing space for your MT5 accounts. '
+                  'We’ll email you when we’ve reserved enough space for your entire package and you can '
+                  'add your accounts. No action is needed while you wait.')
+        link, action = origin + reverse('customer-offers'), 'View packages'
+    else:
+        if (not row.notice.resolved_at or CapacityNotice.objects.filter(
+                owner=owner, stage__in=('payment', 'account'), pk__gt=row.notice_id).exists()):
+            return False
+        from .capacity import accepting_hosts
+        # A delayed send must still match the customer's own usable reservations.
+        if WindowsSeat.objects.filter(owner=owner, account=None, host__in=accepting_hosts()).count() < remaining:
+            raise ValueError('Waiting for account access')
+        subject = 'You can now add your MT5 account'
+        detail = (f'Your {package.name} package is ready. We’ve reserved space for your MT5 accounts. '
+                  'Sign in to TradeHum and enter your MT5 account details to connect.')
+        link, action = origin + reverse('account-register'), 'Add your MT5 account'
+    body = f'{subject}\n\n{detail}\n\n{action}: {link}'
+    html = render_to_string('operations/account_ready_email.html', {
+        'subject':subject, 'detail':detail, 'link':link, 'action':action})
     if send_mail(subject, body, settings.DEFAULT_FROM_EMAIL, [owner.email], html_message=html) != 1:
         raise ValueError('Email not accepted')
     return True
@@ -185,8 +208,8 @@ def send_telegram(body):
 
 
 def send_delivery(row):
-    if row.channel == 'ready_email':
-        if not send_account_ready(row):
+    if row.channel in ('ready_email', 'wait_email'):
+        if not send_access_email(row):
             return False
     elif allowed_destination(row.channel, row.destination):
         transmit(row)
@@ -198,4 +221,4 @@ def deliver(limit=20):
     from billing.trial_notifications import deliver as deliver_trials
     from .delivery import process_outbox
     deliver_trials(limit)
-    process_outbox(CapacityDelivery.objects.select_related("notice"), send_delivery, limit)
+    process_outbox(CapacityDelivery.objects.select_related("notice__owner"), send_delivery, limit)

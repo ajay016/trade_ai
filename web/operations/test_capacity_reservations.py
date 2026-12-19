@@ -154,6 +154,78 @@ class ReservationTests(TransactionTestCase):
         self.assertEqual(WindowsSeat.objects.count(), 2)
         self.assertFalse(CapacityNotice.objects.filter(resolved_at=None).exists())
 
+    def test_paid_customer_without_account_attempt_gets_wait_then_ready_only_for_own_reservations(self):
+        from worker_gateway.models import HostConnection, Worker
+        from .remote_hosts import sync
+        CapacitySettings.objects.create(pk=1, email_enabled=False, telegram_enabled=False)
+        self.host.draining = True
+        self.host.save(update_fields=['draining'])
+        check_signup(self.user)
+        check_signup(self.other)
+        self.pay()
+        reconcile()
+        deliver()
+        deliver()
+        wait, = mail.outbox
+        self.assertEqual(wait.to, [self.user.email])
+        for part in (wait.body, wait.alternatives[0].content):
+            self.assertIn('Duo subscription is active', part)
+            self.assertIn('We’ll email you when we’ve reserved', part)
+            self.assertNotIn('/accounts/new/', part)
+        host = register_host('new-server', 'mt5_readonly', 2, 1)
+        worker = Worker.objects.create(label='new worker')
+        HostConnection.objects.create(host=host, worker=worker)
+        BrokerTerminalTemplate.objects.create(host=host, broker='*', actor=self.root, size=100)
+        reconcile()
+        deliver()
+        self.assertFalse(WindowsSeat.objects.exists())
+        self.assertEqual(len(mail.outbox), 1)
+        sync(host.pk, worker.pk, b'{"action":"list"}')
+        reconcile()
+        self.assertEqual(WindowsSeat.objects.filter(owner=self.user, host=host, account=None).count(), 2)
+        self.assertFalse(WindowsSeat.objects.filter(owner=self.other).exists())
+        deliver()
+        reconcile()
+        deliver()
+        self.assertEqual(len(mail.outbox), 2)
+        ready = mail.outbox[-1]
+        self.assertEqual(ready.to, [self.user.email])
+        self.assertEqual(ready.subject, 'You can now add your MT5 account')
+        self.assertIn('/accounts/new/', ready.alternatives[0].content)
+        self.assertEqual(CapacityDelivery.objects.filter(channel='ready_email', sent_at__isnull=False).count(), 1)
+        self.client.force_login(self.root)
+        page = self.client.get('/controllers/capacity/')
+        self.assertContains(page, f'Customer waiting email · {self.user.email} · Accepted by mail server')
+        self.assertContains(page, f'Customer access email · {self.user.email} · Accepted by mail server')
+
+    def test_ready_email_rechecks_entire_package_after_disconnection_and_skips_outdated_wait(self):
+        other_host = self.split_paid_reservations()
+        other_host.heartbeat_at = timezone.now() - timedelta(minutes=5)
+        other_host.save(update_fields=['heartbeat_at'])
+        deliver()
+        self.assertFalse(any(self.user.email in m.to for m in mail.outbox))
+        queued = CapacityDelivery.objects.get(channel='ready_email')
+        self.assertIsNone(queued.sent_at)
+        self.assertTrue(queued.issue)
+        other_host.heartbeat_at = timezone.now()
+        other_host.save(update_fields=['heartbeat_at'])
+        CapacityDelivery.objects.filter(pk=queued.pk).update(retry_at=timezone.now())
+        deliver()
+        deliver()
+        self.assertEqual([m.subject for m in mail.outbox if self.user.email in m.to],
+                         ['You can now add your MT5 account'])
+
+    def test_signup_alone_never_reserves_space_or_receives_a_paid_package_email(self):
+        self.host.draining = True
+        self.host.save(update_fields=['draining'])
+        check_signup(self.other)
+        self.host.draining = False
+        self.host.save(update_fields=['draining'])
+        reconcile()
+        deliver()
+        self.assertFalse(WindowsSeat.objects.filter(owner=self.other).exists())
+        self.assertFalse(any(self.other.email in m.to for m in mail.outbox))
+
     def test_hosting_overview_groups_requests_and_distinguishes_paid_waiters(self):
         resize_host(self.root,self.host.name,1,2)
         self.pay()
@@ -192,7 +264,9 @@ class ReservationTests(TransactionTestCase):
         with self.assertRaisesMessage(ValidationError, 'We’ll email you as soon as you can add your MT5 account'):
             create_draft_account(self.other, paid_payload())
         deliver()
-        self.assertFalse(any(self.other.email in message.to for message in mail.outbox))
+        self.assertEqual([m.subject for m in mail.outbox if self.other.email in m.to],
+                         ['We’re preparing your TradeHum package'])
+        mail.outbox.clear()
         extra = register_host('host-b', 'mt5_readonly', 3, 1)
         from worker_gateway.models import HostConnection, Worker
         from .remote_hosts import sync
@@ -300,7 +374,8 @@ class ReservationTests(TransactionTestCase):
         self.assertEqual(set(WindowsSeat.objects.values_list('id','host_id')),before)
         reconcile(renewal.access_end)
         self.assertFalse(WindowsSeat.objects.exists())
-        self.assertFalse(CapacityDelivery.objects.filter(channel='ready_email').exists())
+        deliver()
+        self.assertFalse(any(self.user.email in message.to for message in mail.outbox))
 
     def test_unconfigured_fleet_fails_closed_signup_still_available(self):
         self.template.delete()
@@ -480,6 +555,9 @@ class ReservationTests(TransactionTestCase):
             HostConnection.objects.create(host=host,worker=agent)
             sync(host.pk, agent.pk, b'{"action":"list"}')
             self.assertTrue(WindowsSeat.objects.filter(account=account, host=host).exists())
+            deliver()
+            self.assertFalse(any(self.other.email in m.to for m in mail.outbox))
+            mail.outbox.clear()
             history = '/controllers/hosting/requests/' + str(account.pk) + '/history/'
             self.assertContains(self.client.get(history), 'Reserved for this submitted account')
             self.assertContains(self.client.get(history), host.label)

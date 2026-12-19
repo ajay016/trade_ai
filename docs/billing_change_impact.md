@@ -1,3 +1,11 @@
+## 19 December · Trial and subscription emails before advertising
+
+Three identity send sites cover registration, link requests and owner-assisted verification. Only pending signup verification adds next steps. Two trial request callers (package choice and owner grant) and three runtime decision callers (review screen, CLI and owner grant) share the same transaction. Approval remains the only trial reservation and start event. A pending customer receipt goes through the existing trial outbox independently of optional owner alerts.
+
+Both plan writers (reconciliation and approved distribution) queue paid waiting and access messages through the capacity outbox. A shortage can resolve even when nobody opened Add account. Overlapping signup, package and add-account waits collapse into one access invitation. Delivery checks the active customer, address, entitlement, newly submitted accounts and usable reservations. Submitted logins follow their setup result. The capacity and communications jobs continue to run separately.
+
+Five screens reviewed across registration, Packages, Add account, Free trials and Capacity alerts & reservations. The latter two display mail status. No new tables or retroactive receipts. Existing open paid shortages qualify on resolution. Existing reservations, trial periods, billing dates, payment rules and trading permissions remain unchanged. [Rehearsal and checks](project_commands.md#customer-emails-before-advertising).
+
 ## 18 December · Delayed receipt and open subscription tabs
 
 A selected first package follows its outstanding invoice, including a replacement after withdrawal. Current access follows `Subscription.active_package()`, including prepaid boundaries. Package cards disable the relevant action. Subscription shows the last applicable receipt separately from the next price. Customer and owner detail share the display. Five customer screens read the same scoped progress endpoint through `payment_watch.js` (Packages, Subscription, package change, invoice and existing checkout). The payment result uses its own read-only view. Hidden pages pause checks and recheck on return.

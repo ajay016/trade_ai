@@ -48,6 +48,8 @@ class CustomerEmailFlowTests(TestCase):
     def test_reset_password_mismatch_keeps_old_password_and_link_usable(self):
         user=User.objects.create_user('customer',self.address,self.password,email_verified_at=timezone.now())
         self.client.post('/forgot-password/',{'email':self.address})
+        for part in (mail.outbox[-1].body, mail.outbox[-1].alternatives[0].content):
+            self.assertNotIn('paid package', part)
         self.assertContains(self.open_link(self.client),'name="confirm_password"')
         self.assertContains(self.client.post('/reset-password/',{'password':self.password+'new','confirm_password':'different'}),'passwords don’t match')
         user.refresh_from_db()
@@ -59,9 +61,12 @@ class CustomerEmailFlowTests(TestCase):
     @override_settings(IDENTITY_PUBLIC_URL='https://customer.example.test')
     def test_email_buttons_use_the_configured_public_identity_origin(self):
         self.signup()
+        self.assertEqual(len(mail.outbox), 1)
         for part in (mail.outbox[-1].body,mail.outbox[-1].alternatives[0].content):
             self.assertIn('https://customer.example.test/verify-email/',part)
             self.assertNotIn('localhost',part)
+            self.assertIn('we’ll email you when we’ve reserved it for you', part)
+            self.assertIn('Free trials start only after approval', part)
 
     def test_unavailable_link_offers_the_correct_recovery_action(self):
         for path,action in (('/verify-email/','/resend-verification/'),('/reset-password/','/forgot-password/')):

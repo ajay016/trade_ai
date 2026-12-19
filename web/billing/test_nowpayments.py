@@ -105,7 +105,7 @@ class CryptoTests(TestCase):
 
     @override_settings(CAPACITY_HOSTLESS_FIXTURE=False)
     def test_can_pay_with_no_windows_hosts_and_add_account_waits(self):
-        from operations.models import CapacityNotice, WindowsSeat
+        from operations.models import CapacityDelivery, CapacityNotice, WindowsSeat
         from trading.services import create_draft_account
         from trading.tests import KEY, paid_payload
         item = self.create()
@@ -115,6 +115,7 @@ class CryptoTests(TestCase):
         self.assertIsNotNone(self.invoice.paid_at)
         self.assertFalse(WindowsSeat.objects.filter(owner=self.user).exists())
         self.assertTrue(CapacityNotice.objects.filter(owner=self.user, stage='payment').exists())
+        self.assertEqual(CapacityDelivery.objects.get(channel='wait_email').destination, self.user.email)
         with patch('trading.exness_report.lookup_fingerprint', return_value=uuid4()), \
                 self.settings(ACCOUNT_FINGERPRINT_KEY=KEY), self.assertRaises(ValidationError) as wait:
             create_draft_account(self.user, paid_payload())
