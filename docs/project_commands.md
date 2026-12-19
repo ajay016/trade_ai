@@ -32,6 +32,53 @@ Use two inboxes you control. Rehearse the capacity shortage on an isolated stagi
 4. On staging, sign up with the second inbox and settle a sandbox package that cannot yet fit. Leave the account form unopened. Expect one waiting email. Find the subscriber in **Servers & waiting customers**. Follow the [Connection guide](https://tradehum.com/controllers/hosting/guide/) on that environment to bring sufficient new capacity online. Check the subscriber’s own reserved count. A partially available package must keep waiting.
 5. Confirm one access email arrives and opens Add account after sign-in. If details were submitted earlier, check **Account setup requests** and the separate connection result instead. On the owner capacity page see **Hosting requests** for mail status. Queued means processing is outstanding. Accepted by mail server means the provider accepted the handoff. Verify the inbox and spam folder before advertising. Never blindly retry an unconfirmed send.
 
+## P1 O2 repeated levels
+
+Local PC · [design and results](p1_rejection_outcomes.md). Already trained,
+scored and inspected on this PC. Open `trade_ai` in VS Code using the existing
+`venv\Scripts\python.exe` interpreter and activated PowerShell terminal.
+No new downloads, .env changes, broker login or server action.
+
+```powershell
+python -m trading_app.services.rejection_outcomes inspect
+```
+
+Expected: `O2 STOP`, 1,058 spaced, 980 usable, 78 missing, 87 weeks;
+PLUS 50.31% hits, Brier .25728. STOP means the comparison finished but the
+candidate failed. This verifies checksums and recalculates the primary
+scores without fitting. Optional detail:
+
+```powershell
+$o2 = "data\research\xauusd\rejection_outcomes\icmarkets-xauusd-o2-01"
+$r = Get-Content -Raw "$o2\report.json" | ConvertFrom-Json
+$r.O2.overall.plus.calibration
+$r.O2.improvement | ConvertTo-Json -Depth 4
+$r.O2.groups.third | ConvertTo-Json -Depth 5
+$r.flags
+```
+
+`$o2` is the ignored local folder, `$r` the report. Also contains
+`predictions.npz` (validation rows, inputs, answers and predictions, no
+deployable weights) and `manifest.json` (source, code and output hashes).
+
+Optional offline tests:
+
+```powershell
+python -m unittest discover -s tests -p test_rejection_outcomes.py -v
+python -m unittest discover -s tests -p test_sweep_outcomes.py
+python -m unittest discover -s tests -p "test_strategy*.py"
+python -m unittest discover -s tests -p test_market_prediction_dataset.py
+python -m unittest discover -s tests -p test_decision_episode_chart.py
+python -m pip check
+```
+
+Expect OK (13, 17, 32, 36 and 24 tests respectively) and no broken requirements.
+Build reference only: `python -m trading_app.services.rejection_outcomes run`
+was run once here. Do **not** repeat. “Study exists” protects the saved
+result. Missing file: check the repo root and original local artifacts.
+Hash, timing, parity or role errors: stop and check the inputs; do not bypass
+the checks, replace files or use another dataset under the same ID.
+
 ## P1 O1 and O1b
 
 Local PC · [development results and rules](p1_sweep_outcomes.md).

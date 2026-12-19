@@ -146,7 +146,10 @@ Later counts use each stage's own timestamp. The main reduction was from
 signals across five later weeks, below all three minimums. No V34 answer
 lookup, training, likelihood estimate or claim about profitability.
 
-## Next recommendation · O2 (not implemented)
+## Original recommendation · O2
+
+[Now completed: O2 results](p1_rejection_outcomes.md). The proposal below
+is retained for provenance. No Batch 1 directional candidate qualified.
 
 One distinct question from Batch 1: on S04 support/resistance returns, does
 the history of earlier visits and the current rejection improve prediction

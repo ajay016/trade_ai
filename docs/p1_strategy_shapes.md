@@ -3,6 +3,7 @@
 19 December 2026 · Local PC, XAUUSD only. **Phases 1 and 2.1 complete.
 [Phase 2.2 scoring implemented; supervised recognition paused](p1_blind_review.md).**
 [O1 forecast ML ran; O1b capacity checked](p1_sweep_outcomes.md).
+[O2 completed; Batch 1 directional research closed](p1_rejection_outcomes.md).
 No trading model, broker action or profitability claim.
 
 ## What changed
@@ -118,7 +119,9 @@ A gap or archive end can interrupt a sequence; never count it as a failure.
 
 ## Outcome track
 
-**O1/O1b completed.** [Results, controls and proposed O2](p1_sweep_outcomes.md).
+**O1/O1b and O2 completed.** [Sweep results and controls](p1_sweep_outcomes.md).
+[O2 repeated-level ML](p1_rejection_outcomes.md) missed the probability
+and movement comparisons. No candidate advances to trade simulation.
 S02 did not qualify. V34 too sparse to train. The original design below
 separates the question “is this a
 recognizable setup?” from “does knowing the setup improve a forecast of the
@@ -178,6 +181,10 @@ credit for information observed later. Sparse means inconclusive, not a
 reason to loosen thresholds. Do not let V34 rescue an O1 miss.
 
 ## What's left · decision gates
+
+Below are conditional product stages, not automatic next actions. Batch 1
+directional research stops here. [Separate range question](p1_rejection_outcomes.md#decision-and-next-step)
+is proposed only.
 
 - **Phase 2.1 done, 2.2 tools built, independent reviews pending**:
   the [blind pilot](p1_blind_review.md) froze a recognition rubric. Its design:

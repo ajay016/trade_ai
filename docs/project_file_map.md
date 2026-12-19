@@ -5,6 +5,33 @@
 - `web/operations/capacity.py`, `capacity_alerts.py` and `operations/account_ready_email.html` handle paid shortages and account access through the existing capacity and communications jobs. `portal/capacity.html` distinguishes waiting and access mail.
 - Tests changed in `accounts/test_customer_email_flow.py`, `billing/test_trial_requests.py`, `billing/test_nowpayments.py`, `operations/test_capacity_reservations.py` and `operations/test_notifications.py` under `web`. See [callers, screens and existing data](billing_change_impact.md#19-december--trial-and-subscription-emails-before-advertising) and [commands](project_commands.md#customer-emails-before-advertising).
 
+## P1 O2 repeated levels
+
+[Frozen design and findings](p1_rejection_outcomes.md) · [local commands](project_commands.md#p1-o2-repeated-levels).
+
+- `src/trading_app/decision_episodes/strategy_shapes.py`: `Levels.nearest_with_visits`
+  exposes the separated, confirmed pivots already counted by `nearest`. The
+  Phase 1 caller retains its original interface, thresholds and result.
+- `src/trading_app/decision_episodes/rejection_forecast.py` owns O2.
+  `RejectionStream.push` reconstructs S04; `contact_features` freezes the
+  approach and prior visits; `confirmed_features` adds the completed
+  rejection. `replay` checks archive parity; `compare` reports third and
+  later visits without selecting a subgroup.
+- `src/trading_app/decision_episodes/sweep_forecast.py`: shared O1/O2
+  `train_fold` fits the entire supplied PLUS design. `evaluate` checks the
+  feature contract, retains O1's S03 count only for O1, applies the original
+  gates. Two research callers; no change to the existing O1 artifacts.
+- `src/trading_app/services/rejection_outcomes.py`: `run` publishes one
+  results folder, `inspect` verifies hashes and recalculates validation
+  scores from saved predictions. No model deployment or operator control.
+- `tests/test_rejection_outcomes.py`: mirrored and delayed contacts, gaps,
+  confirmation chronology, design width, unseen answers, grouping, unchanged
+  archives and output integrity. Regression scope: shape/recognition, O1,
+  chart and forecast dataset suites.
+- Impact: 1 new offline CLI, 0 customer/owner screens, jobs or execution
+  callers. Historical sources read only. No changes to P2, billing, email,
+  broker, risk, server or live acceptance.
+
 ## P1 O1 and O1b
 
 Local only · [protocol and decision](p1_sweep_outcomes.md) · [commands](project_commands.md#p1-o1-and-o1b).
