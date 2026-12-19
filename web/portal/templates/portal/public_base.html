@@ -73,6 +73,7 @@
       <a href="/#how">How it works</a>
       <a href="{% url 'public-pricing' %}"{% if page == 'pricing' %} aria-current="page"{% endif %}>Packages</a>
       <a href="{% url 'website-about' %}" {% if page == 'about' %}aria-current="page"{% endif %}>About us</a>
+      <a href="{% url 'help-library' %}" {% if page == 'help' %}aria-current="page"{% endif %}>Help Center</a>
     </div>
     <div class="nav__actions">
       <button class="icon-btn theme-toggle" type="button" data-theme-toggle aria-label="Switch to dark mode">
@@ -98,6 +99,7 @@
     <a href="/#how">How it works <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
     <a href="{% url 'public-pricing' %}">Packages <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
     <a href="{% url 'website-about' %}" {% if page == 'about' %}aria-current="page"{% endif %}>About us <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+    <a href="{% url 'help-library' %}" {% if page == 'help' %}aria-current="page"{% endif %}>Help Center <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
   </nav>
   {% block mobile_account %}<div class="mobile-menu__actions">
     {% if workspace_url %}
@@ -132,6 +134,7 @@
           <li><a href="/#controls">Your controls</a></li>
           <li><a href="{% url 'public-pricing' %}">Packages</a></li>
           <li><a href="/#faq">Questions</a></li>
+          <li><a href="{% url 'help-library' %}">Help Center</a></li>
           <li><a href="{% url 'website-about' %}">About TradeHum</a></li>
         </ul>
       </div>

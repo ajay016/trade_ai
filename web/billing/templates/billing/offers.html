@@ -31,6 +31,7 @@
 </header>
 {% endblock %}
 {% block billing_body %}
+<p>Guides &nbsp; <a href="{% url 'help-guide' 'trial' %}"><u>Free trial</u></a> · <a href="{% url 'help-guide' 'packages' %}"><u>Choose a package</u></a> · <a href="{% url 'help-guide' 'payments' %}"><u>Payments and fees</u></a></p>
 {% if initial_checkout %}
   {% include 'billing/payment_watch.html' with watched=initial_checkout status=initial_status %}
 {% elif panel_billing.watch_invoice.checkout_state %}

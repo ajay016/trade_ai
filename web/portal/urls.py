@@ -1,11 +1,16 @@
 from django.urls import path
-from . import views, trials, navigation
+from . import views, trials, navigation, help_center
 from .legacy_console import console as legacy_console
 from .options import options
 from .telegram_login import connection as telegram_connection
 from .capacity import dashboard as capacity_dashboard, notification_settings
 
 urlpatterns = [path("", views.home, name="home"), path("logout/", views.sign_out)]
+urlpatterns += [
+    path('help/guides/', help_center.library, name='help-library'),
+    path('help/guides/<slug:slug>/', help_center.library, name='help-guide'),
+    path('workspace/tutorials/', help_center.editor, name='help-editor'),
+]
 urlpatterns += [path('workspace/queue-counts/', navigation.queue_counts, name='owner-queue-counts')]
 urlpatterns += [path('users/free-trials/', trials.queue, name='trial-queue'),
                 path('users/free-trials/<int:pk>/servers/', trials.servers, name='trial-servers'),

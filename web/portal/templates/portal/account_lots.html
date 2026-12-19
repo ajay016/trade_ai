@@ -1,5 +1,6 @@
 {% extends 'portal/panel_base.html' %}{% load static %}{% block title %}Lot rules · {{ account.label }}{% endblock %}
 {% block panel_body %}<main id="content" class="focused-pane"><a href="/accounts/{{ account.pk }}/">← {{ account.label }}</a>
+<a class="panel-action" href="{% url 'help-guide' 'lots' %}">How to read lot rules</a>
 <section class="panel" style="max-width:54rem"><header><h1>Equity &amp; lot rules</h1><p>The equity tier sets the size of each trade in a two-trade group. Three-target groups split the same total lots, with any extra lot increments going to the earlier targets.</p></header>
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}{% for message in messages %}<p role="{% if message.level >= 40 %}alert{% else %}status{% endif %}">{{ message }}</p>{% endfor %}
 <form method="post" data-lot-rules>{% csrf_token %}<input type="hidden" name="revision" value="{{ account.lot_revision }}">

@@ -2,6 +2,7 @@
 {% block page_styles %}{{ block.super }}<link rel="stylesheet" href="{% static 'portal/policy_admin.css' %}?v=editor-layout3">{% endblock %}
 {% block panel_body %}<main id="content" class="policy-admin">
 <h1>Website pages</h1>
+<p><a class="panel-action" href="{% url 'help-editor' %}">Help Center videos and Telegram channel →</a></p>
 {% for message in messages %}<p class="notice" role="{% if message.level >= 40 %}alert{% else %}status{% endif %}">{{ message }}</p>{% endfor %}
 {% if not operator %}<p class="notice" role="status"><strong>Add a public contact before submitting these pages for payment review.</strong> Customers need a working address for refund and privacy requests.</p>{% endif %}
 <div class="policy-cards">{% for row in rows %}<section class="panel"><h2>{{ row.title }}</h2><p>{{ row.summary }}</p>

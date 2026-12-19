@@ -1,0 +1,79 @@
+{% extends 'portal/public_base.html' %}{% load static %}
+{% block page_assets %}
+<link rel="stylesheet" href="{% static 'portal/public/help.css' %}">
+<script src="{% static 'portal/public/help.js' %}" defer></script>
+{% endblock %}
+{% block content %}
+<div class="wrap hc">
+{% if guide %}
+  <a class="hc-back" href="{% url 'help-library' %}">← Help Center</a>
+  <article class="hc-reader">
+    <header class="hc-hero">
+      <span class="hc-label">{{ guide.category }} · Guide {{ number|stringformat:"02d" }}</span>
+      <h1>{{ guide.title }}</h1>
+      <p>{{ guide.summary }}</p>
+    </header>
+    {% if video_id %}
+    <section class="hc-film" aria-label="Video tutorial">
+      <a class="hc-play" data-video="{{ video_id }}" href="https://www.youtube.com/watch?v={{ video_id }}">▶ Watch the tutorial</a>
+      <p>Playing loads YouTube. The same steps are written below.</p>
+      <a class="hc-link" href="https://www.youtube.com/watch?v={{ video_id }}" target="_blank" rel="noopener">Open on YouTube ↗</a>
+    </section>
+    {% endif %}
+    <div class="hc-article">
+      <ol>{% for title, body in guide.steps %}
+        <li><h2>{{ title }}</h2><p>{{ body }}</p></li>
+      {% endfor %}</ol>
+      <aside><h2>{{ guide.question }}</h2><p>{{ guide.answer }}</p></aside>
+      <nav aria-label="Guide actions">
+        <a class="hc-action" href="{{ guide.path }}">{{ guide.action }} ↗</a>
+        {% if next_guide %}<a class="hc-link" href="{% url 'help-guide' next_guide.slug %}">Next · {{ next_guide.title }} →</a>
+        {% else %}<a class="hc-link" href="{% url 'help-library' %}">All guides →</a>{% endif %}
+      </nav>
+    </div>
+  </article>
+{% else %}
+  <header class="hc-hero">
+    <span class="hc-label">TradeHum · Help Center</span>
+    <h1>How can we help?</h1>
+    <div data-filter hidden>
+      <label for="guide-query">Search guides and questions</label>
+      <input id="guide-query" type="search" autocomplete="off" placeholder="Try “MT5”, “trial” or “invoice”">
+    </div>
+    <noscript>Browse the guides and frequently asked questions below.</noscript>
+  </header>
+  <div class="hc-topics" role="group" aria-label="Filter by topic" data-filter hidden>
+    <button type="button" data-topic="" aria-pressed="true">All topics</button>
+    {% for category in categories %}<button type="button" data-topic="{{ category }}" aria-pressed="false">{{ category }}</button>{% endfor %}
+  </div>
+  <h2 class="hc-heading">Guides <span role="status" id="guide-count">{{ guides|length }}</span></h2>
+  <div class="hc-grid">
+    {% for item in guides %}
+    <a class="hc-card" href="{% url 'help-guide' item.slug %}" data-guide="{{ item.slug }}" data-category="{{ item.category }}">
+      <span class="hc-label">{{ forloop.counter|stringformat:"02d" }} &nbsp; / &nbsp; {{ item.category }}</span>
+      <h3>{{ item.title }}</h3>
+      <p>{{ item.summary }}</p>
+      <span class="hc-strip">5 steps{% if item.slug in videos %} · ▶ Video{% endif %}<b aria-hidden="true">↗</b></span>
+      <span hidden>{% for title, body in item.steps %} {{ title }} {{ body }} {% endfor %}</span>
+    </a>
+    {% endfor %}
+  </div>
+  <p id="guide-empty" hidden>No guides matched. <button class="hc-link" id="guide-reset" type="button">Show all guides</button></p>
+  <section class="hc-questions">
+    <h2 class="hc-heading">Common questions</h2>
+    {% for item in guides %}
+      <details id="faq-{{ item.slug }}"><summary>{{ item.question }}</summary>
+        <p>{{ item.answer }}</p><a class="hc-link" href="{% url 'help-guide' item.slug %}">{{ item.title }} →</a>
+      </details>
+    {% endfor %}
+  </section>
+{% endif %}
+{% if contact or telegram %}
+  <section class="hc-support">
+    <div><h2>Still need help?</h2><p>Keep passwords and verification codes private.</p></div>
+    {% if contact %}<a class="hc-link" href="mailto:{{ contact }}">Email support ↗</a>{% endif %}
+    {% if telegram %}<a class="hc-link" href="https://t.me/{{ telegram }}" target="_blank" rel="noopener noreferrer">Telegram channel ↗</a>{% endif %}
+  </section>
+{% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,51 @@
+.hc { padding-block:clamp(28px,5vw,72px); overflow-wrap:anywhere }
+.hc [hidden] { display:none!important }
+.hc-hero { background:var(--gunmetal); color:var(--ivory); border-radius:24px; padding:clamp(24px,5vw,64px); border:1px solid #414440 }
+.hc-label { font:700 .8rem/1.4 var(--font-mono, monospace); text-transform:uppercase; letter-spacing:.08em }
+.hc-hero .hc-label { color:var(--lime) }
+.hc h1 { margin:14px 0 22px; font-size:clamp(2.1rem,5vw,4.35rem); color:inherit; line-height:1.03; letter-spacing:-.045em; text-wrap:balance }
+.hc-hero p { font-size:1.15rem; color:var(--ivory); max-width:60ch }
+.hc-hero label { font-size:.95rem; font-weight:600 }
+.hc-hero input { display:block; margin-top:8px; background:var(--ivory); color:var(--gunmetal); width:min(100%,670px); border:0; padding:17px 20px; font:inherit; border-radius:12px }
+.hc-hero input::placeholder { color:#555953 }
+.hc-hero input:focus-visible { outline:3px solid var(--orange); outline-offset:3px }
+.hc-topics,.hc-article nav,.hc-support { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:24px }
+.hc-topics button,.hc-action,.hc-play { border:1px solid var(--line-strong); color:var(--ink); font:inherit; font-weight:650; background:var(--surface); padding:10px 17px; border-radius:12px; cursor:pointer }
+.hc-topics button[aria-pressed=true],.hc-action,.hc-play { color:var(--gunmetal); background:var(--orange) }
+.hc-topics button:hover,.hc-action:hover,.hc-play:hover { background:var(--lime); color:var(--gunmetal) }
+.hc-heading { margin:40px 0 16px; font-size:1.7rem; letter-spacing:-.03em }
+.hc-heading span { font-size:1rem; background:var(--surface-2); padding:4px 9px; border-radius:8px; vertical-align:middle }
+.hc-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(325px,100%),1fr)); gap:16px }
+.hc-card,.hc-support,.hc-article aside { border-radius:18px; border:1px solid var(--line-strong); background:var(--surface); padding:24px; color:var(--ink) }
+.hc-card,.hc-play,.hc-action { text-decoration:none }
+.hc-card { display:flex; flex-direction:column; gap:12px }
+.hc-card:hover h3,.hc-card:focus-visible h3 { text-decoration:underline; text-underline-offset:4px }
+.hc-card:hover { box-shadow:inset 0 0 0 2px var(--orange) }
+.hc-card h3,.hc-article h2,.hc-support h2 { font-size:1.35rem; letter-spacing:-.025em; line-height:1.25; margin:0 }
+.hc-card p,.hc-support p,.hc-article p,.hc-questions p { color:var(--ink-2); margin:0 0 12px; line-height:1.65 }
+.hc-strip { margin-top:auto; border-top:1px solid var(--line-strong); padding-top:12px; display:flex; justify-content:space-between; font-size:.94rem; font-weight:650 }
+.hc-questions details { padding:18px 4px; border-top:1px solid var(--line-strong) }
+.hc-questions summary { cursor:pointer; font-size:1.1rem; font-weight:650 }
+.hc-questions p { max-width:75ch; margin-top:8px }
+.hc-link,.hc-back { font:inherit; text-decoration:underline; text-underline-offset:4px; font-weight:600; background:none; color:var(--ink); border:none; cursor:pointer }
+.hc-back { margin-bottom:22px; display:inline-block }
+.hc-reader { max-width:940px; margin:auto }
+.hc-article { max-width:740px; margin:auto }
+.hc-article ol { list-style:none; padding:0; counter-reset:guide }
+.hc-article li { position:relative; counter-increment:guide; padding:30px 0 18px 56px; border-bottom:1px solid var(--line-strong) }
+.hc-article li:before { position:absolute; left:0; top:27px; content:counter(guide,decimal-leading-zero); padding:8px 10px; font:700 1rem/1.4 monospace; color:var(--lime); background:var(--gunmetal); border-radius:10px }
+.hc-article aside { margin-top:32px }
+.hc-article p { margin-top:8px; font-size:1.06rem }
+.hc-article nav { justify-content:space-between; gap:18px }
+.hc-support { margin:48px auto 0; gap:20px }
+.hc-support div { margin-right:auto }
+.hc-support p { margin:4px 0 0 }
+.hc-film { padding:24px 0; border-bottom:1px solid var(--line-strong); display:flex; align-items:center; gap:16px; flex-wrap:wrap }
+.hc-film iframe { width:100%; aspect-ratio:16/9; border:0; border-radius:14px }
+.hc-film p { font-size:.95rem; margin:0 }
+@media(max-width:560px) {
+  .hc-topics { gap:6px }
+  .hc-topics button { font-size:.91rem; padding:10px 12px }
+  .hc-article li { padding-left:44px }
+  .hc-article li:before { font-size:.85rem; padding:7px }
+}

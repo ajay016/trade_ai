@@ -2,6 +2,7 @@
   <div>
     {% if not selected_customer %}<p class="account-kicker">Broker workspace</p>{% endif %}
     <h1>{% if connection_page %}{{ account.label }}{% elif selected_customer %}Customer accounts{% elif account_scope == "fleet" %}All accounts{% else %}My accounts{% endif %}</h1>
+    {% if not selected_customer %}<p><a href="{% url 'help-guide' 'connect' %}"><u>MT5 setup guide</u></a> · <a href="{% url 'help-guide' 'automation' %}"><u>Automation help</u></a></p>{% endif %}
     <p>{% if connection_page %}{{ account.broker }} · MT5 server {{ account.server }} · Login {{ account.masked_login }}{% else %}{% if selected_customer %}{{ selected_customer.email }}{% else %}Your own trading accounts.{% if root %} Manage customer accounts from Customers.{% endif %}{% endif %}{% endif %}</p>
   </div>
   {% if account_usage %}

@@ -31,6 +31,8 @@
   </nav>
 {% elif readiness %}
   {% load static %}
+  <p><a class="panel-action" href="{% url 'help-library' %}">Customer guides</a>
+  {% if request.user.is_superuser %}<a class="panel-action" href="{% url 'help-editor' %}">Manage tutorial links</a>{% endif %}</p>
   <section class="panel"><h2>Exness partner connection</h2>
     <p>Check whether this Django server can read the partner report used to verify customer MT5 accounts.</p>
     <form id="exness-access-check" data-inline-check method="post" action="{% url 'partner-readiness' %}">{% csrf_token %}
@@ -43,6 +45,7 @@
   </section>
 {% else %}
   <nav class="directory-grid" data-card-row aria-label="Workspace help">
+    <a class="panel" href="{% url 'help-library' %}"><h2>Help Center</h2><p>Search step-by-step guides and common questions.</p></a>
     <a class="panel" href="/accounts/"><h2>Account connections</h2><p>Review your registered accounts and connection details.</p></a>
     <a class="panel" href="/trades/"><h2>Trading reports</h2><p>Filter account activity or export a report.</p></a>
     <a class="panel" href="/subscription/"><h2>Subscription</h2><p>Check access dates, invoices and payment instructions.</p></a>

@@ -1,3 +1,7 @@
+## 19 December · Customer help library
+
+**Local PC** · Ten written and narrated walkthroughs use illustrative data. **Live server** · Deploy the web release before publishing the video links. **Payment + email** · No changes to payment, delivery or research rules. [Publishing checklist](project_commands.md#customer-help-and-tutorial-publishing).
+
 ## 19 December · Customer onboarding before advertising
 
 **Local PC** · Signup, pending trial and paid capacity notifications are implemented. **Live server** · Rollout and queue checks remain. **Payment + email** · Confirm receipt in controlled inboxes with a sandbox capacity rehearsal before promoting the service. [Test sequence](project_commands.md#customer-emails-before-advertising). Trading and research rules are unchanged.

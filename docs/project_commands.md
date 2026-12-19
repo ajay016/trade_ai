@@ -1,3 +1,34 @@
+## Customer help and tutorial publishing
+
+### Local PC
+
+Open the repository folder `trade_ai` in VS Code and select `web\.venv\Scripts\python.exe` for the test runner. The media lives outside Git. Open `..\TradeHum-Media\Preview.html` in a browser. The ten MP4s, matching JPGs, English SRTs, YouTube titles and descriptions, and Telegram drafts use matching numbers. Keep the three media folders next to the preview. `..\TradeHum-Studio` holds the offline production tools and demo captures.
+
+For regression checks use the disposable database instructions in [Customer emails before advertising](#customer-emails-before-advertising). Set the temporary port to match the isolated test cluster. This run used the following commands at the repository root.
+
+```powershell
+$env:TRADEHUM_TEST_CLUSTER_PORT='45438'
+.\web\.venv\Scripts\python.exe -B web/scripts/test_product.py portal.test_help_center portal.test_home billing.test_public_pages billing.test_website_policies portal.test_workspace portal.test_customer_workspaces billing.test_trial_requests billing.test_commercial_browser --parallel 3 -v 1
+Remove-Item Env:TRADEHUM_TEST_CLUSTER_PORT
+```
+
+Expect `OK`. The browser tests use local fixtures for search, navigation, posting links and loading an embedded player. A missing Chromium executable means the test interpreter needs its Playwright browser installed. Stop only the test cluster started for this run.
+
+To preview the app in the configured development stack, run `docker compose up -d web nginx` in `trade_ai`. Compose runs migrations before the web service and reads static files from source. If web was already running, use `docker compose restart web` to pick up the new URLs. Open [Help Center](http://127.0.0.1:8000/help/guides/) and search for “invoice”. The signed-in [owner editor](http://127.0.0.1:8000/workspace/tutorials/) accepts public channel handles and individual YouTube links. A customer must see access denied there.
+
+### Live server
+
+Deploy via the normal Linux release process. From `/opt/tradehum`, with the configured service environment, run `.venv/bin/python web/manage.py migrate --noinput` to create the publication table and `.venv/bin/python web/manage.py collectstatic --noinput` for search and player assets. Reload the web service. An undefined publication table means migration 0041 has not run. No Windows change is needed.
+
+1. Confirm that `/help/guides/` and a written lesson open while signed out. Check the current public support address under **Website pages**.
+2. Follow the local `Upload-guide.md`. Upload matching MP4s, thumbnails and optional subtitle files to the TradeHum channel, with embedding allowed.
+3. Sign in as owner. In **Website pages → Help Center videos and Telegram channel** paste links at `/workspace/tutorials/` and publish. A stale form must be reloaded. Saving a blank field removes that link.
+4. Check the right lesson plays while signed out. If YouTube blocks embedding, check video visibility and embedding permissions. Review the Telegram drafts after the site links are live.
+
+### Payment + email
+
+No billing configuration, real payments or outgoing messages are needed. Billing screenshots use examples. Check current terms and the approval and waitlist email rollout before promotion.
+
 ## Customer emails before advertising
 
 ### Local PC

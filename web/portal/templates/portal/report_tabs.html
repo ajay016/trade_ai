@@ -1,1 +1,2 @@
 <nav class="report-tabs" aria-label="Report type">{% for tab in report_tabs %}<a class="button{% if tab.active %} primary{% endif %}" href="{{ tab.url }}" {% if tab.active %}aria-current="page"{% endif %}>{{ tab.label }}</a>{% endfor %}</nav>
+<p><a href="{% url 'help-guide' 'reports' %}"><u>How to read a trade report</u></a></p>

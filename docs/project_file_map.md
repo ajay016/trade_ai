@@ -1,3 +1,10 @@
+## Help Center and tutorial links
+
+- `web/portal/guides.py` owns ten fixed, customer-facing lessons and FAQ pairs. Stable slugs match the local video bundle and public links. Keep teaching material focused on customer controls and visible outcomes. Exclude provider identities, examples of incoming messages and trading decision logic.
+- `web/portal/urls.py` routes the library, lessons and owner editor. `help_center.py` reads public site context and the operator email. Its publisher verifies owner access, validates IDs and handles, and checks revisions inside a transaction. The only writes are the singleton `billing.HelpPublication` and existing `BillingAudit`. Migration `0041_help_publication` adds an empty table. No jobs or existing customer, trading or billing records change.
+- `portal/help_library.html`, `portal/help_editor.html` and `portal/public/help.{css,js}` own the pages, local search, filter and click-to-load player. Navigation comes from `public_base.html`, `member_pages.html`, `accounts_heading.html`, `account_lots.html`, `report_tabs.html`, `billing/offers.html` and `billing/policy_manage.html`. Existing signed-in readiness stays separate.
+- `web/portal/test_help_center.py` covers anonymous reading, owner/CSRF boundaries, input rejection, stale saves, clearing links, responsive filtering and offline player requests. See [publishing and test steps](project_commands.md#customer-help-and-tutorial-publishing).
+
 ## Customer signup, trial and reservation emails
 
 - `web/accounts/identity.py` and `accounts/identity_email.html` own signup guidance in both formats.

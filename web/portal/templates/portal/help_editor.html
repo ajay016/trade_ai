@@ -1,0 +1,19 @@
+{% extends 'portal/panel_base.html' %}
+{% block title %}Help Center videos · TradeHum{% endblock %}
+{% block panel_body %}
+<main id="content" class="focused-pane">
+  <p><a href="{% url 'help-library' %}" class="panel-action" target="_blank" rel="noopener">View public Help Center ↗</a></p>
+  <section class="panel">
+    <h1>Help Center videos</h1>
+    <p>Paste the YouTube link or video ID for each uploaded tutorial. Use public or unlisted videos that allow embedding. Clear a link to remove the player and keep the written guide.</p>
+    {% for message in messages %}<p role="status">{{ message }}</p>{% endfor %}
+    <form method="post" autocomplete="off">{% csrf_token %}{{ form.revision }}
+      <div role="alert">{{ form.non_field_errors }}{{ form.revision.errors }}</div>
+      {% for field in form.visible_fields %}
+        <div>{{ field.label_tag }} {{ field }}{{ field.errors }}</div>
+      {% endfor %}
+      <button type="submit" class="primary">Publish links</button>
+    </form>
+  </section>
+</main>
+{% endblock %}

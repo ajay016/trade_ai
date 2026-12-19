@@ -1,3 +1,13 @@
+## 19 December 2026 · Customer Help Center and local tutorial bundle
+
+**Local PC** · Built ten five-step lessons with searchable FAQ, public navigation, signed-in shortcuts, a click-to-load player and an owner-only link editor. [File map](project_file_map.md#help-center-and-tutorial-links) and [commands](project_commands.md#customer-help-and-tutorial-publishing). Ran 79 application tests against disposable PostgreSQL databases on loopback port 45438. All passed. Browser coverage included mobile publishing, room for the page at small widths, filters, and a stubbed YouTube embed.
+
+Open `../TradeHum-Media/Preview.html` beside the repository to play the ten 1080p tutorials. Each uses English synthetic narration, on-screen captions, illustrative data and a matching thumbnail. Files remain outside Git. Fully decoded ten H.264/AAC files and checked 179 caption intervals against audio lengths. Played the first frame of each in browser and inspected a montage of the teaching screens. No signal sources, message examples or entry criteria in the new material.
+
+**Live server** · Pending deployment, billing migration 0041, static collection and web reload. The written guides work independently. The owner can upload to YouTube and publish links from Website pages. Verify real playback after upload. No channel published or messages sent.
+
+**Payment + email** · No customer records, payments, email delivery settings or trading behavior changed. Check actual approval and reserved-access messages separately before promotion.
+
 ## 19 December 2026 · Signup, trial and paid reservation emails
 
 **Local PC** · Signup verification includes next steps. A pending trial has a receipt and no reservation or running clock. Approval includes UTC dates and the account link. Paid customers now receive a wait email on a new shortage and one invitation when reserved space becomes usable, even if they never tried to register an MT5 account. Existing pending logins retain their connection result path. The two owner screens show outbound mail status. [Scope and files](project_file_map.md#customer-signup-trial-and-reservation-emails).

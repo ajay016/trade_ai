@@ -475,3 +475,9 @@ class WebsiteOperator(models.Model):
     name = models.CharField(max_length=180)
     country = models.CharField(max_length=100)
     email = models.EmailField()
+
+
+class HelpPublication(models.Model):
+    video_ids = models.JSONField(default=dict)
+    telegram = models.CharField(max_length=32, blank=True)
+    revision = models.PositiveIntegerField(default=0)
