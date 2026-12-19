@@ -7,6 +7,8 @@
 
 ## P1 blind chart review
 
+- [AI design audit](p1_blind_review.md): the ignored `strategy_notes/blind-A-qualitative-20261219.json` records visual observations in A display order. No runtime or training consumer. [V34](p1_playbook_screen.md) is a separate hypothesis, not a change to the scorer.
+
 Local Phase 2.1–2.2 · [Rubric, actual results and gates](p1_blind_review.md)
 · [CLI and reviewer steps](project_commands.md#p1-blind-chart-review).
 

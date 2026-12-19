@@ -6,6 +6,24 @@
 
 **Payment + email** · Final isolated run passed 224 tests, including simulated NOWPayments verification, no early reservation, duplicate and stale delivery protection, a disconnected server, owner UI and 1,000 customers competing for ten places. Windows denied 55438. The existing test cluster recovered on temporary loopback port 45438 and was stopped after testing. Local SMTP authentication passed with zero messages sent. Real inbox delivery and the production fleet have not been tested in this change.
 
+## 19 December 2026 · P1 chart audit and V34
+
+**Local PC:** Codex read all 216 A charts and the full Hindi narration plus
+sampled frames of liquidity_sweep.mp4. [Single-reader audit](p1_blind_review.md):
+25 directional, 86 uncertain without a clear pattern, 105 absent. 12 of 144
+single-family selections matched both family and direction. Not accuracy.
+System designer, not an independent rater. Notes outside returns. No formal
+score, second rating or training. [V34](p1_playbook_screen.md) needs prior
+broker-day levels and M15 engulfing confirmation, absent in this test.
+
+**Next recommendation:** [O1 + V34 feasibility](p1_strategy_shapes.md#outcome-track).
+Use the full existing development archive to measure added forecasting value,
+not to predict detector tags. Input-only count: 556 later S02 candidate times
+after 60-minute spacing before outcome eligibility. 2.2/2.3 recognition stays
+paused; no manual chart homework for the price experiment. Verified packet
+hash/order and counts, plus three historical session artifact hashes. No
+outcomes, trading, P2, server, payment or email activity. No new CLI.
+
 ## 19 December 2026 · P1 blind review
 
 **Local PC:** [Batch 1 Phase 2.1 complete; 2.2 implemented, pending reviewers](p1_blind_review.md).
@@ -17,7 +35,7 @@ Scoring with zero reviews correctly refused to create labels. 13 new tests plus
 183 targeted regressions passed, and offline Chrome smoke-tested with temporary
 simulated votes. No test answers submitted. [Runbook](project_commands.md#p1-blind-chart-review).
 
-**Next:** collect independent A/B responses, then run score once. Do not share
+**Only if resuming supervised recognition:** collect independent A/B responses, then run score once. Do not share
 the private index, fill both packets yourself or substitute Phase 1 tags.
 Phase 2.3 recognition pilot only for families meeting both period gates. If
 independent judgments are unavailable or no family passes, pause recognition.

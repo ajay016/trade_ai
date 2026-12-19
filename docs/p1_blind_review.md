@@ -8,6 +8,43 @@ predicted the next candle. This is an offline development pilot.
 [File map](project_file_map.md#p1-blind-chart-review) ·
 [Phase 1 and remaining plan](p1_strategy_shapes.md).
 
+## 19 December · Single AI design review, not a formal submission
+
+The owner asked Codex to inspect the charts instead of assigning manual
+homework. I visually reviewed all 216 cases from packet A in packet order,
+using both panes and enlarging selected cases. I checked relative OHLC for
+several close calls. I had prior knowledge of the detector and sample design.
+I recorded judgments before comparing with the per-case private sampling key.
+The following is a qualitative audit by the system designer, **not** an
+independent human review, training set, or performance score. No B response,
+attestation or submission was created. Do not show these notes to reviewers.
+
+| Family | LONG | SHORT | Unclear | No completed pattern |
+|---|---:|---:|---:|---:|
+| S01 | 7 | 3 | 38 | 168 |
+| S02 | 5 | 0 | 16 | 195 |
+| S03 | 2 | 0 | 19 | 195 |
+| S04 | 5 | 3 | 45 | 163 |
+
+25 charts had a directional interpretation, 86 had no clear setup but at
+least one uncertain family, and 105 had no completed setup in all four.
+The lack of clear downward S02/S03 calls despite deliberately balanced
+selection is a warning about this reviewer's coverage, not a directional
+claim about gold. On the 144 deliberately selected single-family charts,
+the tagged family and direction matched my reading 12 times, were unclear
+35 times and appeared incomplete/absent 97 times. Neither side is ground
+truth. Do not turn these counts into accuracy, a win rate, or a reason to
+tune the rules until they match. The last-candle timing matters: a reversal
+can be visible without a **new** completed entry pattern.
+
+Examples in A: #32 suggested an upward gap retest but contains no previous
+daily candle; #139 suggested a repeated low rejection; #207 showed a rising
+chart, not a new entry. Notes in ignored local
+`data/research/xauusd/strategy_notes/blind-A-qualitative-20261219.json`
+are keyed to the A file hash and display order, not a returns file.
+The formal recognition track stays paused. [A separate price-outcome experiment](p1_strategy_shapes.md#outcome-track)
+can proceed without these judgments. The original procedure below is unchanged.
+
 ## The question for reviewers
 
 Give one standalone HTML file to each of two independent readers. Never
