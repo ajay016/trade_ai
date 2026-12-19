@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'">
+<title>XAUUSD · blind chart review</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#172b40;background:#f1f4f6;font:15px/1.45 "Segoe UI",sans-serif}
+main{max-width:1440px;margin:auto;padding:18px 3%}
+header,nav,.line{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+small,#status,summary{color:#456079}
+h1{font-size:23px;margin:0} h2{margin:0;font-size:16px} p{margin:6px 0 12px}
+progress{width:150px;accent-color:#016d60}
+#layout{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(384px,1fr);gap:16px;margin:15px 0}
+section,aside,footer{padding:16px;border-radius:12px;background:white;border:1px solid #d7e0e6}
+canvas{width:100%;height:clamp(184px,25vh,290px);display:block;margin:6px 0 12px}
+.question{padding:10px 0;border-bottom:1px solid #dee5ea}
+.question:first-child{padding-top:0}
+.question p{font-size:13px;line-height:1.35;margin:4px 0 9px;color:#415972}
+.choices{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+button,.load,input[type=text]{border:1px solid #c3d0dc;background:white;color:#17334d;
+font:600 13px "Segoe UI",sans-serif;border-radius:6px;padding:9px;cursor:pointer}
+button:hover,.load:hover{background:#edf4f7}button:disabled{opacity:.43;cursor:default}
+button[aria-pressed=true],.primary{background:#163d60;color:white;border-color:#163d60}
+.primary:hover{background:#205178}
+button.long[aria-pressed=true]{background:#006c5c}
+button.short[aria-pressed=true]{background:#b33d2d}
+button:focus-visible{outline:3px solid #eb9d36}
+nav{margin-top:12px} summary{cursor:pointer}
+footer{margin-top:14px} footer p{font-size:14px} footer label{display:block;margin:9px 0}
+#status{min-height:24px;margin-top:6px}#status.warn{color:#a63b22}
+@media(max-width:930px){#layout{grid-template-columns:1fr}canvas{height:210px}}
+@media(max-width:500px){section,aside,footer{padding:9px}button{padding:8px 5px;font-size:12px}}
+</style>
+<main>
+<header><div><small id="slot"></small><h1>Is a setup completing now?</h1></div>
+<div><div id="progress"></div><progress id="meter"></progress></div></header>
+<p id="guide"></p>
+<div id="layout">
+<section>
+<div class="line"><h2>M15 · Context</h2><small id="lag"></small></div>
+<canvas id="m15" aria-label="Past completed fifteen-minute candles"></canvas>
+<div class="line"><h2>M5 · Decision</h2><small>Last close = 0 · prices relative to that close</small></div>
+<canvas id="m5" aria-label="Past five-minute candles ending at the decision"></canvas>
+<small>Green closes higher, red closes lower. Each panel uses its own vertical scale.
+The M5 chart ends here. No future candles are shown.</small>
+</section>
+<aside>
+<div id="questions"></div>
+<nav><button id="previous">Previous</button><button id="missing">First unfinished</button>
+<button id="next" class="primary">Next →</button></nav>
+</aside>
+</div>
+<div class="line">
+<div><button id="backup">Save draft</button> <button id="load">Resume from draft</button>
+<input type="file" accept=".json" id="resume" hidden></div>
+<small>Offline only · Save a draft before closing. Resume in this same packet.</small>
+</div>
+<div id="status" role="status"></div>
+<footer>
+<h2>Submit only when finished</h2>
+<p>Use an anonymous alias, not a name, account or email. Each reviewer completes only their own packet.</p>
+<input type="text" id="alias" placeholder="Reviewer alias" maxlength="32" autocomplete="off">
+<label><input id="attest" type="checkbox"> I assessed these charts independently using only this packet,
+without later prices, the selection key, automated labels or another reviewer's answers.</label>
+<button class="primary" id="finish" disabled>Download final review</button>
+</footer>
+</main>
+<script type="application/json" id="packet">__BLIND_PACKET__</script>
+<script>
+"use strict";
+const el = id => document.getElementById(id);
+const packet = JSON.parse(el("packet").textContent);
+const {study,slot,binding,rubric,choices,items} = packet;
+const families = Object.keys(rubric);
+const key = study + ":" + slot + ":" + binding;
+let index = 0, votes = {};
+el("slot").textContent = "P1   /   XAUUSD   /   BLIND REVIEW " + slot;
+el("guide").textContent = packet.guide;
+el("meter").max = items.length;
+function message(s,warn=false){
+  el("status").textContent=s;
+  el("status").className=warn?"warn":"";
+}
+function chart(id, bars){
+  const canvas=el(id), w=canvas.clientWidth, h=canvas.clientHeight;
+  const ratio=window.devicePixelRatio||1;
+  canvas.width=w*ratio;canvas.height=h*ratio;
+  const ctx=canvas.getContext("2d");ctx.scale(ratio,ratio);
+  const lo=Math.min(...bars.map(row=>row[2])), hi=Math.max(...bars.map(row=>row[1]));
+  const y=v=>12+(hi-v)/Math.max(hi-lo,.01)*(h-24);
+  const step=(w-60)/bars.length;
+  ctx.font="12px Segoe UI";ctx.fillStyle="#455e73";
+  for(let i=0;i<=4;i++){
+    const value=hi-(hi-lo)*i/4;
+    ctx.fillText(value.toFixed(2),w-52,y(value)+4);
+    ctx.fillStyle="#e4eaef";ctx.fillRect(0,y(value),w-59,1);ctx.fillStyle="#455e73";
+  }
+  bars.forEach(([o,high,low,c],i)=>{
+    const x=(i+.5)*step;
+    ctx.fillStyle=c>=o?"#007764":"#bf432d";
+    ctx.fillRect(x-.65,y(high),1.3,Math.max(1,y(low)-y(high)));
+    ctx.fillRect(x-.33*step,Math.min(y(o),y(c)),.66*step,Math.max(1.5,Math.abs(y(o)-y(c))));
+  });
+}
+function draw(){
+  const item=items[index];
+  chart("m5",item.m5);chart("m15",item.m15);
+  el("lag").textContent=item.lag_minutes?"Ends "+item.lag_minutes+" min before M5":"Ends at the M5 close";
+}
+const complete=item=>families.every(f=>choices.includes(votes[item.id]?.[f]));
+function show(){
+  const item=items[index], count=items.filter(complete).length;
+  el("progress").textContent="Chart "+(index+1)+" of "+items.length+"  ·  "+count+" complete";
+  el("meter").value=count;
+  el("previous").disabled=index===0;el("next").disabled=index===items.length-1;
+  el("missing").disabled=count===items.length;
+  el("finish").disabled=count!==items.length;
+  document.querySelectorAll(".choices button").forEach(b=>{
+    b.setAttribute("aria-pressed",String(votes[item.id]?.[b.dataset.family]===b.value));
+  });
+  draw();
+}
+function persist(){
+  try{
+    localStorage.setItem(key,JSON.stringify({votes,index}));
+    message("Saved in this browser. Save a draft for a portable backup.");
+  }catch{message("Browser storage unavailable. Save a draft to keep your progress.",true)}
+}
+for(const [family,[title,description]] of Object.entries(rubric)){
+  const q=document.createElement("div");q.className="question";
+  const heading=document.createElement("h2"), hint=document.createElement("p");
+  heading.textContent=family+" · "+title; hint.textContent=description;
+  const buttons=document.createElement("div"); buttons.className="choices";
+  for(const vote of choices){
+    const b=document.createElement("button");
+    b.dataset.family=family;b.className=vote.toLowerCase();b.value=vote;b.textContent=vote;
+    b.onclick=()=>{
+      const id=items[index].id;
+      (votes[id]??={})[family]=vote;
+      el("attest").checked=false;
+      show();persist();
+    };
+    buttons.append(b);
+  }
+  q.append(heading,hint,buttons);el("questions").append(q);
+}
+function navigate(i){if(i>=0&&i<items.length){index=i;show();persist()}}
+el("previous").onclick=()=>navigate(index-1);
+el("next").onclick=()=>navigate(index+1);
+el("missing").onclick=()=>navigate(items.findIndex(i=>!complete(i)));
+function download(data,file){
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:"application/json"}));
+  a.download=file;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+  message("Requested download: "+file+". Check your Downloads folder.");
+}
+el("backup").onclick=()=>download({study,slot,binding,votes,index},"draft-"+slot+".json");
+el("load").onclick=()=>el("resume").click();
+function restore(data){
+  const ids=new Set(items.map(i=>i.id));
+  if(!Number.isInteger(data.index)||data.index<0||data.index>=items.length||!data.votes||
+     Array.isArray(data.votes)||typeof data.votes!=="object"||
+     !Object.entries(data.votes).every(([id,row])=>ids.has(id)&&row&&typeof row==="object"&&
+       !Array.isArray(row)&&Object.entries(row).every(([f,v])=>families.includes(f)&&choices.includes(v))))
+    throw Error();
+  votes=data.votes; index=data.index; el("attest").checked=false;
+}
+el("resume").onchange=async e=>{
+  try{
+    const data=JSON.parse(await e.target.files[0].text());
+    if(data.study!==study||data.binding!==binding||data.slot!==slot)throw Error();
+    if(Object.keys(votes).length&&!confirm("Replace current answers with the saved draft?"))return;
+    restore(data);show();persist();
+  }catch{message("Invalid draft or wrong packet. Current answers kept.",true)}
+  finally{e.target.value=""}
+};
+el("finish").onclick=()=>{
+  const reviewer=el("alias").value.trim();
+  if(!/^[a-z][a-z0-9_-]{2,31}$/i.test(reviewer)||!el("attest").checked||!items.every(complete)){
+    message("Finish every chart, confirm independence and enter a 3–32 character alias starting with a letter. Use letters, digits, _ or -.",true);
+    return;
+  }
+  download({study,slot,binding,votes,reviewer,independent:true},"review-"+slot+".json");
+};
+try{
+  const data=localStorage.getItem(key);
+  if(data){restore(JSON.parse(data));message("Resumed answers saved in this browser.")}
+}catch{message("Could not load browser storage. Use Save draft.",true)}
+window.addEventListener("resize",draw);show();
+</script>
+</html>

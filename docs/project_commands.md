@@ -32,6 +32,57 @@ Use two inboxes you control. Rehearse the capacity shortage on an isolated stagi
 4. On staging, sign up with the second inbox and settle a sandbox package that cannot yet fit. Leave the account form unopened. Expect one waiting email. Find the subscriber in **Servers & waiting customers**. Follow the [Connection guide](https://tradehum.com/controllers/hosting/guide/) on that environment to bring sufficient new capacity online. Check the subscriber’s own reserved count. A partially available package must keep waiting.
 5. Confirm one access email arrives and opens Add account after sign-in. If details were submitted earlier, check **Account setup requests** and the separate connection result instead. On the owner capacity page see **Hosting requests** for mail status. Queued means processing is outstanding. Accepted by mail server means the provider accepted the handoff. Verify the inbox and spam folder before advertising. Never blindly retry an unconfirmed send.
 
+## P1 blind chart review
+
+Local PC · VS Code, `trade_ai` root, existing Python venv active. Already built.
+No .env changes, broker login or running server. [Method](p1_blind_review.md).
+
+```powershell
+python -m trading_app.services.strategy_blind status
+$study = "data\research\xauusd\strategy_blind\icmarkets-xauusd-blind-shapes-01"
+Invoke-Item $study
+```
+
+The first command verifies files and reports progress. The variable is just
+the folder path for this terminal. Initially expect WAITING_FOR_INDEPENDENT_REVIEWS,
+144 FIT + 72 later charts, 0 / 2 final responses. The second command using
+the path opens Explorer. Do not show the folder or private.json to reviewers.
+
+1. Give only `review-A.html` to one authorized reader and only `review-B.html`
+   to another. Each opens their own file in Chrome/Edge. If you are A, use
+   `Invoke-Item "$study\review-A.html"`. Do not open B as well.
+2. Rate all four patterns per chart using only the displayed candles. Save
+   a draft before closing; resume in the same file. Use **First unfinished**
+   to fill omissions. After all 216, enter an anonymous alias, attest and
+   select **Download final review**. Nothing is sent automatically.
+3. Place the final `review-A.json` and `review-B.json` (not drafts) in
+   `$study\returns`. Use the exact filenames, no browser-added suffixes.
+   Different people, distinct aliases, no shared answers. Preserve originals.
+4. Run status again. **Only if READY_TO_SCORE**, run the following once:
+
+```powershell
+python -m trading_app.services.strategy_blind score
+python -m trading_app.services.strategy_blind status --json
+```
+
+Read `assessment\report.json`; labels in `assessment\labels.json` only for
+passing families. RECOGNITION_PILOT_ONLY is not trading approval.
+STOP_UNRELIABLE_OR_SPARSE means no family qualified. Incomplete returns or
+a wrong binding stop the command; verify the correct original files. A changed
+hash means stop, not edit or replace evidence. Existing assessments are immutable.
+
+Optional verification (expect OK):
+
+```powershell
+python -m unittest discover -s tests -p "test_strategy_blind.py" -v
+python -m unittest discover -s tests -p "test_strategy_shapes.py"
+python -m unittest discover -s tests -p "test_decision_episode*.py"
+python -m unittest discover -s tests -p "test_playbook_screen.py"
+```
+
+Reproduction only, when the exact Phase 1 v2 archive exists but no study
+folder exists: `python -m trading_app.services.strategy_blind build`.
+
 ## P1 strategy shapes
 
 Local PC · [Phase 1 findings and definitions](p1_strategy_shapes.md). In VS Code open
