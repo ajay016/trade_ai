@@ -125,7 +125,7 @@ retraining, threshold search, order deployment or use of sealed outcomes.
 ## Source ledger
 
 Local owner folder `trading_strategies` next to `trading_app`. No media copied
-to Git. All 33 MP4s (~75 min 51 s) reviewed using audio and sampled chart frames,
+to Git. Original 33 MP4s (~75 min 51 s) plus V34 reviewed using audio and sampled chart frames,
 including Hindi narration. Not a transcript or frame-by-frame verification.
 Video IDs below are local to this ledger. Prefix after each title = first eight
 SHA-256 hex digits. Calls to comment, subscribe or install software are not rules.
@@ -165,6 +165,17 @@ SHA-256 hex digits. Calls to comment, subscribe or install software are not rule
 | V31 | Three drives. Three traps · DF06BFFE | Three drives into gap: successive raids, not three equal touches. No causal final-raid test given. |
 | V32 | Trading algo banane mein · 92F57E3F | Platform tutorial and daily 9/21 crossover illustration. Exclude vendor performance and automation. |
 | V33 | Ye 4 SMC concepts nahi pa · CF271F6C | Gap, sweep, structure change, last opposite candle. Confirms definitions; terminology differs from V25. |
+| V34 | liquidity_sweep.mp4 · 185DD2C7 | 48.53 s, Hindi. Previous completed D1 high/low, M15 sweep, break of recent swing, three-candle gap in the push, return and engulfing confirmation. Separate from the M5 S02 definition. |
+
+**V34 evidence, 19 December:** 00:13–19 marks yesterday's extremes, not
+yesterday's trend. 00:20–32 shows the low pierced and a recent swing high
+broken. 00:33–41 shows the gap and bullish engulfing return. 00:42–46 shows
+entry 3343, fixed stop 3328 below the gap, objective 3388 at the next liquidity
+level (previous high). The illustrated distances are 15 and 45, or 3:1 before
+costs, not a universal target or performance record. No TP1 split in the
+clip. The mirrored short, precise swing definition, deadlines, body overlap
+and handling of missing broker days would be our choices. Animation and
+promotional percentages are not a backtest. [Next experiment](p1_strategy_shapes.md#outcome-track).
 
 ### PDFs · 12 files, 8 distinct, 84 pages across distinct documents
 

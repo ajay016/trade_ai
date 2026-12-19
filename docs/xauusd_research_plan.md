@@ -7,10 +7,13 @@ multiframe archive and visual checks complete. Four families, both directions;
 11,482 distinct times matched at least one rule; usefulness unknown.
 
 [Phase 2.1 delivered; 2.2 scoring tested, independent reviews pending](p1_blind_review.md).
-216 separate charts; 144 earlier, 72 later. Collect A/B without tags or outcomes,
-score coverage and agreement once, stop if independent labels are unavailable
-or no family qualifies. Only then 2.3 recognition ML versus simpler scores,
-including a shorter-frame comparison given sparse H1 measurements. 3 fixed-stop and two-target
+216 charts inspected by one AI designer, not two raters. Park supervised
+recognition (2.2–2.3) unless independent reviews qualify. **Proposed next:
+[O1 outcome forecasting and V34 feasibility](p1_strategy_shapes.md#outcome-track)**.
+Evaluate a sweep sequence versus simpler forecasts at the same times using
+the existing development price labels, not the review judgments. Separately
+verify previous trading-day levels for the new M15 reel. No trading model
+approved. 3 fixed-stop and two-target
 simulation, 4 selective combinations and direction choice, 5 independent
 validation, 6 shadow and separately approved demo are conditional. Batches
 2–3 deferred. No change to existing protected data, P2, server or billing.

@@ -1,5 +1,11 @@
 ## P1 blind chart review
 
+**Paused for independent recognition only.** No action required for the
+[recommended price experiment](p1_strategy_shapes.md#outcome-track). The
+[design review](p1_blind_review.md) was not a submission. Do not put the
+AI notes in returns. The following steps remain optional for a later pair
+of independent reviewers, not a request for the owner to label charts.
+
 Local PC · VS Code, `trade_ai` root, existing Python venv active. Already built.
 No .env changes, broker login or running server. [Method](p1_blind_review.md).
 

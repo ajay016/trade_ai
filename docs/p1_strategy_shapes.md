@@ -1,7 +1,7 @@
 # P1 strategy-first research · Batch 1
 
 19 December 2026 · Local PC, XAUUSD only. **Phases 1 and 2.1 complete.
-[Phase 2.2 scoring implemented; two independent reviews needed](p1_blind_review.md).** No model fit, new
+[Phase 2.2 scoring implemented; supervised recognition paused](p1_blind_review.md).** No model fit, new
 market forecast, trade decision, broker action or performance claim.
 
 ## What changed
@@ -114,6 +114,65 @@ A gap or archive end can interrupt a sequence; never count it as a failure.
   Do not discard every incomplete row. Check coverage by session, compare
   a shorter-frame baseline, and allow explicit unavailable context. These
   counts do not establish that enough independent positive examples exist.
+
+## Outcome track
+
+**Recommended next, not implemented.** Separate the question “is this a
+recognizable setup?” from “does knowing the setup improve a forecast of the
+next hour?” The [single-reader chart audit](p1_blind_review.md) cannot certify
+labels. Neither those judgments nor the enriched 216 examples enter the
+forecast study. The existing two-reader recognition gate remains unchanged.
+No manual review is required for the outcome track.
+
+**O1 — one bounded development comparison.** Reuse the full verified Phase 1
+archive and the [existing forecast answers](p1_market_prediction_dataset.md)
+after checking timestamps, reference bids, source fingerprints and common
+role eligibility. Do not rebuild existing targets or reuse any reserved
+test. At each eligible newly completed M5 S02 event, estimate whether price
+ends in the setup direction in 60 minutes, endpoint movement and maximum
+up/down distances. Zero change is not directional success. Keep both sides.
+Treat the detector as a candidate generator, never the answer. Identify a
+simultaneous S03 retest as context, not a second observation. Report the
+number with missing outcomes; never treat these as losses or zeros.
+
+Input-only check: in the first FIT there are 336 S02 matches (325 after
+reserving one hour); across unique later validation windows 579 (556 after
+spacing: 287 LONG, 269 SHORT, 20 months). These counts use the first event
+per rolling 60 minutes before checking future coverage, **not** 556 outcomes
+or independent trades. The earlier [83-event screen](p1_playbook_screen.md)
+had a different, stricter definition; do not compare their results as if
+only one input changed.
+
+Freeze the following before reading development answers: compare the raw
+setup direction, recent momentum and a simple earlier-frequency/volatility
+forecast against a compact regularized baseline with and without the
+observable sequence (breach, recovery, shift, gap depth, engulfing and
+block overlap). Reconstruct from closed candles, not review-only fields.
+Same event times, frozen 60-minute horizon, no future selection. Use
+existing purged chronological FIT/calibration/validation with one later
+prediction per event. Fit preprocessing only on FIT. Report both sides,
+quiet/active conditions, counts, direction accuracy, Brier score, calibration,
+movement and range errors; group uncertainty by week. No parameter search.
+Stop if fewer than 100 evaluable events, either side below 30 or fewer than
+12 weeks. Require lower Brier loss than both probability controls, with a
+paired weekly 95% improvement interval above zero and improvements in at
+least three of four chronological blocks. Report movement versus zero and
+past ranges separately; do not claim a size forecast from a direction win.
+This is reused development evidence only, never final proof.
+
+**O1b — V34 feasibility alongside O1.** The [new reel](p1_playbook_screen.md)
+is **not** M5 S02. Check the previous *completed broker trading day* against
+the current full M1 archive, including DST, weekends, holidays and incomplete
+days. The older two-year session manifest reports 489 accepted and 27
+rejected D1 bars; D1 file, request and native audit hashes matched, but only
+four daily candles were compared with native OHLC (4/4), on a different
+source collection. Reuse resampling logic, not an unverified join or UTC
+midnight. If not verifiable, report blocked dates. If verified, count the
+full M15 sequence and both directions before considering a model. Preserve
+the full rule and a sweep-only control separately. Freeze any later
+comparison at matched decision times without giving a sweep-only forecast
+credit for information observed later. Sparse means inconclusive, not a
+reason to loosen thresholds. Do not let V34 rescue an O1 miss.
 
 ## What's left · decision gates
 
