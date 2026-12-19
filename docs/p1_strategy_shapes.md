@@ -8,7 +8,7 @@
 are a separately requested offline study, not promotion of those forecasts.
 No trading model, broker action or profitability claim.
 
-**Current status:** [3.3a replay complete, insufficient coverage; 3.3b next](p1_entry_timing.md).
+**Current status:** [3.3b complete, block comparison parked; S01 proposed](p1_entry_coverage.md).
 The definitions below document what the original archive measured, not
 what every presenter meant by a valid entry.
 
@@ -210,8 +210,9 @@ labels](p1_trade_groups.md) over the separate range benchmark.
   partial TP1 and entry stops on the remaining TP2 and optional TP3 legs.
   No fixed holding timeout. **3.3a replayed**: only the S09 D1/H1 context
   for S03, M5 return vs a subsequent break of the completed retest candle.
-  Only one paired trade. 3.3b checks representativeness and chronological
-  eligibility before any 3.3c model. No policy or ML approval.
+  Only one paired trade. 3.3b recovered diagnostic evidence for six
+  more opportunities with at least one fill. Still insufficient.
+  No 3.3c model or policy approval.
 - **4**: if justified, compare individual components with a few prespecified
   combinations and LONG/SHORT/skip selection. Stop if no robust net benefit.
 - **5–6**: independent validation under a new frozen protocol only for a

@@ -12,6 +12,24 @@
 - `web/operations/capacity.py`, `capacity_alerts.py` and `operations/account_ready_email.html` handle paid shortages and account access through the existing capacity and communications jobs. `portal/capacity.html` distinguishes waiting and access mail.
 - Tests changed in `accounts/test_customer_email_flow.py`, `billing/test_trial_requests.py`, `billing/test_nowpayments.py`, `operations/test_capacity_reservations.py` and `operations/test_notifications.py` under `web`. See [callers, screens and existing data](billing_change_impact.md#19-december--trial-and-subscription-emails-before-advertising) and [commands](project_commands.md#customer-emails-before-advertising).
 
+## P1 entry coverage
+
+- [p1_entry_coverage.md](p1_entry_coverage.md) records 3.3b results and
+  the decision not to train on this comparison. [Commands](project_commands.md#p1-entry-coverage).
+- `src/trading_app/decision_episodes/entry_coverage.py` owns the audit:
+  `tie_kind`, `_prefix` and `diagnose` test wait-only conflicts and both
+  orderings; `separated` and `capacity` group, purge and check eligibility;
+  `inventory` screens older M1 ranges against the saved probe; `legacy_rows`
+  and `legacy_summary` separately examine older TP1 labels and activity.
+- `src/trading_app/services/entry_coverage.py`: one local CLI. `run` binds
+  existing studies and fixed sources. `publish` stages new evidence and
+  a report; `inspect` rechecks hashes and recomputes the summary.
+- `tests/test_entry_coverage.py`: synthetic conflicts, mirrored triggers,
+  expiry, missing data, split/overlap controls, legacy deduplication,
+  artifact checks. No original detector, labels, simulator, data files,
+  trading or billing settings changed. Zero live consumers, scheduled
+  jobs or customer/owner screens. No migration or live acceptance.
+
 ## P1 entry timing
 
 - [p1_entry_timing.md](p1_entry_timing.md): source cards, frozen 3.3a

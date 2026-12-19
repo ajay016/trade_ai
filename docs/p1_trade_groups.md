@@ -175,7 +175,9 @@ backfill import cycle exposed by the batch CLI test. Not a full repo run.
 **[3.3a replay complete](p1_entry_timing.md#33a-results)**: two entry
 clocks on new pre-return opportunities, unchanged two-leg engine. Only
 one common settled trade. Inconclusive. Do not merge these results with
-the labels above. Their separate coverage check remains part of 3.3b.
+the labels above. [3.3b complete](p1_entry_coverage.md): 647 old known
+TP1 outcomes after grouping, with poorer coverage at lower activity.
+No training; the new block comparison is separately parked.
 
 **Original 3.3 eligibility check, not target tuning.** Use one TP1
 answer per time/side (not two); compare known vs missing coverage by week,

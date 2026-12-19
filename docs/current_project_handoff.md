@@ -16,6 +16,35 @@ Open `../TradeHum-Media/Preview.html` beside the repository to play the ten 1080
 
 **Payment + email** · Final isolated run passed 224 tests, including simulated NOWPayments verification, no early reservation, duplicate and stale delivery protection, a disconnected server, owner UI and 1,000 customers competing for ten places. Windows denied 55438. The existing test cluster recovered on temporary loopback port 45438 and was stopped after testing. Local SMTP authentication passed with zero messages sent. Real inbox delivery and the production fleet have not been tested in this change.
 
+## 19 December 2026 · P1 3.3b complete · park D1/H1/M5 timing comparison
+
+**Local PC** · [Evidence, examples and next proposal](p1_entry_coverage.md)
+· [inspect only](project_commands.md#p1-entry-coverage) · [files](project_file_map.md#p1-entry-coverage).
+Code `4912ffb`. New immutable coverage audit; no changes to timing 02 or
+old group labels. Reproduced 24 original pairs. All 17 initial waiting
+conflicts were inert. Diagnostic counts improved from one to seven
+complete comparisons involving a fill (three both filled; four A only).
+Five more mutual no-returns. Twelve unknown pairs. All seven LONG,
+six earlier and one later vs ≥30 per period. Not proof of improvement
+in profit. No ML. **Do not train 3.3c or promote either method.**
+
+176 uncovered earlier blocks on 102 UTC dates: 113 potential returns
+across 80 dates in M1, not fills. Prior sparse broker probe did not
+sample these entry windows. No new data collected. Even perfect older
+quotes cannot repair this later period. Separately: 706 old known TP1
+answers → 647 after overlap; observation rate 80.8% on busier vs 62.0%
+on quieter M5 candles before overlap control. Do not combine samples.
+
+Verified the historical run, inspect, overwrite refusal, input and code
+hashes, reverse ordering checks and two independent raw-tick examples
+(April 10, May 8). 19 new + 111 related tests passed, pip check clean;
+not a full repo run. Next proposed: S01 TRAP M15 repeated level with M5
+breakout vs retest, define and count first, skip replay if insufficient.
+Not implemented; not a relaunch of the 60-minute direction screen.
+
+**Live server** · No action. No P2/runtime, terminal, account, collectors
+or reserved outcomes touched. **Payment + email** · Unchanged.
+
 ## 19 December 2026 · P1 3.3a implemented · insufficient paired evidence
 
 **Local PC** · [Read the example and decision](p1_entry_timing.md#33a-results)

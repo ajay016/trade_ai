@@ -63,6 +63,46 @@ Use two inboxes you control. Rehearse the capacity shortage on an isolated stagi
 4. On staging, sign up with the second inbox and settle a sandbox package that cannot yet fit. Leave the account form unopened. Expect one waiting email. Find the subscriber in **Servers & waiting customers**. Follow the [Connection guide](https://tradehum.com/controllers/hosting/guide/) on that environment to bring sufficient new capacity online. Check the subscriber’s own reserved count. A partially available package must keep waiting.
 5. Confirm one access email arrives and opens Add account after sign-in. If details were submitted earlier, check **Account setup requests** and the separate connection result instead. On the owner capacity page see **Hosting requests** for mail status. Queued means processing is outstanding. Accepted by mail server means the provider accepted the handoff. Verify the inbox and spam folder before advertising. Never blindly retry an unconfirmed send.
 
+## P1 entry coverage
+
+**Local PC · 3.3b completed.** [Results](p1_entry_coverage.md) ·
+[Files](project_file_map.md#p1-entry-coverage). In VS Code open `trade_ai`
+with the existing activated venv. No MT5, account change, .env edit,
+installation, collection or rebuild needed. To verify saved results:
+
+```powershell
+python -m trading_app.services.entry_coverage inspect
+```
+
+Expected: `PARK_INSUFFICIENT_EVIDENCE` is the research decision, not
+an installation error. Original 1 vs diagnostic 7 informative pairs;
+176 older blocks, 113 candidate returns. 647 old known TP1 races after
+overlap. A missing file/hash error means the saved audit is absent or
+different. Do not overwrite evidence or reinterpret it as a loss.
+
+Optional: list the 80 candidate UTC dates or view every missing window.
+
+```powershell
+$audit = 'data\research\xauusd\entry_coverage\icmarkets-xauusd-entry-coverage-01'
+(Get-Content -Raw -LiteralPath "$audit\report.json" | ConvertFrom-Json).older.candidate_dates
+(Get-Content -Raw -LiteralPath "$audit\evidence.json" | ConvertFrom-Json).uncovered | Format-Table block_utc,side,minute_screen
+```
+
+The variable points to the audit folder in this terminal. Windows are
+for inventory only; they are not data requests or a training sample.
+
+Optional focused tests (101 + 29 and dependency checks):
+
+```powershell
+python -m unittest tests.test_entry_coverage tests.test_entry_timing tests.test_trade_groups tests.test_sweep_outcomes tests.test_strategy_shapes
+python -m unittest discover -s tests -p test_decision_episode_tick_outcomes.py
+python -m pip check
+```
+
+Reproduction only with the pinned sources, prior studies and **no existing
+audit**: `python -m trading_app.services.entry_coverage run`. Already done.
+It refuses overwrite. **Live server / payment + email:** no action.
+
 ## P1 entry timing
 
 **Local PC · 3.3a** · [Results, limitations and first paired example](p1_entry_timing.md).

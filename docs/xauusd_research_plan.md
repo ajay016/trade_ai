@@ -42,11 +42,14 @@ unknown pairs, two mutual skips, one common LONG (both stopped). No
 evidence of a better entry rule. No training. The fixed 30-pair floor
 per period is impossible with 23 earlier and one later block.
 
-**3.3b next:** close out coverage and overlap by date, direction, and
-reason. Separate genuinely ambiguous ties from harmless ones as a
-diagnostic, without changing the comparison. Inventory earlier candidate
-dates for permitted data; audit old group labels separately. Park if no
-credible path to adequate data. 3.3c TP1-first ML blocked on these data.
+**[3.3b complete: park the comparison](p1_entry_coverage.md).**
+Diagnostic 1 → 7 informative comparisons, all LONG, only 6 earlier and
+1 later. Better observation, no supported strategy gain. Of 176 older
+blocks, 113 possible returns on M1; not known fills, not later dates.
+Prior 3.2 study separately has 647 known first outcomes after grouping,
+with selective coverage. No 3.3c training. **Proposed next**, an S01
+repeated-level breakout vs retest study: freeze M15/M5 rules; pre-count
+both directions before outcomes, replay only if adequate. Not built.
 4 selective combinations/side choice, 5 independent validation, 6 shadow
 then separately approved demo remain conditional. Older next actions
 below are historical. Protected data, P2, live server, payment and email

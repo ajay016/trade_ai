@@ -1,6 +1,7 @@
 # P1 · Where to look, when to enter, when to pass
 
-19 December 2026 · **3.3a implemented and replayed. Inconclusive.**
+19 December 2026 · **[3.3b coverage audit complete: parked](p1_entry_coverage.md).**
+3.3a implemented and replayed. Inconclusive.
 One informative, fully observed comparison. Do not train on this sample.
 [Results](#33a-results) · [Inspect locally](project_commands.md#p1-entry-timing)
 · [Implementation](project_file_map.md#p1-entry-timing).
@@ -315,7 +316,8 @@ then exited its protected runner around entry. No 60-minute exit.
 23 vs 1 blocks before the time split vs after it; only 1 vs 0 complete
 comparisons involving a fill. Even perfect quotes cannot meet the
 predeclared 30 per period on these dates. **Stop the performance
-comparison.** Next 3.3b is a bounded coverage audit, not training or
+comparison.** The [3.3b audit](p1_entry_coverage.md) is now complete. Its
+original brief follows: a bounded coverage audit, not training or
 strategy tuning. Audit gaps, overlap, expiry and unambiguous vs genuinely
 order-sensitive ties without rewriting 02. Report which of the 176 older
 blocks might justify seeking permitted historical ticks, what dates are
@@ -325,9 +327,10 @@ untested setups and no opening reserved outcomes.
 
 ## What follows, conditionally
 
-- **Done:** 1.1–1.3, 2.1, 2.2 tooling, O1/O1b/O2 and 3.1–3.3a. Independent
-  2.2 reviews and 2.3 recognition remain paused. **3.3b next** as above.
-  No classifier was fitted.
+- **Done:** 1.1–1.3, 2.1, 2.2 tooling, O1/O1b/O2 and 3.1–3.3b. Independent
+  2.2 reviews and 2.3 recognition remain paused. The 3.3b diagnostic
+  found seven informative comparisons, all LONG. No classifier was fitted.
+  Next proposal: [S01 with an up-front sample check](p1_entry_coverage.md).
 - **3.3c only with adequate examples:** freeze one small TP1-first model
   versus earlier side frequencies on later development blocks, using
   information available at the decision only. No promotion without better
