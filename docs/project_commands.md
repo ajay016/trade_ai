@@ -32,10 +32,58 @@ Use two inboxes you control. Rehearse the capacity shortage on an isolated stagi
 4. On staging, sign up with the second inbox and settle a sandbox package that cannot yet fit. Leave the account form unopened. Expect one waiting email. Find the subscriber in **Servers & waiting customers**. Follow the [Connection guide](https://tradehum.com/controllers/hosting/guide/) on that environment to bring sufficient new capacity online. Check the subscriber’s own reserved count. A partially available package must keep waiting.
 5. Confirm one access email arrives and opens Add account after sign-in. If details were submitted earlier, check **Account setup requests** and the separate connection result instead. On the owner capacity page see **Hosting requests** for mail status. Queued means processing is outstanding. Accepted by mail server means the provider accepted the handoff. Verify the inbox and spam folder before advertising. Never blindly retry an unconfirmed send.
 
+## P1 O1 and O1b
+
+Local PC · [development results and rules](p1_sweep_outcomes.md).
+Open `trade_ai` in VS Code and use the existing activated venv in PowerShell
+(interpreter `venv\Scripts\python.exe`). **Already run. No new data, login,
+settings, training or server action needed.** Optional read-only summary:
+
+```powershell
+python -m trading_app.services.sweep_outcomes inspect
+```
+
+Expected: O1 STOP, 539 usable; O1b INSUFFICIENT_CAPACITY, three LONG and
+two SHORT complete. These are research decisions, not command failures.
+For more detail:
+
+```powershell
+$study = "data\research\xauusd\sweep_outcomes\icmarkets-xauusd-o1-01"
+$r = Get-Content -Raw "$study\report.json" | ConvertFrom-Json
+$r.O1.overall.plus.calibration
+$r.O1.groups | ConvertTo-Json -Depth 6
+$r.O1.improvement | ConvertTo-Json -Depth 4
+$r.O1b | ConvertTo-Json -Depth 4
+$r.flags
+```
+
+`$study` is the local results folder, `$r` the parsed report. Also saved:
+manifest with hashes, predictions.npz (one row per later event, no model
+weights) and daily_audit.json (daily exclusions and stage timestamps).
+They are local and ignored by Git. The code alone does not include these files.
+
+Optional tests (synthetic, no operator intervention):
+
+```powershell
+python -m unittest discover -s tests -p test_sweep_outcomes.py -v
+python -m unittest discover -s tests -p "test_strategy*.py"
+python -m unittest discover -s tests -p test_market_prediction_dataset.py
+python -m unittest discover -s tests -p test_decision_episode_chart.py
+python -m unittest discover -s tests -p test_session_bar_derivation.py
+python -m pip check
+```
+
+Expect OK for each suite and no broken requirements. The **one-time build,
+already completed here**, was `python -m trading_app.services.sweep_outcomes run`.
+Do not rerun on this PC. “Study exists” prevents overwriting. Missing files
+mean check the project root and original local archives. A hash, replay,
+timestamp, price or role mismatch means stop and verify provenance, not
+edit the pinned values. No .env changes. No effect on P2 or any terminal.
+
 ## P1 blind chart review
 
 **Paused for independent recognition only.** No action required for the
-[recommended price experiment](p1_strategy_shapes.md#outcome-track). The
+[completed price experiment](p1_sweep_outcomes.md). The
 [design review](p1_blind_review.md) was not a submission. Do not put the
 AI notes in returns. The following steps remain optional for a later pair
 of independent reviewers, not a request for the owner to label charts.

@@ -6,6 +6,31 @@
 
 **Payment + email** · Final isolated run passed 224 tests, including simulated NOWPayments verification, no early reservation, duplicate and stale delivery protection, a disconnected server, owner UI and 1,000 customers competing for ten places. Windows denied 55438. The existing test cluster recovered on temporary loopback port 45438 and was stopped after testing. Local SMTP authentication passed with zero messages sent. Real inbox delivery and the production fleet have not been tested in this change.
 
+## 19 December 2026 · P1 O1 and O1b completed
+
+**Local PC** · [Frozen rules and results](p1_sweep_outcomes.md) ·
+[inspect, no rerun needed](project_commands.md#p1-o1-and-o1b) ·
+[code map](project_file_map.md#p1-o1-and-o1b). Supersedes the next action
+directly below. Ran and inspected `icmarkets-xauusd-o1-01`. O1 **STOP**:
+20 chronological training/calibration/validation folds, 539 later answers
+of 556 spaced events, 87 weeks. 270/539 directions right with sequence
+versus 274/539 for earlier frequency. Brier .25720 vs .25206 (lower wins);
+no reliable improvement in either comparison. No size win over scaled
+medians. O1b **insufficient**: 485 eligible days, 400 sweeps, only five
+full video setups. No V34 training or outcomes. Reused development only.
+No independent recognition labels, reserved data, trade simulations or promotion.
+
+17 new tests and 96 related regressions passed. pip check clean; optional
+Ruff not installed. Verified stored hashes, separately recomputed hits,
+Brier and movement errors from saved predictions, checked stage order and
+prior dates and confirmed overwrite refusal. No trained deployment file.
+
+**Next proposed local implementation:** [O2 repeated-level rejection](p1_sweep_outcomes.md#next-recommendation--o2-not-implemented),
+one predeclared test on S04, then stop this line if it fails. 2.2–2.3
+supervised recognition parked. Phases 3–6 conditional; no approval to trade.
+**Live server** · no change, deployment or live acceptance. **Payment + email**
+· untouched. P2, collector, MT5 and risk settings untouched.
+
 ## 19 December 2026 · P1 chart audit and V34
 
 **Local PC:** Codex read all 216 A charts and the full Hindi narration plus

@@ -5,6 +5,29 @@
 - `web/operations/capacity.py`, `capacity_alerts.py` and `operations/account_ready_email.html` handle paid shortages and account access through the existing capacity and communications jobs. `portal/capacity.html` distinguishes waiting and access mail.
 - Tests changed in `accounts/test_customer_email_flow.py`, `billing/test_trial_requests.py`, `billing/test_nowpayments.py`, `operations/test_capacity_reservations.py` and `operations/test_notifications.py` under `web`. See [callers, screens and existing data](billing_change_impact.md#19-december--trial-and-subscription-emails-before-advertising) and [commands](project_commands.md#customer-emails-before-advertising).
 
+## P1 O1 and O1b
+
+Local only · [protocol and decision](p1_sweep_outcomes.md) · [commands](project_commands.md#p1-o1-and-o1b).
+
+- `src/trading_app/services/sweep_outcomes.py`: single offline CLI caller. `run`
+  pins the inputs and publishes one ignored result directory atomically;
+  `inspect` checks the saved hashes and flags without training or connecting.
+- `src/trading_app/decision_episodes/sweep_forecast.py` owns O1. `replay`
+  calls the existing S02/S03 state machine on closed candles; `reserve`
+  spaces events before `answers` checks and joins archived outcomes.
+  `train_fold` fits direction and distance models, `measures`, `paired`
+  and `evaluate` compare them and enforce the development decision.
+- `src/trading_app/decision_episodes/daily_sweep.py` owns O1b. `daily_reference`
+  and `verify_day` reconcile prior days. `scan` and `sequence` count
+  mirrored V34 stages without labels. Uses the offset calculation only;
+  no terminal, account, model or price-outcome reader.
+- `tests/test_sweep_outcomes.py`: synthetic replay, timing, censoring,
+  fold isolation, scoring, prior-day integrity, stage order, stop rules
+  and artifact checks. Also run strategy, chart, session and price-dataset tests.
+- Impact: 1 research entry point, 0 platform screens, 0 worker jobs and
+  0 execution callers. Existing archives read only; no change to P2, customer
+  data, payment, email, risk, broker behavior or live acceptance.
+
 ## P1 blind chart review
 
 - [AI design audit](p1_blind_review.md): the ignored `strategy_notes/blind-A-qualitative-20261219.json` records visual observations in A display order. No runtime or training consumer. [V34](p1_playbook_screen.md) is a separate hypothesis, not a change to the scorer.
