@@ -121,6 +121,32 @@ class Group:
         else:
             leg.protected_ms = at
 
+    def observe_tie(self, at, quotes):
+        """Advance only time if *every* ordering has exactly the same non-event."""
+        if self.end is not None:
+            return
+        if at < self.decision or at <= self.last:
+            raise ValueError("quotes must be distinct, ordered and post-decision")
+        if at - self.last > MAX_GAP_MS:
+            self.interrupt("QUOTE_GAP", self.last + MAX_GAP_MS)
+            return
+        # Even prices far from targets might change an entry or protection attempt.
+        open_legs = [leg for leg in self.legs if not leg.reason]
+        if (not open_legs or len(quotes) < 2
+                or (self.request_ms is not None and any(
+                    leg.protected_ms is None for leg in open_legs))):
+            self.interrupt("INVALID_OR_UNORDERED", at)
+            return
+        for bid, ask in quotes:
+            price = bid if self.sign == 1 else ask
+            for leg in open_legs:
+                stop = leg.entry if leg.protected_ms is not None else leg.original_sl
+                if (bid <= 0 or ask < bid or self.sign * (price - stop) <= 0
+                        or self.sign * (leg.tp - price) <= 0):
+                    self.interrupt("INVALID_OR_UNORDERED", at)
+                    return
+        self.last = at
+
     def observe(self, at, bid, ask):
         """One unambiguous market observation, in ascending millisecond order."""
         if self.end is not None:

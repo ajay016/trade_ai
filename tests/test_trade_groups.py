@@ -240,6 +240,75 @@ class LabelsTests(unittest.TestCase):
             else:
                 self.assertEqual(result["legs"][0]["reason"], "TARGET")
 
+    def test_interior_ties_do_not_pick_a_price_or_depend_on_order(self):
+        for side in ("LONG", "SHORT"):
+            for pair in ((3298, 3301), (3301, 3298)):
+                quotes = [(D-1, 3300, 3300), (D+250, 3300, 3300)]
+                quotes.extend((D+5000, v, v) for v in pair)
+                exit_price = 3316 if side == "LONG" else 3284
+                quotes.append((D+10000, exit_price, exit_price))
+                q = block(0, D+11000, quotes)
+                seeds = [dict(SEED, side=side)]
+                strict = next(lab.replay(seeds, [q], FREE))[2]
+                self.assertEqual(strict["status"], "UNRESOLVED")
+                extended = next(lab.replay(seeds, [q], FREE, inert_ties=True))[2]
+                self.assertEqual(extended["group_net_cents"], 7000)
+
+    def test_ties_never_set_entries_or_hide_touches_bad_prices_or_gaps(self):
+        for at, other in ((250, 3302), (300, 3295), (300, 3305),
+                          (300, 0), (300, 3300.001), (300, float("nan")), (5251, 3301)):
+            q = block(0, D+6000, [(D-1, 3300, 3300), (D+250, 3300, 3300),
+                                   (D+at, other, other), (D+at, 3300, 3300),
+                                   (D+5500, 3280, 3280)])
+            result = next(lab.replay([SEED], [q], FREE, inert_ties=True))[2]
+            self.assertEqual(result["status"], "NO_FILL" if at == 250 else "UNRESOLVED")
+            if at == 5251:
+                self.assertEqual(result["reason"], "QUOTE_GAP")
+
+    def test_tie_pending_protection_or_at_entry_stop(self):
+        for acknowledge in (False, True):
+            obj = group()
+            move(obj, 400, 500)
+            if acknowledge:
+                move(obj, 650, 400)
+                obj.observe_tie(D+660, [(BASE-300, BASE-290), (BASE-100, BASE-90)])
+                self.assertIsNone(obj.end)
+            ask = BASE if acknowledge else BASE-400
+            obj.observe_tie(D+700, [(BASE-500, ask), (BASE-300, BASE-290)])
+            self.assertEqual(obj.result()["status"], "UNRESOLVED")
+            self.assertTrue(outcomes(obj)["tp1_first"]["value"])
+            self.assertIsNone(outcomes(obj)["tp2_given_tp1"]["value"])
+
+    def test_source_ends_after_tp2_only_third_leg_unknown(self):
+        obj = group()
+        move(obj, 400, 500)
+        move(obj, 700, 1000)
+        obj.interrupt("SOURCE_END", D+900)
+        self.assertEqual(outcomes(obj)["tp2_given_tp1"], dict(value=True, end_ms=D+700))
+        self.assertIsNone(outcomes(obj)["tp3_given_tp2"]["value"])
+        self.assertIsNone(outcomes(obj)["profitable"]["value"])
+        self.assertEqual(obj.result()["realized_cents"], 5000)
+
+    def test_extension_checks_original_answers_and_separate_publication(self):
+        with TemporaryDirectory() as tmp:
+            target = Path(tmp) / cli.OUTPUT
+            extended = Path(tmp) / cli.TIES_OUTPUT
+            q = block(0, D+1000, [(D-1, 3300, 3300), (D+250, 3300, 3300),
+                                  (D+350, 3299, 3299), (D+350, 3300, 3300),
+                                  (D+450, 3284, 3284)])
+            for ties, path in ((False, target), (True, extended)):
+                records = list(lab.replay([SEED], [q], FREE, inert_ties=ties))
+                report = dict(flags=cli.FLAGS, candidates=1, profiles=lab.summarize(records))
+                if ties:
+                    report.update(prior_manifest=cli.file_hash(target / "manifest.json"),
+                                  tie_policy="ONLY_PROVEN_NON_EVENTS")
+                cli.publish(path, report, records, cli.codes(), inert_ties=ties)
+            self.assertEqual(cli.inspect(extended, inert_ties=True)["candidates"], 1)
+            self.assertEqual(cli.inspect(target)["profiles"]["two"]["counts"]["UNRESOLVED"], 1)
+            saved = list(cli.rows(extended / "paths.jsonl"))
+            with self.assertRaisesRegex(ValueError, "changed previously known"):
+                cli.check_extension(saved, cli.rows(target / "paths.jsonl"))
+
     def test_bad_first_quote_is_not_skipped(self):
         for bad in ((3300, 3299), (0, 0), (3300.001, 3301)):
             q = block(0, D+500, [(D-1, 3300, 3300), (D+250, *bad), (D+300, 3300, 3300)])

@@ -74,7 +74,20 @@ def ticks(window):
             np.rint(np.where(valid, ask, 0)).astype(np.int64), valid)
 
 
-def replay(seeds, blocks, rules, plans=PLANS):
+def _tie_quotes(q, i, j):
+    """QuoteWindow flags both invalid prices and ties; revalidate every price."""
+    quotes = []
+    for bid, ask in zip(q.bid[i:j], q.ask[i:j], strict=True):
+        if not (0 < bid <= ask and np.isfinite(ask)):
+            return []
+        pair = (round(bid*100), round(ask*100))
+        if abs(pair[0]-bid*100) >= 1e-6 or abs(pair[1]-ask*100) >= 1e-6:
+            return []
+        quotes.append(pair)
+    return quotes
+
+
+def replay(seeds, blocks, rules, plans=PLANS, *, inert_ties=False):
     """Keep open groups across contiguous chunks; never impose a holding horizon."""
     waiting = iter(seeds)
     seed = next(waiting, None)
@@ -105,6 +118,11 @@ def replay(seeds, blocks, rules, plans=PLANS):
             while i < len(q.t) and group.end is None:
                 at = int(q.t[i])
                 if not valid[i]:
+                    if inert_ties and i + 1 < len(q.t) and q.t[i+1] == at:
+                        j = int(np.searchsorted(q.t, at, side="right"))
+                        group.observe_tie(at, _tie_quotes(q, i, j))
+                        i = j
+                        continue
                     group.interrupt("INVALID_OR_UNORDERED", at)
                     break
                 if at != group.last:  # only identical same-millisecond duplicates survive
