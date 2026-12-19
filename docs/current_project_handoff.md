@@ -16,6 +16,36 @@ Open `../TradeHum-Media/Preview.html` beside the repository to play the ten 1080
 
 **Payment + email** · Final isolated run passed 224 tests, including simulated NOWPayments verification, no early reservation, duplicate and stale delivery protection, a disconnected server, owner UI and 1,000 customers competing for ten places. Windows denied 55438. The existing test cluster recovered on temporary loopback port 45438 and was stopped after testing. Local SMTP authentication passed with zero messages sent. Real inbox delivery and the production fleet have not been tested in this change.
 
+## 19 December 2026 · P1 Phase 4.3 · count passed, no separate quotes
+
+**Local PC** · [Registered protocol and result](p1_s01_extension.md) ·
+[commands](project_commands.md#p1-s01-extension) · [code](project_file_map.md#p1-s01-extension).
+Design `1bf9677`, code `8a2cfc9`. Implemented offline count → admit →
+replay with write-once receipts. 518 UTC weekdays, 695,441 development
+M1 candles. 2024 A/B/D 2,364/510/343; 2025 through Dec 28 2,297/510/349.
+D repeated levels 76/91. 328 B-only setups across both periods. Count
+and independent check agree. No new fills, cash result, ML or promotion.
+D still worth measuring, not proven. Previous 52/85 and +$579.92 are
+4.2 diagnostic figures only.
+
+Real July 2, 2026 duplicate: 600,863 quotes reconstructed all 1,379
+minutes including 35 required. Never counted as a new day. Duplicate
+screen and premature replay rejected. Admission stopped for missing
+export. No download. 32 new + 175 related tests passed after two
+fixture corrections and a temporary Windows rename retry. Dependency
+check clean. Reproduced the saved screen after whitespace cleanup.
+Not full repository, external data or live acceptance.
+
+**Next dependency · PARK_S01**. Only a separately authorized, isolated
+ICMarkets Standard native export for 2024-01-01 through 2025-12-28 can
+unblock this comparison. If supplied, verify all dates with `admit`,
+then `replay` once. Otherwise no further 4.3 runs needed. No threshold
+edits, alternative account, reserved outcomes, 3.3c training, Phase 5
+validation or 6 shadow/demo. P2 can resume independently; no P2 files,
+settings, trading processes or terminal touched or checked. No .env edits.
+
+**Live server** · No action or deployment. **Payment + email** · Unchanged.
+
 ## 19 December 2026 · P1 Phase 4.2 complete · PARK_S01
 
 **Local PC** · [Details](p1_s01_evidence.md) · [inspect](project_commands.md#p1-s01-evidence)

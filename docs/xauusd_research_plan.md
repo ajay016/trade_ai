@@ -64,15 +64,24 @@ Later D beat B by only $3.06 with four unresolved differences. Even
 24/24 later D fills cannot reach 30. No additional authorized chunks.
 No more tuning, ML or side selection here. The 4.1 study stands.
 
-**Next dependency, not another results audit:** outside this archive,
-identify a separately authorized non-reserved ICMarkets Standard period
-and an isolated read-only source. Only then implement an import/coverage
-check for synchronized M1 and quotes before scoring, with immutable
-rules, dates and stopping limits. No automatic backfill, P2 terminal or
-live use. If unavailable keep S01 parked. Further 4 work, 5 independent validation, 6 shadow
-then separately approved demo remain conditional. Older next actions
-below are historical. Protected data, P2, live server, payment and email
-unchanged.
+**[4.3 implemented · count PASS · PARK_S01](p1_s01_extension.md).**
+Fixed dates and criteria before counting. On 695,441 earlier development
+candles, D had 343 and 349 possible entries in 2024 and 2025 through
+December 28, respectively. Of these, 76 and 91 were at repeated levels.
+Enough candidates to warrant asking for quotes, not 692 known fills.
+The offline import matched 1,379/1,379 candles on one old duplicate day,
+never counted as new evidence. The separate bid/ask export is missing.
+
+**Next dependency:** only a separately authorized ICMarkets Standard
+source isolated from P2. If available, verify availability, then admit
+all 518 registered dates and replay the fixed two-leg A/B/D comparison
+once. Both steps implemented, tested with synthetic exports, not yet
+run to completion on the earlier real quotes. The 328 B-only decisions
+test the value of H1. If unavailable or insufficient, stop. No tuning,
+3.3c ML, automatic backfill or account switching. 5 independent validation
+and 6 shadow then separately approved demo still conditional. Older next
+actions below are historical. Protected data, P2, live server, payment
+and email unchanged.
 
 ## P1 local playbook screen
 

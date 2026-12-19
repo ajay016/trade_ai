@@ -63,6 +63,72 @@ Use two inboxes you control. Rehearse the capacity shortage on an isolated stagi
 4. On staging, sign up with the second inbox and settle a sandbox package that cannot yet fit. Leave the account form unopened. Expect one waiting email. Find the subscriber in **Servers & waiting customers**. Follow the [Connection guide](https://tradehum.com/controllers/hosting/guide/) on that environment to bring sufficient new capacity online. Check the subscriber’s own reserved count. A partially available package must keep waiting.
 5. Confirm one access email arrives and opens Add account after sign-in. If details were submitted earlier, check **Account setup requests** and the separate connection result instead. On the owner capacity page see **Hosting requests** for mail status. Queued means processing is outstanding. Accepted by mail server means the provider accepted the handoff. Verify the inbox and spam folder before advertising. Never blindly retry an unconfirmed send.
 
+## P1 S01 extension
+
+**Local PC · 4.3** · [Protocol and results](p1_s01_extension.md) ·
+[functions](project_file_map.md#p1-s01-extension). Open `trade_ai`
+in VS Code, select the existing venv interpreter and use activated
+PowerShell. No settings changes, login, collector or broker commands.
+**Nothing to start.** View the saved sample counts and present status:
+
+```powershell
+python -m trading_app.services.s01_extension inspect
+```
+
+Expect D 343 / 349, repeated 76 / 91, `Count gate: PASS`, then
+`PARK_S01 | missing separate quotes | no extension P&L`. This checks
+the saved manifest and report hashes and whether the fixed request is
+present, not the integrity of an unadmitted future export. Screen report:
+`data\research\xauusd\s01_extension\icmarkets-xauusd-s01-extension-01\screen\report.json`.
+Results and quote archives are ignored by Git.
+
+Optional: reproduce the duplicate-day import check (not a trade replay)
+and run the 32 new tests. Look for 1,379 matched candles, 35 required
+minutes, no failed minutes and `OK`. No order in any command below.
+
+```powershell
+python -m trading_app.services.s01_extension verify-day
+python -m unittest tests.test_s01_extension -v
+```
+
+Optional related regression checks (146 + 29) and dependencies:
+
+```powershell
+python -m unittest tests.test_s01_evidence tests.test_s01_comparison tests.test_entry_coverage tests.test_entry_timing tests.test_trade_groups tests.test_sweep_outcomes tests.test_strategy_shapes
+python -m unittest discover -s tests -p test_decision_episode_tick_outcomes.py
+python -m pip check
+```
+
+**Reference only · not additional steps today.** The count was already
+published with `python -m trading_app.services.s01_extension screen`.
+On a new checkout only, that command requires the original P1 protocol,
+shapes-02 and pinned M1 datasets. Each stage is write-once; if it exists
+use `inspect`, not a new ID. No extension export is currently available.
+
+A separate authorized source must supply the native daily `request.json`,
+`chunks/YYYY-MM-DD/manifest.json` and `ticks.jsonl.gz` layout under
+`data\raw\mt5\xauusd\tick_history\icmarkets-icmarkets-demo-xauusd\icmarkets-xauusd-standard-s01-20240101-20251228-01`.
+The existing P1 `mt5_tick_history_collect` format, ICMarkets-Demo Standard,
+2024-01-01 through 2025-12-28 inclusive, seasonal audit
+`icmarkets-xauusd-standard-tick-time-01`, is required. No renaming a
+different source. Do **not** point collection at P2, change MT5 accounts
+or edit the shared .env. Do not run these two commands until authorized
+history exists. Check the first finishes with 518 admitted dates before
+the second. Each reads the full archive and can take considerable time.
+
+```powershell
+python -m trading_app.services.s01_extension admit
+python -m trading_app.services.s01_extension replay
+```
+
+Missing export, missing dates, a mismatched feed or confirmation,
+changed receipt, or missing admission manifest = stop. Do not bypass
+with another folder or replace the frozen inputs. A successful replay
+prints settled/fills, simulated USD, D minus B and research decisions.
+JSON amounts are cents. No result authorizes trading.
+
+**Live server** · No commands. **Payment + email** · Unchanged.
+
 ## P1 S01 evidence
 
 **Local PC · 4.2.** [Study and interpretation](p1_s01_evidence.md) ·

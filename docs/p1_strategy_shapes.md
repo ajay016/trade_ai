@@ -11,6 +11,7 @@ No trading model, broker action or profitability claim.
 **Current status:** [3.3b parked](p1_entry_coverage.md).
 [4.1 S01 tested: positive subset, insufficient evidence](p1_s01.md).
 [4.2 evidence checked: park S01 pending separate history](p1_s01_evidence.md).
+[4.3 count passed; earlier bid/ask export still missing](p1_s01_extension.md).
 The definitions below document what the original archive measured, not
 what every presenter meant by a valid entry.
 
@@ -219,6 +220,10 @@ labels](p1_trade_groups.md) over the separate range benchmark.
   and closed H1 trend. No advancement. **4.2 done:** three additional
   D outcomes in a diagnostic only. 33 gaps, no separate authorized
   sessions. Park S01 with no more filters or side selection on these dates.
+- **4.3 implemented**: 692 earlier D candidates, including 167 on repeated
+  levels. Real duplicate-day import passed. No real earlier outcomes:
+  require a separate authorized export for the fixed 518 dates before
+  admission and one A/B/D replay. Without one S01 remains parked.
 - **5–6**: independent validation under a new frozen protocol only for a
   qualifying candidate, then read-only shadow observation; demo execution
   requires separate approval. No existing sealed data authorized here.

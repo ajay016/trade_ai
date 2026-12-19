@@ -12,6 +12,33 @@
 - `web/operations/capacity.py`, `capacity_alerts.py` and `operations/account_ready_email.html` handle paid shortages and account access through the existing capacity and communications jobs. `portal/capacity.html` distinguishes waiting and access mail.
 - Tests changed in `accounts/test_customer_email_flow.py`, `billing/test_trial_requests.py`, `billing/test_nowpayments.py`, `operations/test_capacity_reservations.py` and `operations/test_notifications.py` under `web`. See [callers, screens and existing data](billing_change_impact.md#19-december--trial-and-subscription-emails-before-advertising) and [commands](project_commands.md#customer-emails-before-advertising).
 
+## P1 S01 extension
+
+- [4.3 decision, source contract and results](p1_s01_extension.md) ·
+  [offline commands](project_commands.md#p1-s01-extension).
+- `src/trading_app/decision_episodes/s01_extension.py`: `opportunities` and
+  `select` reuse the original `s01_comparison.scan` and restrict the dates;
+  `capacity` applies the possible-sample floors to A/B/D, broad and repeated.
+  `index_bars`, `mandatory_minutes`, `alignment` match the M1 calendar to native
+  bid OHLC and check every confirmation minute. `representatives` handles
+  overlaps and the new split. `compare` reuses 4.1 metrics and gates,
+  separately measuring the B decisions D would skip.
+- `src/trading_app/services/s01_extension.py`: `run` orders the stages;
+  `shapes`, `candles` and `screen` bind the prior P1 sources and decision
+  fingerprint. `inventory` and `verify` validate native day files without
+  collecting anything. `verify_day` is the isolated July 2 compatibility
+  check, never an admission. `replay` calls P1's two-leg simulator only
+  after admission in the CLI. `publish`, `inspect` and `display` provide
+  write-once stage receipts, digest verification and status. Only new
+  ignored outputs under `data/research/xauusd/s01_extension`.
+- `tests/test_s01_extension.py`: counts, split, overlap, synthetic native
+  exports, synchronization, protected runners, rejection on change and
+  readback. 32 tests plus 175 related passed. Real count and duplicate-day
+  check passed; earlier bid/ask export missing, no earlier cash results.
+- Impact: one P1 offline CLI consumer, zero owner/customer screens,
+  background jobs, execution, P2, live server, billing or email callers.
+  No change to old labels, settings, engine, collectors or permissions.
+
 ## P1 S01 evidence
 
 - [Phase 4.2 design and results](p1_s01_evidence.md) · [commands](project_commands.md#p1-s01-evidence).

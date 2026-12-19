@@ -133,7 +133,9 @@ required per period. Repeated-level maximum: 15 early / four later.
 Observed diagnostic coverage was 57.4% early and 70.8% later vs ≥80%.
 Do not train, tune thresholds or add filters on this archive.
 
-**Next proposed implementation, conditional on a separate source**:
+**[4.3 now implemented](p1_s01_extension.md)**: earlier development
+counts passed; authorized earlier bid/ask history still missing. Keep
+S01 parked. Original proposal, conditional on a separate source:
 a read-only import and coverage check for a separately authorized,
 non-reserved ICMarkets Standard XAUUSD M1 and bid/ask period outside
 this study. First register dates, overlap exclusions, both periods,
