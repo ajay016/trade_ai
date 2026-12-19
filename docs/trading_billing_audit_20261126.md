@@ -4,6 +4,15 @@
 | --- | --- | --- |
 | Trial timing and paid capacity | Signup and a pending trial request reserve nothing. Trial approval and allocation commit together. A paid shortage generates one waiting notice and a follow-up when capacity is reserved, including customers who never opened the account form. The sender rechecks access, available reservations and superseding requests. [Callers and test scope](billing_change_impact.md#19-december--trial-and-subscription-emails-before-advertising) | Confirm deployed job health, actual inbox delivery and links on a controlled signup and server addition. |
 
+## 19 December · P1 S01 retest comparison
+
+[4.1 evidence](p1_s01.md) · One new offline research command; unchanged
+P1 group fill/TP1/protection rules and existing labels. Zero live callers,
+customer/owner screens or jobs affected. 18 new and 130 related tests
+passed. Historical count, comparison and inspection verified. None qualified
+for promotion. No P2, payment, email or deployment acceptance applies.
+[Impact and scope](project_file_map.md#p1-s01-comparison).
+
 ## 19 December · P1 entry coverage
 
 [3.3b](p1_entry_coverage.md) · One new local audit CLI, no revised

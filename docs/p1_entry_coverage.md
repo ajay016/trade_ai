@@ -134,7 +134,12 @@ by week, side, UTC hour and family; family tags can overlap. Do not pool
 these labels with the seven comparisons or substitute them for the new
 strategy. No model approved.
 
-## Next recommendation · separate S01 comparison, not started
+## Historical recommendation · superseded by the four-way S01 comparison
+
+**Update:** [4.1 completed](p1_s01.md). The revised comparison keeps
+the same confirmed retest entry in every arm, testing rejection and
+H1 alignment instead of immediate breakout entry. The strict TRAP
+conditions were counted separately. The original proposal follows.
 
 This is a proposed switch to a [different documented family](p1_entry_timing.md#strategy-cards),
 not 3.3c or automatic Phase 4. S01 appeared on 542 older fills with 383

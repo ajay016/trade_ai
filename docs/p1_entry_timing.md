@@ -330,13 +330,16 @@ untested setups and no opening reserved outcomes.
 - **Done:** 1.1–1.3, 2.1, 2.2 tooling, O1/O1b/O2 and 3.1–3.3b. Independent
   2.2 reviews and 2.3 recognition remain paused. The 3.3b diagnostic
   found seven informative comparisons, all LONG. No classifier was fitted.
-  Next proposal: [S01 with an up-front sample check](p1_entry_coverage.md).
+  [4.1 S01 retest comparison](p1_s01.md) now complete. The strict TRAP
+  card is count-only; four broad combinations used identical archived
+  decisions and two-leg exits. None qualified. Proposed 4.2 is limited
+  to unresolved evidence and separate-data capacity.
 - **3.3c only with adequate examples:** freeze one small TP1-first model
   versus earlier side frequencies on later development blocks, using
   information available at the decision only. No promotion without better
   probability quality and support in both directions. A useful TP1 score
   is not proof of positive whole-group returns.
-- **4:** only after a supported result, compare a single justified addition
+- **Further Phase 4:** only after a supported result, compare a single justified addition
   at a time. For an M1 challenger keep the D1/H1 map, M5 block and first
   touch identical, then use the closed M1 retest candle and its next
   candle's break **instead of** the M5 trigger. Compare delay, missed

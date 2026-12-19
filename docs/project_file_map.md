@@ -12,6 +12,30 @@
 - `web/operations/capacity.py`, `capacity_alerts.py` and `operations/account_ready_email.html` handle paid shortages and account access through the existing capacity and communications jobs. `portal/capacity.html` distinguishes waiting and access mail.
 - Tests changed in `accounts/test_customer_email_flow.py`, `billing/test_trial_requests.py`, `billing/test_nowpayments.py`, `operations/test_capacity_reservations.py` and `operations/test_notifications.py` under `web`. See [callers, screens and existing data](billing_change_impact.md#19-december--trial-and-subscription-emails-before-advertising) and [commands](project_commands.md#customer-emails-before-advertising).
 
+## P1 S01 comparison
+
+- [p1_s01.md](p1_s01.md) owns frozen 4.1 design, evidence and stopping
+  rules. [Commands](project_commands.md#p1-s01-comparison). Plan, handoff,
+  strategy shapes, timing, coverage and trading audit cross-reference it.
+- `src/trading_app/decision_episodes/s01_comparison.py`: `scan` and
+  `frequency` count covered breakouts, retests, strict TRAP subset and
+  eligibility before outcomes. `rejection`, `trend`, `accepts` apply the
+  four decision rules. `attach` verifies one matching two-leg path;
+  `compare` calls existing `entry_coverage.separated` before subgrouping,
+  `_measure` scores common opportunities and `_failures` checks support
+  separately from net performance. Heuristic signals, not ML labels.
+- `src/trading_app/services/s01_comparison.py`: one offline CLI caller.
+  `collect` verifies shapes-02 and pinned tick inventory. `outcomes` gates
+  and verifies groups-02 with its reference. `run` and `publish` write
+  one ignored local evidence/report/manifest bundle; `inspect` checks
+  hashes and recomputes totals. `display` converts cents. No old data,
+  simulators, settings, production jobs, execution or account code changed.
+- `tests/test_s01_comparison.py`: 18 synthetic tests across both sides,
+  timing, intersections, archive matching, loss of evidence, grouping,
+  gates, atomic publication and integrity. Verified CLI count, historical
+  run, inspect and duplicate refusal. Zero owner/customer screens, zero
+  jobs, zero live consumers; no deployment or billing acceptance needed.
+
 ## P1 entry coverage
 
 - [p1_entry_coverage.md](p1_entry_coverage.md) records 3.3b results and

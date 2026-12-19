@@ -63,6 +63,56 @@ Use two inboxes you control. Rehearse the capacity shortage on an isolated stagi
 4. On staging, sign up with the second inbox and settle a sandbox package that cannot yet fit. Leave the account form unopened. Expect one waiting email. Find the subscriber in **Servers & waiting customers**. Follow the [Connection guide](https://tradehum.com/controllers/hosting/guide/) on that environment to bring sufficient new capacity online. Check the subscriber’s own reserved count. A partially available package must keep waiting.
 5. Confirm one access email arrives and opens Add account after sign-in. If details were submitted earlier, check **Account setup requests** and the separate connection result instead. On the owner capacity page see **Hosting requests** for mail status. Queued means processing is outstanding. Accepted by mail server means the provider accepted the handoff. Verify the inbox and spam folder before advertising. Never blindly retry an unconfirmed send.
 
+## P1 S01 comparison
+
+**Local PC · 4.1 completed.** [Results and interpretation](p1_s01.md)
+· [Functions and impact](project_file_map.md#p1-s01-comparison).
+From the VS Code project root `trade_ai` in activated PowerShell, use
+the existing venv. **Already run. Only inspect if you want to view it.**
+No MT5, login, .env edits, new ID, downloads or installation.
+
+```powershell
+python -m trading_app.services.s01_comparison inspect
+```
+
+Success: `Count gate: PASS`, then `NO_ADVANCEMENT`. D has 49 completed
+of 85 simulated fills, +571.10 on the completed groups. PASS means
+enough starting signals, not evidence to trade. Inspect verifies the
+saved artifacts and recomputes comparisons without price archives.
+
+Optional, to see D's exact failure reasons and breakouts by period:
+
+```powershell
+$s01 = 'data\research\xauusd\s01_comparison\icmarkets-xauusd-s01-01'
+$r = Get-Content -LiteralPath "$s01\report.json" -Raw | ConvertFrom-Json
+$r.verdict.D.checks | ConvertTo-Json -Depth 5
+$r.counts.periods | ConvertTo-Json -Depth 6
+$r.samples.all.total.D
+```
+
+These two variables are only shortcuts in the current PowerShell session.
+Money in JSON is in cents; the CLI converts to dollars. Recheck signal
+counts without reading labels (requires bound local archive), run the
+18 focused tests, then the related 101 + 29 tests and dependency check:
+
+```powershell
+python -m trading_app.services.s01_comparison count
+python -m unittest tests.test_s01_comparison -v
+python -m unittest tests.test_entry_coverage tests.test_entry_timing tests.test_trade_groups tests.test_sweep_outcomes tests.test_strategy_shapes
+python -m unittest discover -s tests -p test_decision_episode_tick_outcomes.py
+python -m pip check
+```
+
+**Reproduction only on a workspace without the result** and with all
+pinned development sources: `python -m trading_app.services.s01_comparison run`.
+Do not rerun it here. "Study exists" protects the original. A hash,
+path or join error means missing, changed or mismatched evidence: stop
+and inspect the source; never remove files or relax the check. A Windows
+test fixture rename denial is a filesystem issue; rerun the affected
+test command with a writable temporary directory.
+
+**Live server / payment + email:** no action.
+
 ## P1 entry coverage
 
 **Local PC · 3.3b completed.** [Results](p1_entry_coverage.md) ·

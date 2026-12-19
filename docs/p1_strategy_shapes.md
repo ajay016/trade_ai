@@ -8,7 +8,8 @@
 are a separately requested offline study, not promotion of those forecasts.
 No trading model, broker action or profitability claim.
 
-**Current status:** [3.3b complete, block comparison parked; S01 proposed](p1_entry_coverage.md).
+**Current status:** [3.3b parked](p1_entry_coverage.md).
+[4.1 S01 tested: positive subset, insufficient evidence](p1_s01.md).
 The definitions below document what the original archive measured, not
 what every presenter meant by a valid entry.
 
@@ -213,8 +214,10 @@ labels](p1_trade_groups.md) over the separate range benchmark.
   Only one paired trade. 3.3b recovered diagnostic evidence for six
   more opportunities with at least one fill. Still insufficient.
   No 3.3c model or policy approval.
-- **4**: if justified, compare individual components with a few prespecified
-  combinations and LONG/SHORT/skip selection. Stop if no robust net benefit.
+- **4.1 done**: four fixed retest combinations, including M5 rejection
+  and closed H1 trend. No advancement. **4.2 proposed:** one bounded
+  missing-evidence and separate-data capacity check. No new filters,
+  no LONG/SHORT selection without robust support.
 - **5–6**: independent validation under a new frozen protocol only for a
   qualifying candidate, then read-only shadow observation; demo execution
   requires separate approval. No existing sealed data authorized here.

@@ -16,6 +16,42 @@ Open `../TradeHum-Media/Preview.html` beside the repository to play the ten 1080
 
 **Payment + email** · Final isolated run passed 224 tests, including simulated NOWPayments verification, no early reservation, duplicate and stale delivery protection, a disconnected server, owner UI and 1,000 customers competing for ten places. Windows denied 55438. The existing test cluster recovered on temporary loopback port 45438 and was stopped after testing. Local SMTP authentication passed with zero messages sent. Real inbox delivery and the production fleet have not been tested in this change.
 
+## 19 December 2026 · P1 Phase 4.1 S01 complete · no advancement
+
+**Local PC** · [Plan and results](p1_s01.md) · [inspect only](project_commands.md#p1-s01-comparison)
+· [code map](project_file_map.md#p1-s01-comparison). Plan `7c8f947`,
+implementation `e66b32b`. Supersedes breakout-now vs retest proposal.
+Tested both sides with fixed M15 level / M5 breakout and retest; no
+60-minute exit. Count passed: A 570 confirmations, B with wick 134,
+C with H1 trend 377, D with both 91. Separate strict TRAP screen:
+36 strong origins → nine confirmations → zero quiet first returns.
+No outcomes attributed to strict TRAP.
+
+Matched all 570 to frozen development groups-02 two-leg paths. After
+overlap control, 340 known base opportunities. A −$1,369.02, B +$264.60,
+C −$895.28, D +$571.10. D: 30 positive of 49 complete, 36 unresolved
+of 85 fills, 32 early and 17 later complete. SHORT +$540.50, LONG
++$30.60. D on repeated levels only: 11 complete (three later). Evidence
+too sparse and selective even though both D periods were positive.
+No selection, ML, real fills, sealed outcomes or changes to older studies.
+
+Ran count, historical run, integrity inspection, duplicate refusal, code
+hash verification and independent cross-check of 570 classifications and
+group path keys, overlap and per-leg totals. 119 tests including 18 new,
+plus 29 tick tests passed; one initial Windows temporary rename denied,
+resolved by rerunning the same tick suite outside sandbox. Pip check
+clean. Not a repository-wide run. No changes to .env or broker profiles.
+
+**Next proposed 4.2**: one fixed missing-evidence and permitted independent
+data capacity check. No new combinations or looser conditions on these
+results. Even resolving every later D fill yields only 24. Park if no
+sufficient separate source. 3.3c and independent 2.2–2.3 work remain
+paused. Further 4, 5 independent evaluation and 6 shadow/demo conditional.
+
+**Live server** · Zero production callers, UI or jobs. No action taken
+on P2, Telegram, MT5, runtime files, collector or deployment. Do not
+assume a running worker loaded these changes. **Payment + email** · Unchanged.
+
 ## 19 December 2026 · P1 3.3b complete · park D1/H1/M5 timing comparison
 
 **Local PC** · [Evidence, examples and next proposal](p1_entry_coverage.md)

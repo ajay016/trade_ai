@@ -49,12 +49,20 @@ blocks, 113 possible returns on M1; not known fills, not later dates.
 Prior 3.2 study separately has 647 known first outcomes after grouping,
 with selective coverage. No 3.3c training.
 
-**[S01 · first bounded Phase 4 comparison](p1_s01.md).** Revised plan:
-all four wait for M15 level breakout and M5 retest confirmation. Compare
-that alone, with rejection, with completed H1 trend, and with both.
-Count first; use the same verified two-leg development paths only if
-adequate. Separate repeated levels from single-visit controls. No tuning.
-Remaining 4 selective combinations/side choice, 5 independent validation, 6 shadow
+**[4.1 S01 complete · NO_ADVANCEMENT](p1_s01.md).** Brought one bounded
+comparison forward, replacing breakout-now vs retest. M15 level breakout
+and M5 retest A −$1,369.02, B with wick +$264.60, C with closed H1
+trend −$895.28, D with both +$571.10. Same known base opportunities
+after overlap control. D positive in both periods, but only 49/85 completed,
+17 later and only 11 completed overall on repeated levels. No support
+for promotion. Strict TRAP count zero, not a negative cash result.
+
+**4.2 proposed next:** one bounded uncertainty and data-capacity check
+for S01; preserve all rules. Account for missing runner and first events,
+assess what could reverse the comparison, identify permissible separate
+same-feed history by metadata only. Even 24/24 later D fills cannot
+reach 30. If inadequate, park S01. No threshold search, ML or side
+selection on these results. Further 4 work, 5 independent validation, 6 shadow
 then separately approved demo remain conditional. Older next actions
 below are historical. Protected data, P2, live server, payment and email
 unchanged.
