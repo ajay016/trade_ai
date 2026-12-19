@@ -97,15 +97,19 @@ class Levels:
                 items.popleft()
 
     def nearest(self, chart, kind, price):
+        return self.nearest_with_visits(chart, kind, price)[0]
+
+    def nearest_with_visits(self, chart, kind, price):
+        """Return the original level and the exact separated pivots it counted."""
         points = self.points[kind]
         if not points:
-            return None
+            return None, ()
         zones = cluster_levels(list(points))
         center = min(zones, key=lambda z: abs(z["center"] - price))["center"]
         # For a new touch, the market must have left the level on a previous
         # completed candle. A string of candles sitting there counts only once.
         direction = 1 if kind == "LOW" else -1
-        visits, last = 0, None
+        visits, last = [], None
         bars = list(chart.bars)
 
         first = chart.ordinal + 1 - len(bars)
@@ -118,12 +122,13 @@ class Levels:
             if abs(center - p.price) > 0.25 * p.confirmation_scale:
                 continue
             if last is None or (p.ordinal - last.ordinal >= 3 and departed(last, p.ordinal)):
-                visits += 1
+                visits.append(p)
                 last = p
         if last is None:
-            return None
+            return None, ()
         spacing = chart.ordinal + 1 - last.ordinal
-        return Level(center, visits, spacing, spacing >= 3 and departed(last, chart.ordinal + 1))
+        left = spacing >= 3 and departed(last, chart.ordinal + 1)
+        return Level(center, len(visits), spacing, left), tuple(visits)
 
 
 @dataclass

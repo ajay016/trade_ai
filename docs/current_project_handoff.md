@@ -1,3 +1,28 @@
+## 19 December 2026 · P1 O2 completed — close Batch 1 directional work
+
+**Local PC** · [Fixed O2 design and actual results](p1_rejection_outcomes.md)
+· [inspect, do not retrain](project_commands.md#p1-o2-repeated-levels) ·
+[files and functions](project_file_map.md#p1-o2-repeated-levels). Supersedes
+the previous O2 next action. Trained BASIC and PLUS direction and movement
+models on 20 chronological development folds. Replayed 2,955 S04 matches;
+1,058 later spaced, 78 missing, 980 usable across 87 weeks. PLUS correctly
+classified 493 versus 484 for earlier frequency, but had worse probability
+loss (.25728 vs .25056) in all four blocks. Only 30/79 followed through
+in the 60–80% prediction bin. No size gain over historical scaled medians.
+**STOP**, no trading approval, no threshold/side/strategy search, no Phase 3.
+
+Ran and inspected `icmarkets-xauusd-o2-01`, verified all 980 timestamps,
+validation roles and archived answers, recomputed scores, confirmed duplicate
+refusal. 13 new and 109 related tests passed, pip check clean; O1 still
+inspects. Development only; no reserved outcomes, live model, P&L or orders.
+Phases 1 and 2.1 complete, 2.2 independent reviews and 2.3 recognition
+training still paused. O1, O1b and O2 closed. [Proposed next, not started](p1_rejection_outcomes.md#decision-and-next-step):
+one separate pattern-independent range benchmark, not a buy/sell model.
+No action needed to reproduce training on this PC.
+
+**Live server** · untouched, no deployment. **Payment + email** · no changes.
+P2, MT5, Windows collector, settings, data and unrelated web work untouched.
+
 ## 19 December 2026 · P1 O1 and O1b completed
 
 **Local PC** · [Frozen rules and results](p1_sweep_outcomes.md) ·
@@ -17,7 +42,7 @@ Ruff not installed. Verified stored hashes, separately recomputed hits,
 Brier and movement errors from saved predictions, checked stage order and
 prior dates and confirmed overwrite refusal. No trained deployment file.
 
-**Next proposed local implementation:** [O2 repeated-level rejection](p1_sweep_outcomes.md#next-recommendation--o2-not-implemented),
+**Then proposed, now completed:** [O2 repeated-level rejection](p1_rejection_outcomes.md),
 one predeclared test on S04, then stop this line if it fails. 2.2–2.3
 supervised recognition parked. Phases 3–6 conditional; no approval to trade.
 **Live server** · no change, deployment or live acceptance. **Payment + email**

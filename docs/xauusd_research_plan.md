@@ -14,10 +14,17 @@ recognition (2.2–2.3) unless independent reviews qualify.
 S02 did not improve probability or size over the simple control (539 later
 examples). V34 M15 had five complete examples across 485 eligible days:
 insufficient, no model. Preserve both decisions and all sealed data.
-**Next proposed: O2**, one S04 repeated-level/third-touch information
-comparison, same fixed 60-minute horizon and gates, no rule search.
-Stop this Batch 1 directional line on another miss. No trading model
-approved. 3 fixed-stop and two-target
+**[O2 completed: STOP](p1_rejection_outcomes.md)**. The 16-input
+repeated-level/third-touch model scored 493/980 directions right, versus
+484/980 for earlier frequency. Its probabilities were worse in all four
+blocks and its movement errors were larger. Close this Batch 1 directional
+line; do not try variants or combinations on the same results.
+
+**Proposed, separate question only:** one past-volatility range benchmark
+on a pattern-independent hourly grid against unscaled medians and the
+previous hour. See [scope and stopping boundary](p1_rejection_outcomes.md#decision-and-next-step).
+No signal, directional training or approval implied. If direction is the
+only goal, pause pending new evidence. 3 fixed-stop and two-target
 simulation, 4 selective combinations and direction choice, 5 independent
 validation, 6 shadow and separately approved demo are conditional. Batches
 2–3 deferred. No change to existing protected data, P2, server or billing.

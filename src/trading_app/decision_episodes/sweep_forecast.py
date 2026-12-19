@@ -1,4 +1,4 @@
-"""Frozen one-hour S02 study. Closed-price replay is separate from answer access."""
+"""S02 replay and shared fixed one-hour development comparison for O1/O2."""
 
 from collections import Counter
 from datetime import UTC, datetime, timedelta
@@ -153,8 +153,9 @@ def train_fold(x, y, roles):
     later = np.r_[cal, val]
     prob = {"frequency": np.full(len(later), success.mean())}
     size = {"frequency": np.tile(np.median(train, axis=0), (len(val), 1))}
-    for name, cols in (("basic", BASIC), ("plus", PLUS)):
-        design = x[:, :len(cols)]
+    # Both studies use the same five controls. The full design is study-specific;
+    # slicing O2 at the O1 width would silently discard two rejection inputs.
+    for name, design in (("basic", x[:, :len(BASIC)]), ("plus", x)):
         scaler = StandardScaler().fit(design[fit])
         X = scaler.transform(design[fit])
         model = LogisticRegression(C=0.1, max_iter=1000).fit(X, success)
@@ -215,8 +216,10 @@ def paired(rows, week):
     return result
 
 
-def evaluate(events, kept, y, valid, reason):
+def evaluate(events, kept, y, valid, reason, *, columns=PLUS):
     x, roles, times = events["x"], events["roles"], events["time"]
+    if columns[:len(BASIC)] != BASIC or x.shape[1] != len(columns):
+        raise ValueError("incompatible forecast columns")
     before = (kept == 3).any(axis=1)
     selected = before & valid
     eligible = np.where(valid[:, None], kept, 0)
@@ -226,8 +229,9 @@ def evaluate(events, kept, y, valid, reason):
     summary = dict(raw=int((roles == 3).sum()), spaced=int(before.sum()),
                    missing=dict(Counter(reason[before & ~valid].tolist())),
                    evaluable=int(selected.sum()), long=int((side > 0).sum()),
-                   short=int((side < 0).sum()), weeks=n_weeks,
-                   overlapping_s03=int(x[selected, -1].sum()))
+                   short=int((side < 0).sum()), weeks=n_weeks)
+    if "block_confirmation" in columns:
+        summary["overlapping_s03"] = int(x[selected, columns.index("block_confirmation")].sum())
     if len(side) < 100 or min(summary["long"], summary["short"]) < 30 or n_weeks < 12:
         return dict(summary, decision="INSUFFICIENT_CAPACITY", ml_training_performed=False), {}
     folds, predictions = [], []

@@ -1,3 +1,30 @@
+## P1 O2 repeated levels
+
+[Frozen design and findings](p1_rejection_outcomes.md) · [local commands](project_commands.md#p1-o2-repeated-levels).
+
+- `src/trading_app/decision_episodes/strategy_shapes.py`: `Levels.nearest_with_visits`
+  exposes the separated, confirmed pivots already counted by `nearest`. The
+  Phase 1 caller retains its original interface, thresholds and result.
+- `src/trading_app/decision_episodes/rejection_forecast.py` owns O2.
+  `RejectionStream.push` reconstructs S04; `contact_features` freezes the
+  approach and prior visits; `confirmed_features` adds the completed
+  rejection. `replay` checks archive parity; `compare` reports third and
+  later visits without selecting a subgroup.
+- `src/trading_app/decision_episodes/sweep_forecast.py`: shared O1/O2
+  `train_fold` fits the entire supplied PLUS design. `evaluate` checks the
+  feature contract, retains O1's S03 count only for O1, applies the original
+  gates. Two research callers; no change to the existing O1 artifacts.
+- `src/trading_app/services/rejection_outcomes.py`: `run` publishes one
+  results folder, `inspect` verifies hashes and recalculates validation
+  scores from saved predictions. No model deployment or operator control.
+- `tests/test_rejection_outcomes.py`: mirrored and delayed contacts, gaps,
+  confirmation chronology, design width, unseen answers, grouping, unchanged
+  archives and output integrity. Regression scope: shape/recognition, O1,
+  chart and forecast dataset suites.
+- Impact: 1 new offline CLI, 0 customer/owner screens, jobs or execution
+  callers. Historical sources read only. No changes to P2, billing, email,
+  broker, risk, server or live acceptance.
+
 ## P1 O1 and O1b
 
 Local only · [protocol and decision](p1_sweep_outcomes.md) · [commands](project_commands.md#p1-o1-and-o1b).

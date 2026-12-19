@@ -1,3 +1,11 @@
+## 19 December · P1 O2 repeated levels
+
+[O2](p1_rejection_outcomes.md) added one offline caller of the forecast
+comparison and exposed visit history from the existing detector. No change
+to its eligibility or thresholds. Zero customer/owner screens, background
+jobs or execution/billing callers affected. 13 new and 109 regression tests
+passed. Study stopped; no promotion, deployment or live acceptance needed.
+
 ## 19 December · P1 O1 and O1b
 
 [Offline forecast study](p1_sweep_outcomes.md): 1 local CLI, 0 customer or
