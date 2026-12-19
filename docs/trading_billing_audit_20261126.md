@@ -1,3 +1,10 @@
+## 19 December · P1 blind chart review
+
+[Phase 2.1–2.2](p1_blind_review.md): one new local CLI reading Phase 1 and
+one offline reviewer screen, issued twice. No broker, P2, billing, background
+jobs or customer/owner platform screens affected. 196 targeted tests passed
+and browser workflow checked. Actual two-reader agreement pending. No live rollout.
+
 ## 19 December · P1 strategy-shape observations
 
 [Phase 1](p1_strategy_shapes.md): one offline CLI with archive and chart paths.

@@ -1,7 +1,7 @@
 # P1 strategy-first research · Batch 1
 
-19 December 2026 · Local PC, XAUUSD only. **Phase 1 implemented and verified.
-Next: Phase 2.1–2.2, independent recognition examples.** No model fit, new
+19 December 2026 · Local PC, XAUUSD only. **Phases 1 and 2.1 complete.
+[Phase 2.2 scoring implemented; two independent reviews needed](p1_blind_review.md).** No model fit, new
 market forecast, trade decision, broker action or performance claim.
 
 ## What changed
@@ -117,7 +117,7 @@ A gap or archive end can interrupt a sequence; never count it as a failure.
 
 ## What's left · decision gates
 
-- **Phase 2.1–2.2 next**: freeze a plain-language recognition rubric and
+- **Phase 2.1–2.2**: freeze a plain-language recognition rubric and
   select blinded historical windows including ordinary, ambiguous, partial,
   overlapping and counterexamples in both directions. Include enough M15
   history for earlier visits. Hide rule marks and subsequent candles. Keep

@@ -1,3 +1,21 @@
+## 19 December 2026 · P1 blind review
+
+**Local PC:** [Batch 1 Phase 2.1 complete; 2.2 implemented, pending reviewers](p1_blind_review.md).
+Ran build and status for `icmarkets-xauusd-blind-shapes-01`. The two standalone
+HTML packets contain the same 216 charts from separate continuous runs (144 earlier,
+72 later), with different IDs and order. Only 4 charts have all 112 inputs;
+retain partial observations. No completed responses, real agreement or ML yet.
+Scoring with zero reviews correctly refused to create labels. 13 new tests plus
+183 targeted regressions passed, and offline Chrome smoke-tested with temporary
+simulated votes. No test answers submitted. [Runbook](project_commands.md#p1-blind-chart-review).
+
+**Next:** collect independent A/B responses, then run score once. Do not share
+the private index, fill both packets yourself or substitute Phase 1 tags.
+Phase 2.3 recognition pilot only for families meeting both period gates. If
+independent judgments are unavailable or no family passes, pause recognition.
+No sealed data or P2 actions. **Live server and payment + email:** unaffected
+by P1. Other workstreams may continue independently.
+
 ## 19 December 2026 · P1 strategy shapes
 
 **Local PC:** Strategy-first Batch 1, Phase 1.1–1.3 implemented, built and inspected.
@@ -10,7 +28,7 @@ partial observations. Verified file hashes, reconstruction of counts and code
 fingerprints. Rendered and inspected 12 annotated FIT examples. Local tests:
 19 strategy shapes + 152 decision episode + 12 playbook passed.
 
-**Next: Phase 2.1–2.2** blinded chart recognition examples and label reliability,
+**Phase 1 handoff (superseded above):** blinded chart recognition and label reliability,
 not the older standalone TRAP performance screen. Never use `review_only.npz`
 as model input or truth. Phase 2.3 fitting conditional. No sealed outcomes, MT5,
 trading or model approval. **Live server / Payment + email:** untouched. P2 may

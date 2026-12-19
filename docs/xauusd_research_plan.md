@@ -6,8 +6,11 @@ Phase 1.1 source mapping, 1.2 flexible chart measurements and 1.3 chronological
 multiframe archive and visual checks complete. Four families, both directions;
 11,482 distinct times matched at least one rule; usefulness unknown.
 
-Next 2.1–2.2: blinded examples and independent label reliability. Only then
-2.3 recognition ML versus simpler scores. 3 fixed-stop and two-target
+[Phase 2.1 delivered; 2.2 scoring tested, independent reviews pending](p1_blind_review.md).
+216 separate charts; 144 earlier, 72 later. Collect A/B without tags or outcomes,
+score coverage and agreement once, stop if independent labels are unavailable
+or no family qualifies. Only then 2.3 recognition ML versus simpler scores,
+including a shorter-frame comparison given sparse H1 measurements. 3 fixed-stop and two-target
 simulation, 4 selective combinations and direction choice, 5 independent
 validation, 6 shadow and separately approved demo are conditional. Batches
 2–3 deferred. No change to existing protected data, P2, server or billing.
