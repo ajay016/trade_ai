@@ -332,8 +332,8 @@ untested setups and no opening reserved outcomes.
   found seven informative comparisons, all LONG. No classifier was fitted.
   [4.1 S01 retest comparison](p1_s01.md) now complete. The strict TRAP
   card is count-only; four broad combinations used identical archived
-  decisions and two-leg exits. None qualified. Proposed 4.2 is limited
-  to unresolved evidence and separate-data capacity.
+  decisions and two-leg exits. None qualified. [4.2 completed](p1_s01_evidence.md):
+  D still inconclusive. No more S01 tuning; no independent history in scope.
 - **3.3c only with adequate examples:** freeze one small TP1-first model
   versus earlier side frequencies on later development blocks, using
   information available at the decision only. No promotion without better

@@ -63,6 +63,55 @@ Use two inboxes you control. Rehearse the capacity shortage on an isolated stagi
 4. On staging, sign up with the second inbox and settle a sandbox package that cannot yet fit. Leave the account form unopened. Expect one waiting email. Find the subscriber in **Servers & waiting customers**. Follow the [Connection guide](https://tradehum.com/controllers/hosting/guide/) on that environment to bring sufficient new capacity online. Check the subscriber’s own reserved count. A partially available package must keep waiting.
 5. Confirm one access email arrives and opens Add account after sign-in. If details were submitted earlier, check **Account setup requests** and the separate connection result instead. On the owner capacity page see **Hosting requests** for mail status. Queued means processing is outstanding. Accepted by mail server means the provider accepted the handoff. Verify the inbox and spam folder before advertising. Never blindly retry an unconfirmed send.
 
+## P1 S01 evidence
+
+**Local PC · 4.2.** [Study and interpretation](p1_s01_evidence.md) ·
+[Code](project_file_map.md#p1-s01-evidence). Open `trade_ai` in VS Code,
+choose the existing venv interpreter and use activated PowerShell.
+No MT5 session, .env change, collection or new ID needed. To verify
+and view the saved result without reading ticks again:
+
+```powershell
+python -m trading_app.services.s01_evidence inspect
+```
+
+`PARK_S01` is a research stop, not an installation failure. Expect the
+4.1 D reference (49/85, +571.10) followed by the 4.2 diagnostic (52/85,
++579.92, 33 unknown). Optional: view the interrupted D groups,
+the five with partial profit and the diagnostic comparisons. Amounts
+in JSON are USD cents, not dollars. The two shell variables are shortcuts.
+
+```powershell
+$audit = 'data\research\xauusd\s01_evidence\icmarkets-xauusd-s01-evidence-01'
+$r = Get-Content -Raw -LiteralPath "$audit\report.json" | ConvertFrom-Json
+$r.unresolved_d | Format-Table decision,side,reason,gap_ms,first,protected,diagnostic_status
+$r.unresolved_d | Where-Object { $_.first -eq 'TARGET' } | Format-List
+$r.overall.canonical.arms.D
+$r.overall.diagnostic.arms.D
+$r.overall.canonical.d_minus | ConvertTo-Json -Depth 4
+$r.inventory
+```
+
+Optional verification using synthetic data (27 new, 119 related, 29 tick
+tests) and installed requirements:
+
+```powershell
+python -m unittest tests.test_s01_evidence -v
+python -m unittest tests.test_s01_comparison tests.test_entry_coverage tests.test_entry_timing tests.test_trade_groups tests.test_sweep_outcomes tests.test_strategy_shapes
+python -m unittest discover -s tests -p test_decision_episode_tick_outcomes.py
+python -m pip check
+```
+
+Reproduction **only** with all matching pinned development sources and
+no existing audit: `python -m trading_app.services.s01_evidence run`.
+This decodes millions of quotes using two local reader processes; they
+end once the command finishes. Do not rerun against an existing output.
+Use `inspect` for "audit exists". For missing files, checksum errors or
+replay mismatches, stop and verify the archive and code versions; don't
+delete anything, discard cases or change the timing rules.
+
+**Live server / payment + email:** nothing to run.
+
 ## P1 S01 comparison
 
 **Local PC · 4.1 completed.** [Results and interpretation](p1_s01.md)

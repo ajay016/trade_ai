@@ -1,7 +1,9 @@
 """Offline Phase 4.2 tests: synthetic quotes and disposable artifacts only."""
 
 import unittest
+from contextlib import redirect_stdout
 from copy import deepcopy
+from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
@@ -214,6 +216,17 @@ class CashTests(unittest.TestCase):
 
 
 class InventoryTests(unittest.TestCase):
+    def test_display_distinguishes_original_and_diagnostic(self):
+        evidence = example()
+        q = path([(500, 11004), (500, 11003)])
+        evidence["rows"][0].update(result=canonical(q), audit=trace(q))
+        screen = StringIO()
+        with redirect_stdout(screen):
+            cli.display(audit.report(evidence))
+        original, diagnostic = screen.getvalue().split("4.2 diagnostic only")
+        self.assertIn("D settled 0 / 1", original)
+        self.assertIn("D settled 1 / 1 wins 1 known net USD +69.90", diagnostic)
+
     def setUp(self):
         self.feed = dict(broker_name="ICMarkets", broker_server="test", broker_symbol="XAUUSD",
                          broker_pricing_type="STANDARD", account_type="demo")

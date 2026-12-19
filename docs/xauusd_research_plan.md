@@ -57,12 +57,19 @@ after overlap control. D positive in both periods, but only 49/85 completed,
 17 later and only 11 completed overall on repeated levels. No support
 for promotion. Strict TRAP count zero, not a negative cash result.
 
-**4.2 proposed next:** one bounded uncertainty and data-capacity check
-for S01; preserve all rules. Account for missing runner and first events,
-assess what could reverse the comparison, identify permissible separate
-same-feed history by metadata only. Even 24/24 later D fills cannot
-reach 30. If inadequate, park S01. No threshold search, ML or side
-selection on these results. Further 4 work, 5 independent validation, 6 shadow
+**[4.2 complete · PARK_S01](p1_s01_evidence.md).** Reproduced 172
+interrupted groups. D: three order-invariant results (+$8.82), now
+52/85 complete (+$579.92) in the separate diagnostic. 33 gaps remain.
+Later D beat B by only $3.06 with four unresolved differences. Even
+24/24 later D fills cannot reach 30. No additional authorized chunks.
+No more tuning, ML or side selection here. The 4.1 study stands.
+
+**Next dependency, not another results audit:** outside this archive,
+identify a separately authorized non-reserved ICMarkets Standard period
+and an isolated read-only source. Only then implement an import/coverage
+check for synchronized M1 and quotes before scoring, with immutable
+rules, dates and stopping limits. No automatic backfill, P2 terminal or
+live use. If unavailable keep S01 parked. Further 4 work, 5 independent validation, 6 shadow
 then separately approved demo remain conditional. Older next actions
 below are historical. Protected data, P2, live server, payment and email
 unchanged.

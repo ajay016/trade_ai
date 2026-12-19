@@ -16,6 +16,34 @@ Open `../TradeHum-Media/Preview.html` beside the repository to play the ten 1080
 
 **Payment + email** · Final isolated run passed 224 tests, including simulated NOWPayments verification, no early reservation, duplicate and stale delivery protection, a disconnected server, owner UI and 1,000 customers competing for ten places. Windows denied 55438. The existing test cluster recovered on temporary loopback port 45438 and was stopped after testing. Local SMTP authentication passed with zero messages sent. Real inbox delivery and the production fleet have not been tested in this change.
 
+## 19 December 2026 · P1 Phase 4.2 complete · PARK_S01
+
+**Local PC** · [Details](p1_s01_evidence.md) · [inspect](project_commands.md#p1-s01-evidence)
+· [impact](project_file_map.md#p1-s01-evidence). Design `fbea3ef`,
+implementation `f88c395`. Reproduced all 172 incomplete 4.1 A paths,
+including B and D, on 34,875,865 bound development quotes (56 days).
+No label changes. Original D 49/85 +$571.10; diagnostic only: all
+orders agreed at four disputed milliseconds, two positive paths and one
+stop, 52/85 +$579.92. 33 gaps still unresolved (30 first races, three
+protected runners). −$17.57 per missing whole group erases the gain.
+D vs B +$306.50, only +$3.06 later with four unresolved differences.
+Even perfect later D coverage gives 24 vs ≥30 required. No promotion.
+
+No separate permitted tick dates. Smoke day overlaps, old probe errors
+not proof of current availability. **Park S01**. No tuning, 3.3c ML,
+sealed outcomes, account changes or P2 activity. Next conditional work:
+register separate non-reserved same-feed dates and implement isolated
+M1/tick import + count check before scoring. No automatic data access.
+5 independent validation and 6 shadow/demo remain conditional.
+
+Verified saved inspection, duplicate refusal, hashes, recovered quotes,
+cash totals and overlaps (two A-only extensions, no D overlap). 27 new
++ 148 related tests passed after correcting two synthetic expectations;
+pip check clean. Not full repo or broker acceptance. No .env changes.
+
+**Live server** · No deployments, jobs, screens, settings, terminals or
+P2 runtime changes. **Payment + email** · Unchanged.
+
 ## 19 December 2026 · P1 Phase 4.1 S01 complete · no advancement
 
 **Local PC** · [Plan and results](p1_s01.md) · [inspect only](project_commands.md#p1-s01-comparison)

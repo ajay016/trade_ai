@@ -12,6 +12,30 @@
 - `web/operations/capacity.py`, `capacity_alerts.py` and `operations/account_ready_email.html` handle paid shortages and account access through the existing capacity and communications jobs. `portal/capacity.html` distinguishes waiting and access mail.
 - Tests changed in `accounts/test_customer_email_flow.py`, `billing/test_trial_requests.py`, `billing/test_nowpayments.py`, `operations/test_capacity_reservations.py` and `operations/test_notifications.py` under `web`. See [callers, screens and existing data](billing_change_impact.md#19-december--trial-and-subscription-emails-before-advertising) and [commands](project_commands.md#customer-emails-before-advertising).
 
+## P1 S01 evidence
+
+- [Phase 4.2 design and results](p1_s01_evidence.md) · [commands](project_commands.md#p1-s01-evidence).
+  [4.1](p1_s01.md) owns the unchanged A/B/C/D decisions.
+- `src/trading_app/decision_episodes/s01_evidence.py`: `representatives`
+  verifies the 4.1 join, common grouping and leg amounts. `replay` and
+  `trace` reproduce each interrupted development group before testing
+  any ambiguity. `unanimous` checks all permitted same-ms permutations
+  on private copies of P1's simulator. `capacity` checks the duplicate
+  smoke date and older probe coverage. `sensitivity`, `comparison`,
+  `summarize` and `report` explain unknown cash, first outcomes, runner
+  protection, D vs A/B differences and period limits in integer cents
+  or mean cents. No new fills are added to canonical data.
+- `src/trading_app/services/s01_evidence.py`: one local research CLI.
+  `inputs` pins sources and checks 4.1; `run` calls the audit;
+  `publish` writes a new ignored evidence/report/manifest bundle once.
+  `inspect` checks hashes and recomputes the report from that bundle.
+  `display` prints USD. No imports or calls into P2 or MT5.
+- `tests/test_s01_evidence.py`: synthetic windows exercise evidence
+  replay, gap handling, same-ms disagreements, partial and paired
+  accounting, capacity, source integrity and overwrite refusal.
+  Zero live consumers, customer/owner screens, existing records updated,
+  scheduled jobs, billing paths or deployment changes.
+
 ## P1 S01 comparison
 
 - [p1_s01.md](p1_s01.md) owns frozen 4.1 design, evidence and stopping

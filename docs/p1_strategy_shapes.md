@@ -10,6 +10,7 @@ No trading model, broker action or profitability claim.
 
 **Current status:** [3.3b parked](p1_entry_coverage.md).
 [4.1 S01 tested: positive subset, insufficient evidence](p1_s01.md).
+[4.2 evidence checked: park S01 pending separate history](p1_s01_evidence.md).
 The definitions below document what the original archive measured, not
 what every presenter meant by a valid entry.
 
@@ -215,9 +216,9 @@ labels](p1_trade_groups.md) over the separate range benchmark.
   more opportunities with at least one fill. Still insufficient.
   No 3.3c model or policy approval.
 - **4.1 done**: four fixed retest combinations, including M5 rejection
-  and closed H1 trend. No advancement. **4.2 proposed:** one bounded
-  missing-evidence and separate-data capacity check. No new filters,
-  no LONG/SHORT selection without robust support.
+  and closed H1 trend. No advancement. **4.2 done:** three additional
+  D outcomes in a diagnostic only. 33 gaps, no separate authorized
+  sessions. Park S01 with no more filters or side selection on these dates.
 - **5–6**: independent validation under a new frozen protocol only for a
   qualifying candidate, then read-only shadow observation; demo execution
   requires separate approval. No existing sealed data authorized here.

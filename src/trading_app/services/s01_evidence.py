@@ -119,6 +119,7 @@ def run(root):
 def display(report):
     print(report["decision"], report["verified"])
     overall = report["overall"]["canonical"]
+    print("Original 4.1 | simulated completed groups only")
     for key, row in overall["arms"].items():
         print(key, "settled", row["completed"], "/", row["fills"], "known net USD",
               prior.money(row["completed_cents"]), "first unknown", row["unknown_first"],
@@ -131,6 +132,17 @@ def display(report):
     for k, diff in overall["d_minus"].items():
         print("D minus", k, "USD", prior.money(diff["delta_cents"]), "skipped unknown",
               diff["skipped_unresolved"], "mean to tie USD", prior.money(diff["skipped_mean_to_tie_cents"]))
+    print("4.2 diagnostic only | same entries, unanimous quote ordering")
+    diagnostic = report["overall"]["diagnostic"]
+    for key, row in diagnostic["arms"].items():
+        print(key, "settled", row["completed"], "/", row["fills"], "wins", row["confirmed_wins"],
+              "known net USD", prior.money(row["completed_cents"]), "unknown", row["unresolved"])
+    updated = diagnostic["arms"]["D"]
+    print("D: unknown first", updated["unknown_first"], "unknown runner", updated["unknown_runner"],
+          "mean missing group to erase net USD", prior.money(updated["missing_group_mean_to_zero_cents"]))
+    later = report["periods"]["later"]["d_minus"]["B"]
+    print("Later D minus B (original) USD", prior.money(later["delta_cents"]),
+          "unknown differences", later["skipped_unresolved"])
     print("Additional authorized chunks:", report["inventory"]["authorized_separate_chunks"])
     print("No label changes, training, broker, reserved outcomes or orders.")
     print(OUTPUT/FILES[1])
