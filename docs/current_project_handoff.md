@@ -16,6 +16,34 @@ Open `../TradeHum-Media/Preview.html` beside the repository to play the ten 1080
 
 **Payment + email** · Final isolated run passed 224 tests, including simulated NOWPayments verification, no early reservation, duplicate and stale delivery protection, a disconnected server, owner UI and 1,000 customers competing for ten places. Windows denied 55438. The existing test cluster recovered on temporary loopback port 45438 and was stopped after testing. Local SMTP authentication passed with zero messages sent. Real inbox delivery and the production fleet have not been tested in this change.
 
+## 19 December 2026 · P1 revised 3.3 · entry timing plan only
+
+**Local PC** · [Read the timing plan and source cards first](p1_entry_timing.md).
+Revisited the source library (34 video files, sampled chart frames and
+selected Hindi narration; 12 PDF files, eight distinct books). Compared
+the entry instructions with the existing detectors and group sampling.
+S01/S04 already use M15/M5, but the S03 rolling M5 sweep and close was
+not a D1/H1 map followed by an M5 block return. O1b's five V34 matches
+were a separate count, not a test of that timing. Old results stand.
+
+**Next implementation, not started: 3.3a.** One local development replay:
+find a completed daily reclaim, then hourly rejection, then fresh M5 block.
+Start before the first return; compare return (V27) vs break after the
+retest candle closes (V29) on the same blocks, both sides. Same two-leg
+simulator, no holding cutoff. Include verified skips, misses and gaps.
+No all-strategy filter, reusing only old fills, or optimizing exits.
+3.3b checks coverage, chronology and stability before conditional 3.3c ML.
+If the sequence is too rare, say so. Do not loosen it to manufacture data.
+[Status/commands](project_commands.md#p1-entry-timing) ·
+[scope](project_file_map.md#p1-entry-timing). Verified the 34 video IDs,
+eight distinct PDF hash prefixes and linked plan files against the ledger
+and repository. No new command, code,
+backtest, model, sealed-data access or approval in this documentation task.
+
+**Live server** · No action. P2 continues independently via its own handoff;
+do not change execution, workers, terminal or account. **Payment + email**
+· No change.
+
 ## 19 December 2026 · P1 3.1–3.2 trade groups complete; 3.3 next
 
 **Local PC** · [Design, verified SELL example and results](p1_trade_groups.md)

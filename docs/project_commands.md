@@ -63,6 +63,15 @@ Use two inboxes you control. Rehearse the capacity shortage on an isolated stagi
 4. On staging, sign up with the second inbox and settle a sandbox package that cannot yet fit. Leave the account form unopened. Expect one waiting email. Find the subscriber in **Servers & waiting customers**. Follow the [Connection guide](https://tradehum.com/controllers/hosting/guide/) on that environment to bring sufficient new capacity online. Check the subscriber’s own reserved count. A partially available package must keep waiting.
 5. Confirm one access email arrives and opens Add account after sign-in. If details were submitted earlier, check **Account setup requests** and the separate connection result instead. On the owner capacity page see **Hosting requests** for mail status. Queued means processing is outstanding. Accepted by mail server means the provider accepted the handoff. Verify the inbox and spam folder before advertising. Never blindly retry an unconfirmed send.
 
+## P1 entry timing
+
+**Local PC · 3.3a planned, not implemented.** [Strategy cards and next
+experiment](p1_entry_timing.md). Nothing to run. No installation, data
+collection, account switch or environment change. The inspection command
+below reads only the earlier 3.1–3.2 results; it does **not** compare
+return versus confirmation. Do not rebuild those labels for this plan.
+**Live server / payment + email** · No action. Leave P2 running as-is.
+
 ## P1 trade group labels
 
 **Local PC, research only** · [Plan and results](p1_trade_groups.md) ·

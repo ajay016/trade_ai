@@ -12,6 +12,20 @@
 - `web/operations/capacity.py`, `capacity_alerts.py` and `operations/account_ready_email.html` handle paid shortages and account access through the existing capacity and communications jobs. `portal/capacity.html` distinguishes waiting and access mail.
 - Tests changed in `accounts/test_customer_email_flow.py`, `billing/test_trial_requests.py`, `billing/test_nowpayments.py`, `operations/test_capacity_reservations.py` and `operations/test_notifications.py` under `web`. See [callers, screens and existing data](billing_change_impact.md#19-december--trial-and-subscription-emails-before-advertising) and [commands](project_commands.md#customer-emails-before-advertising).
 
+## P1 entry timing
+
+- [p1_entry_timing.md](p1_entry_timing.md) owns the revised **research
+  design only**: video timestamps, PDF pages, per-family chart/entry
+  rules, first comparison, acceptance and stop decisions. No new CLI.
+- Existing references, not edits: `decision_episodes/strategy_shapes.py`
+  (`ShapeStream.push`, `Side._sweep`, `_return`, `_breakout`, `_touch`)
+  for comparison, `daily_sweep.py` for broker-day verification, and the
+  simulator below for future fills. Old `candidates()` selects confirmed
+  signals too late to measure what waiting misses. No new caller yet.
+- Impact: zero runtime consumers, screens or jobs changed. No migration,
+  broker settings, training, execution or billing changes. Prior artifacts
+  remain separate. Planned regression checks are in the design, not run.
+
 ## P1 trade group labels
 
 Local Phase 3.1–3.2 · [design and evidence](p1_trade_groups.md) · [commands](project_commands.md#p1-trade-group-labels).

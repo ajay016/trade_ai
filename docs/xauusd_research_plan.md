@@ -35,13 +35,19 @@ promotion. 996 simulated entries, 706 known TP1 races (345 TP1, 361 stops),
 290 unknown. Average simulated net on the same 637 settled development
 cases: two targets -$8.60, three -$8.58. No evidence to prefer either.
 
-**3.3 next**: check missing outcomes and distinct chronological examples
-after overlap controls before any ML. If inadequate, stop for additional
-permitted tick history. Otherwise freeze a small TP1-first baseline
-comparison. No automatic approval. 4 selective combinations and side
-choice, 5 independent validation, 6 shadow and separately approved demo
-remain conditional. Batches 2–3 deferred. Protected data, P2, live server,
-payment and email unchanged.
+**Revised 3.3 · [entry timing by strategy](p1_entry_timing.md), plan only.**
+3.3a next: build new pre-return opportunities, not a subset of the old
+996 fills. Compare V27 return with V29 completed-retest break on the
+same D1 → H1 → M5 blocks, both sides, identical two-leg exits. Count
+missed winners, avoided losses and unknowns. This brings forward only
+S09's context for S03, not a launch of all later families.
+3.3b: assess paired coverage, overlap and stability on later development
+weeks; audit the old labels separately. Stop if scarce, too selective or
+no supported gain. 3.3c TP1-first ML is conditional, not authorized now.
+4 selective combinations/side choice, 5 independent validation, 6 shadow
+then separately approved demo remain conditional. Older next actions
+below are historical. Protected data, P2, live server, payment and email
+unchanged.
 
 ## P1 local playbook screen
 

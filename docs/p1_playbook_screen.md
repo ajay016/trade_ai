@@ -124,6 +124,11 @@ retraining, threshold search, order deployment or use of sealed outcomes.
 
 ## Source ledger
 
+**Current plan:** [multi-timeframe entry cards and first paired comparison](p1_entry_timing.md).
+The screen and its one-hour proposals below are historical, not the
+next experiment. In particular V27's block return and V29's later candle
+break are different entry times, not interchangeable descriptions.
+
 Local owner folder `trading_strategies` next to `trading_app`. No media copied
 to Git. Original 33 MP4s (~75 min 51 s) plus V34 reviewed using audio and sampled chart frames,
 including Hindi narration. Not a transcript or frame-by-frame verification.
