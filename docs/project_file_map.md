@@ -14,17 +14,25 @@
 
 ## P1 entry timing
 
-- [p1_entry_timing.md](p1_entry_timing.md) owns the revised **research
-  design only**: video timestamps, PDF pages, per-family chart/entry
-  rules, first comparison, acceptance and stop decisions. No new CLI.
-- Existing references, not edits: `decision_episodes/strategy_shapes.py`
-  (`ShapeStream.push`, `Side._sweep`, `_return`, `_breakout`, `_touch`)
-  for comparison, `daily_sweep.py` for broker-day verification, and the
-  simulator below for future fills. Old `candidates()` selects confirmed
-  signals too late to measure what waiting misses. No new caller yet.
-- Impact: zero runtime consumers, screens or jobs changed. No migration,
-  broker settings, training, execution or billing changes. Prior artifacts
-  remain separate. Planned regression checks are in the design, not run.
+- [p1_entry_timing.md](p1_entry_timing.md): source cards, frozen 3.3a
+  research design, evidence, limitations and 3.3b stop conditions.
+- `src/trading_app/decision_episodes/entry_timing.py`: `scan`, `reclaim`
+  and `first_push` build new D1/H1/M5 blocks using completed candles;
+  `aligned` checks bid OHLC; `clocks` distinguishes first return from
+  subsequent break; `study` streams relevant verified chunks. `compare`
+  calls the existing 02 replay for both alternatives. `geometry` records
+  distances only. Does not call the old confirmed-only `candidates()`.
+- `src/trading_app/decision_episodes/entry_timing_report.py`: `paired`
+  and `summarize` separate passes, ambiguous observations and actual
+  comparisons. `chart` stops each panel at the trigger or wait boundary.
+- `src/trading_app/services/entry_timing.py`: one [offline CLI](project_commands.md#p1-entry-timing).
+  `run` verifies pinned sources, `publish` stages a separate immutable
+  study. `inspect` and `reconcile` verify files, chronology and totals.
+- `tests/test_entry_timing.py`: synthetic causality, side symmetry,
+  timing, interruption, paired accounting, chart and integrity checks.
+- Impact: one new local research caller; zero changed owner/customer
+  screens, workers, risk settings, billing or execution paths. No migration,
+  ML, old label edits, P2 or broker access. No live acceptance applies.
 
 ## P1 trade group labels
 

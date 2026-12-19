@@ -1,8 +1,9 @@
 # P1 · Where to look, when to enter, when to pass
 
-19 December 2026 · **Plan only. Next: 3.3a, one offline comparison.**
-No code, results or trading approval for the revised rules. This changes the
-next research question, not the historical records.
+19 December 2026 · **3.3a implemented and replayed. Inconclusive.**
+One informative, fully observed comparison. Do not train on this sample.
+[Results](#33a-results) · [Inspect locally](project_commands.md#p1-entry-timing)
+· [Implementation](project_file_map.md#p1-entry-timing).
 
 ## Local PC · decision
 
@@ -104,7 +105,7 @@ candles; **using M1 to decide** would be a separate comparison against M5 at
 the same pre-existing level. It is not a hidden extra veto or a way to
 resolve ambiguous within-minute quote order.
 
-## 3.3a · exact next implementation, not started
+## 3.3a · frozen comparison design
 
 **One paired development replay.** Use the existing permitted ICMarkets
 Standard XAUUSD M1 archive for counts and the same 64 development tick
@@ -228,11 +229,105 @@ place to watch; **neither provides a fill**.
   single week and isn't explained by unresolved cases. Otherwise report
   no supported improvement. Neither branch gains trading approval.
 
+## 3.3a results
+
+**Question:** on the same pre-return blocks, did waiting for a break of
+the finished retest candle help? **We cannot tell.** This is a data
+capacity failure, not a rejection or validation of the video strategies.
+No threshold, instrument, period, exit or model was selected from returns.
+
+Local code `e62ce38`. Canonical artifact:
+`data/research/xauusd/entry_timing/icmarkets-xauusd-block-timing-02`.
+The original 01 chart mistakenly extended to the end of evidence instead
+of the trigger; do not use it. A full 02 replay corrected the plots,
+with byte-identical `blocks.json`, `pairs.json` and `report.json` in both
+runs. No timestamps or cash outcomes were revised. Use the 02 inspection
+command; no rebuild needed.
+
+### What survived
+
+999,527 M1 candles. 489 days matched the daily reference, 198 lacked a
+reference, 43 were incomplete. Of 730 observed weekdays, 271 lacked the
+two required verified predecessors, 271 had no daily signal, 50 swept
+both extremes and 59 LONG / 79 SHORT established a daily bias. No
+inference of actual arrival time or unrestricted native daily validation.
+
+| Stage | Full M1 LONG / SHORT | Inside bound tick dates LONG / SHORT |
+| --- | ---: | ---: |
+| M5 block before context | 10,595 / 10,309 | 865 / 933 |
+| H1 reclaim with valid block | 1,169 / 1,056 | 98 / 102 |
+| D1 and H1 aligned with valid block | 88 / 112 | 13 / 11 |
+
+The two totals of **200** mean different things: one is all dates after
+both filters; the other is H1-only on tick dates. Only 24 of the former
+had tick coverage. The other 176 are not fabricated trades. The counts
+above use creation times for pushes and hour starts for no-push reasons.
+No P&L on looser alternatives. All 64 tick source files (40,117,559
+declared quotes) hash-checked. Decoded the 12 needed daily chunks, not
+all 40 million quotes. Bid OHLC matched all 24 formation sequences.
+
+| Observation | A: enter on return | B: wait for break |
+| --- | ---: | ---: |
+| Known triggers / fills | 4 / 4 | 1 / 1 |
+| Verified no-return skips | 2 | 2 |
+| Unknown before trigger | 18 | 21 |
+| Unresolved after fill | 2 | 0 |
+| Known TP1 first / original stop first | 1 / 1 | 0 / 1 |
+| Known complete group results | +$29.42, −$50.20 | −$50.90 |
+
+Do **not** compare the unequal settled totals. On 21 of 24 blocks at
+least one side of the comparison was unknown. Independent checks of the
+quote prefixes found 17 conflicting timestamps during the wait, three
+gaps above five seconds and one ambiguous starting reference. All 11
+SHORT cases were either no-return (two) or unknown (nine). No confirmed
+missed winner or avoided loss does not mean neither happened.
+
+The three complete comparisons include two verified zero/zero skips on
+8 April. The only common fill was LONG on 10 April. B minus A was −$0.70
+there (−$0.23 averaged over all three including the skips). The other
+profitable A trade had a B interruption at 17:26:05.698 UTC: bids 4766.58
+and 4766.60 at one timestamp. Do **not** label it a win missed by B.
+Before an entry trigger, conflicting quotes stop observation. After a
+decision, the existing 02 engine permits only proven inert ties.
+
+### Checked example · 10 April 2026 UTC
+
+Yesterday's low 4698.66 pierced 4700.07 and closed back inside at
+4765.52. H1 pierced 4757.01 and closed back inside at 4763.10. The
+01:35 M5 close established a 4758.79–4764.46 block. Times below were
+cross-checked against bids and asks, not read off a completed chart.
+
+| Event | A | B |
+| --- | --- | --- |
+| Trigger | 01:50:08.138, bid 4764.40 | 01:55:28.691, bid 4766.62 above the finished candle high 4766.54 |
+| Modeled fill | 01:50:08.542 at 4764.21 | 01:55:29.290 at 4766.73 |
+| Stop first | 02:04:16.695, −$50.20 | 02:00:54.425, −$50.90 |
+
+Confirmation delayed the fill by 320.748 seconds and cost 2.52 price
+units at entry in this example. Both fixed stops (4759.21 and 4761.73)
+were **inside** the block. This test isolated timing; it did not use a
+stop beyond the block as in the source. No inference that changing stops
+would improve performance. The other complete A trade took partial profit,
+then exited its protected runner around entry. No 60-minute exit.
+
+### Decision
+
+23 vs 1 blocks before the time split vs after it; only 1 vs 0 complete
+comparisons involving a fill. Even perfect quotes cannot meet the
+predeclared 30 per period on these dates. **Stop the performance
+comparison.** Next 3.3b is a bounded coverage audit, not training or
+strategy tuning. Audit gaps, overlap, expiry and unambiguous vs genuinely
+order-sensitive ties without rewriting 02. Report which of the 176 older
+blocks might justify seeking permitted historical ticks, what dates are
+missing, and the separate old-label coverage audit. No automatic source
+expansion. If still insufficient, park this comparison; no inference on
+untested setups and no opening reserved outcomes.
+
 ## What follows, conditionally
 
-- **Done:** 1.1–1.3, 2.1, 2.2 tooling, O1/O1b/O2 and 3.1–3.2. Independent
-  2.2 reviews and 2.3 recognition remain paused. **3.3a next**, then 3.3b
-  above. No classifier is needed to see whether waiting changed outcomes.
+- **Done:** 1.1–1.3, 2.1, 2.2 tooling, O1/O1b/O2 and 3.1–3.3a. Independent
+  2.2 reviews and 2.3 recognition remain paused. **3.3b next** as above.
+  No classifier was fitted.
 - **3.3c only with adequate examples:** freeze one small TP1-first model
   versus earlier side frequencies on later development blocks, using
   information available at the decision only. No promotion without better

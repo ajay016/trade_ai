@@ -35,15 +35,18 @@ promotion. 996 simulated entries, 706 known TP1 races (345 TP1, 361 stops),
 290 unknown. Average simulated net on the same 637 settled development
 cases: two targets -$8.60, three -$8.58. No evidence to prefer either.
 
-**Revised 3.3 · [entry timing by strategy](p1_entry_timing.md), plan only.**
-3.3a next: build new pre-return opportunities, not a subset of the old
-996 fills. Compare V27 return with V29 completed-retest break on the
-same D1 → H1 → M5 blocks, both sides, identical two-leg exits. Count
-missed winners, avoided losses and unknowns. This brings forward only
-S09's context for S03, not a launch of all later families.
-3.3b: assess paired coverage, overlap and stability on later development
-weeks; audit the old labels separately. Stop if scarce, too selective or
-no supported gain. 3.3c TP1-first ML is conditional, not authorized now.
+**3.3a · [entry timing tested, inconclusive](p1_entry_timing.md#33a-results).**
+Only S09 context for S03. D1 → H1 → M5 produced 200 pre-return blocks;
+24 inside bound tick history. V27 return vs V29 confirmed break: 21
+unknown pairs, two mutual skips, one common LONG (both stopped). No
+evidence of a better entry rule. No training. The fixed 30-pair floor
+per period is impossible with 23 earlier and one later block.
+
+**3.3b next:** close out coverage and overlap by date, direction, and
+reason. Separate genuinely ambiguous ties from harmless ones as a
+diagnostic, without changing the comparison. Inventory earlier candidate
+dates for permitted data; audit old group labels separately. Park if no
+credible path to adequate data. 3.3c TP1-first ML blocked on these data.
 4 selective combinations/side choice, 5 independent validation, 6 shadow
 then separately approved demo remain conditional. Older next actions
 below are historical. Protected data, P2, live server, payment and email

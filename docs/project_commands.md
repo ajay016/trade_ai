@@ -65,11 +65,35 @@ Use two inboxes you control. Rehearse the capacity shortage on an isolated stagi
 
 ## P1 entry timing
 
-**Local PC · 3.3a planned, not implemented.** [Strategy cards and next
-experiment](p1_entry_timing.md). Nothing to run. No installation, data
-collection, account switch or environment change. The inspection command
-below reads only the earlier 3.1–3.2 results; it does **not** compare
-return versus confirmation. Do not rebuild those labels for this plan.
+**Local PC · 3.3a** · [Results, limitations and first paired example](p1_entry_timing.md).
+In VS Code open `trade_ai`, select the existing venv and use activated
+PowerShell. No MT5, settings change, download or P2 process needed.
+**Already run on this PC.** Optional verification of saved 02 only:
+
+```powershell
+python -m trading_app.services.entry_timing inspect
+Invoke-Item 'data\research\xauusd\entry_timing\icmarkets-xauusd-block-timing-02\both_triggered.png'
+```
+
+Expect 24 parents, 3 paired (including two no-returns), 1 both settled,
+21 unknown. Money fields are USD **cents**, times are UTC milliseconds,
+positive worse-entry points mean a less favorable fill for B. Missing
+artifacts or hash mismatches are evidence problems, not strategy losses.
+Use only 02 charts: the first build used end-of-evidence as the plot cutoff.
+
+Optional offline tests (the tick suite imports a sibling via discovery):
+
+```powershell
+python -m unittest tests.test_entry_timing tests.test_trade_groups tests.test_sweep_outcomes tests.test_strategy_shapes
+python -m unittest discover -s tests -p test_decision_episode_tick_outcomes.py
+python -m pip check
+```
+
+Reproduction only on a workspace with the pinned historical inputs and no
+02 output: `python -m trading_app.services.entry_timing run`. Uses the existing
+`reports` extra for charts. Refuses overwrite. Do not delete a study or
+rename it to force a rerun. The older trade group CLI below is separate.
+
 **Live server / payment + email** · No action. Leave P2 running as-is.
 
 ## P1 trade group labels

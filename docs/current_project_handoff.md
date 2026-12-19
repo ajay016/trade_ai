@@ -16,7 +16,42 @@ Open `../TradeHum-Media/Preview.html` beside the repository to play the ten 1080
 
 **Payment + email** · Final isolated run passed 224 tests, including simulated NOWPayments verification, no early reservation, duplicate and stale delivery protection, a disconnected server, owner UI and 1,000 customers competing for ten places. Windows denied 55438. The existing test cluster recovered on temporary loopback port 45438 and was stopped after testing. Local SMTP authentication passed with zero messages sent. Real inbox delivery and the production fleet have not been tested in this change.
 
-## 19 December 2026 · P1 revised 3.3 · entry timing plan only
+## 19 December 2026 · P1 3.3a implemented · insufficient paired evidence
+
+**Local PC** · [Read the example and decision](p1_entry_timing.md#33a-results)
+· [inspect only](project_commands.md#p1-entry-timing) · [files](project_file_map.md#p1-entry-timing).
+Code `e62ce38`. New D1 reclaim → H1 reclaim → next-hour M5 block,
+first return vs next-candle confirmation on identical opportunities.
+Existing 02 two-leg simulation, no holding timeout. Not a backtest of
+all strategies or a stop/target optimization. No ML or sealed outcomes.
+
+999,527 M1, 200 eligible blocks before return, 24 in tick dates (13 LONG,
+11 SHORT). Only three fully observed pairs: two no-returns and one LONG
+where both stopped (−$50.20 vs −$50.90). 21 pairs unknown: 17 conflicting
+timestamps, three gaps, one ambiguous reference. A separate +$29.42
+return trade has unknown confirmation outcome. No evidence of improvement
+or of strategy failure. 23 earlier blocks, one later; even before path
+loss the fixed 30 per period floor cannot be reached.
+
+Ran and inspected the separate local timing artifacts. Use
+`icmarkets-xauusd-block-timing-02`; 01 plots incorrectly used evidence
+end rather than trigger time. Corrected, regression tested and visually
+checked 02. Both full builds have identical block, pair and report hashes.
+Checked all 24 prefixes against raw ticks and independently verified the
+April 8 and 10 skips, entries and known first outcomes. Verified inspect
+and overwrite refusal. 19 new + 92 related offline tests passed (two
+commands; run the tick suite by discovery). Pip check clean. Not the
+whole repo. Optional Ruff absent. No change to environment or settings.
+
+**Next 3.3b:** coverage/overlap and missing evidence audit only. Check
+which ties could matter and earlier existing block dates that might
+justify additional permitted quotes. Do not retune, replace unknowns,
+re-open protected data or launch 3.3c. Keep old labels separate.
+
+**Live server** · No deployment or service changes. P2 and terminal
+untouched. **Payment + email** · Unchanged.
+
+## 19 December 2026 · P1 revised 3.3 · original entry timing plan
 
 **Local PC** · [Read the timing plan and source cards first](p1_entry_timing.md).
 Revisited the source library (34 video files, sampled chart frames and

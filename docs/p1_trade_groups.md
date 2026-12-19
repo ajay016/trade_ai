@@ -172,10 +172,10 @@ backfill import cycle exposed by the batch CLI test. Not a full repo run.
 
 ## Decision and next step
 
-**Revised [3.3a plan](p1_entry_timing.md)**: first rebuild opportunities
-before a block is revisited. Compare two entry clocks on that same set;
-keep the exit simulator fixed. The historical sample above cannot answer
-that question. Its separate coverage check remains part of 3.3b.
+**[3.3a replay complete](p1_entry_timing.md#33a-results)**: two entry
+clocks on new pre-return opportunities, unchanged two-leg engine. Only
+one common settled trade. Inconclusive. Do not merge these results with
+the labels above. Their separate coverage check remains part of 3.3b.
 
 **Original 3.3 eligibility check, not target tuning.** Use one TP1
 answer per time/side (not two); compare known vs missing coverage by week,
