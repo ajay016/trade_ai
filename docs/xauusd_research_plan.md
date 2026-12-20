@@ -10,6 +10,48 @@
 
 **Local PC** · Signup, pending trial and paid capacity notifications are implemented. **Live server** · Rollout and queue checks remain. **Payment + email** · Confirm receipt in controlled inboxes with a sandbox capacity rehearsal before promoting the service. [Test sequence](project_commands.md#customer-emails-before-advertising). Trading and research rules are unchanged.
 
+## 20 December · P1 movement first · Batch 2
+
+**Local PC** · This changes the order of work, not the rules or results
+of the older S01 experiment. [S05 design and evidence](p1_s05_channels.md)
+· [commands](project_commands.md#p1-s05-channels).
+Do not wait on broker spreads or connect to P2 to test chart ideas.
+
+- **4.3A historical expansion done.** January 2016–December 2025 public
+  bid/ask M1 snapshot, 120/120 verified months, 3,542,222 retained. For
+  development comparisons end before 2025-12-29. This does not admit
+  public data as ICMarkets fills or open previously sealed tests.
+- **Batch 2 S05 measured: stop this version.** H1 projected channel,
+  M15 touch, M5 rejection then break. 873/1,759 touch favorable first,
+  86/168 after waiting. Skips scored zero. Change in score per opportunity
+  +0.0097, weekly 95% interval [−0.0391, +0.0561]. No improvement in
+  2020–22, worse in 2023–25. ICMarkets 18/28 is a small overlapping
+  check, not a reason to select a different rule. No new ML or return.
+- **Next: Batch 2 S06 compression.** Before measuring, lock one
+  completed M15 trend definition, an M5 mother with body ≥60% of range
+  and a strictly inside baby. On the same opportunities compare a close
+  beyond the baby versus beyond the mother, both directions. Keep
+  cancellation, scale, sample floors and decision rule explicit before
+  looking at outcomes. Use the three chronological periods and the same
+  first-movement and skip accounting. No threshold search. Report the
+  price-only comparison as such. SNIPER's activity requirement needs
+  actual historical activity on a compatible source; no proxy M1 row
+  counts. Test it separately only if available. Do not mix in V09.
+- **Remaining research:** S07 location plus rejection; S08 swing and gap;
+  S09 top-down liquidity beyond the prior restricted 3.3a use; S10
+  repeated raid. One bounded comparison at a time. Preserve failed
+  or insufficient studies. No supervised training from these results.
+- **Separate S01 track:** 4.3B recheck the frozen A/B/D chart logic
+  across feeds if prioritized; 4.3C needs ordered quotes for the TP1 /
+  break-even replay; 4.3D broker transfer requires its own evidence.
+  These are not completed by 4.3A. The original 4.3 ICMarkets export
+  condition remains in force for broker-specific claims. Any 4.4 ML
+  research, 5 independent validation, 6 shadow and separately approved
+  demo remain conditional. No S05 candidate advances.
+
+**Live server** · None. **Payment + email** · Unchanged. P2, Windows
+collectors, MetaApi and native Android are separate.
+
 ## 19 December · P1 strategy-first plan (local PC)
 
 [Active Batch 1 definitions, decisions and coverage](p1_strategy_shapes.md).
@@ -76,7 +118,7 @@ Enough candidates to warrant asking for quotes, not 692 known fills.
 The offline import matched 1,379/1,379 candles on one old duplicate day,
 never counted as new evidence. The separate bid/ask export is missing.
 
-**Next dependency:** only a separately authorized ICMarkets Standard
+**Parked dependency for S01 only:** a separately authorized ICMarkets Standard
 source isolated from P2. If available, verify availability, then admit
 all 518 registered dates and replay the fixed two-leg A/B/D comparison
 once. Both steps implemented, tested with synthetic exports, not yet

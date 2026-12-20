@@ -20,6 +20,39 @@
 - `web/operations/capacity.py`, `capacity_alerts.py` and `operations/account_ready_email.html` handle paid shortages and account access through the existing capacity and communications jobs. `portal/capacity.html` distinguishes waiting and access mail.
 - Tests changed in `accounts/test_customer_email_flow.py`, `billing/test_trial_requests.py`, `billing/test_nowpayments.py`, `operations/test_capacity_reservations.py` and `operations/test_notifications.py` under `web`. See [callers, screens and existing data](billing_change_impact.md#19-december--trial-and-subscription-emails-before-advertising) and [commands](project_commands.md#customer-emails-before-advertising).
 
+## P1 S05 channels
+
+[Study and result](p1_s05_channels.md) · [CLI](project_commands.md#p1-s05-channels).
+
+- `src/trading_app/decision_episodes/public_gold.py` owns the fixed source
+  and dates. `catalog` and `check_blob` verify inventory and file bytes;
+  `fetch` stages monthly pairs with times and hashes; `read_month` checks
+  receipts; `parse`, `clean`, `months` validate UTC/OHLC, match sides and
+  exclude flat repeats or crossed rows. Two direct service consumers.
+- `src/trading_app/services/public_gold_history.py` owns the P1 download
+  and offline quality CLI. `main` dispatches fetch or `inspect`; inspection
+  validates all months and totals quality counts.
+- `src/trading_app/decision_episodes/s05_channels.py` owns S05, one direct
+  service caller. `frames` builds complete bars; `confirmed`, `project`
+  and `contacts` freeze the H1 map and find M15 approaches. `confirmation`
+  waits for an M5 wick and a subsequent break. `movement` compares first
+  crossings on M1; `scan` records both clocks. `separated`, `metrics`,
+  `weekly_interval`, `summarize` and `verdict` handle overlap, skips,
+  uncertainty and the stop decision.
+- `src/trading_app/services/s05_channels.py` owns the offline run and
+  inspection CLI. `datasets` and `ic_candles` isolate the three public
+  periods and the existing development chart. `report` pools only public
+  periods. `run` stages contacts, summary and manifest once. `inspect`
+  checks integrity and recomputes summary; `display` prints it.
+- `tests/test_public_gold.py` (12) and `tests/test_s05_channels.py` (20):
+  corruption, resume, missing bars, chronological pivots, both directions,
+  timing, ambiguous moves, separation, decision limits and immutable output.
+  See the command list for 185 related regressions.
+- Impact: two P1 CLI entry points, **zero** customer or owner screens,
+  workers, order paths, live consumers or migrations. Two new ignored
+  directories; existing research inputs read only. No configuration,
+  payment/email, P2, terminal, broker or live acceptance required.
+
 ## P1 S01 extension
 
 - [4.3 decision, source contract and results](p1_s01_extension.md) ·

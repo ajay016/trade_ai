@@ -86,3 +86,86 @@ a pass nor a miss is a statement about profitability. Next distinct
 family is S06 compression, not S05 parameter search.
 
 **Live server** · No change. **Payment + email** · No change.
+
+## Observed results · 20 December 2026
+
+**Decision: STOP_NO_STABLE_IMPROVEMENT.** This exact way of waiting
+did not consistently beat the first touch. The study had enough examples
+to apply the decision rule. Do not change the thresholds to save it.
+
+[Commands](project_commands.md#p1-s05-channels) ·
+[Code and tests](project_file_map.md#p1-s05-channels) ·
+[Roadmap](xauusd_research_plan.md). Design frozen in `c2dfd24`,
+importer `e8e9b15`, comparison `bc1ca39`. Generated receipts, originals
+and event records stay local. Public input snapshot:
+`data/raw/public/xauusd/dukascopy-m1-2016-2025-01`. Report directory:
+`data/research/xauusd/s05_channels/gold-s05-01`.
+
+### How much data was usable?
+
+- Acquired and verified 240 files (120 bid/ask pairs). A second fetch
+  verified and reused all 120 months. Of 5,260,320 matched minute rows,
+  1,718,098 matched the flat-price exclusion; zero crossed rows.
+  3,542,222 retained. This is not 5.26 million active trading minutes.
+- 3,538,143 retained M1s within the three S05 date blocks; 4,079 after
+  the Dec 28 cutoff excluded from scoring. Separate ICMarkets chart:
+  705,748 development M1s. No prices from the two feeds were spliced.
+- 1,966 public contacts → 1,934 after overlap removal → 1,759 comparable
+  (91.0%). 175 unknown, not losses. 196 raw confirmations → 194 after
+  grouping → 168 with both movements known. The other 1,591 comparable
+  contacts were deliberate passes under the wait rule.
+
+### What the results mean
+
+| Chart period | Comparable / retained | Touch favorable first | Wait favorable first / signals | Touch → wait score |
+|---|---:|---:|---:|---:|
+| 2016–19 | 684 / 747 | 48.0% | 34 / 68 (50.0%) | −28 → 0 |
+| 2020–22 | 521 / 575 | 50.5% | 29 / 53 (54.7%) | +5 → +5 |
+| 2023–Dec 28, 2025 | 554 / 612 | 50.9% | 23 / 47 (48.9%) | +10 → −1 |
+| **Public total** | **1,759 / 1,934** | **873 / 1,759 (49.6%)** | **86 / 168 (51.2%)** | **−13 → +4** |
+| ICMarkets 2024–Dec 28, 2025 (separate) | 392 / 423 | 50.0% | 18 / 28 (64.3%) | 0 → +8 |
+
+One point when the favorable distance came first, minus one for adverse,
+zero for skipping. The two percentages have **different denominators**.
+On equal opportunities the point change was +17 / 1,759 = +0.0097.
+The 95% interval from 504 UTC weeks was −0.0391 to +0.0561 per
+opportunity: improvement and deterioration are both plausible. The
+latest public block was worse. The ICMarkets subset has only 28
+confirmed observations, includes overlapping calendar dates and cannot
+override the decision. Confirmed public LONGs: 41/86 favorable; SHORTs:
+45/82. These are not returns, lot sizes, TP1 rates or model accuracy.
+
+Why waiting looked better overall but failed the check:
+
+1. By skipping 1,591 contacts it avoided 836 unfavorable moves but missed
+   755 favorable ones (+81 score difference).
+2. On the 168 signals it kept, both clocks agreed 122 times (79 favorable,
+   43 adverse). Waiting turned 39 favorable moves adverse and only seven
+   adverse moves favorable (−64 score difference). Median wait: 15 min.
+   The earlier touch was favorable in 118/168 cases selected by **later**
+   confirmation. That is hindsight; at the touch we cannot know which
+   cases will qualify. Do not advertise a 70% touch rule.
+3. No one-hour cutoff: 364 comparable contacts had at least one path
+   extend beyond an hour. Missing prices still end the evidence.
+
+### Real example · descending channel
+
+April 4, 2016 UTC. At 09:15 the projected upper line was 1216.621.
+The touch reference was 1216.602. The direction under study was down;
+one local movement unit was 1.442. The chart reached 1215.160 before
+1218.044, by 09:29. The 09:20 rejection and 09:25 break delayed the
+second reference to 1216.159. The same distance now required 1214.717.
+Instead 1217.601 was crossed first, by 11:20. Thus the initial idea
+was right on this scale but the delayed version was wrong. These are
+rounded chart prices, not orders. This illustrates timing, not a reason
+to select a new variant.
+
+### Verification and boundary
+
+Rechecked saved hashes and recomputed the summary from `contacts.jsonl`.
+A separate array check against the original minute candles verified all
+1,798 known touch paths and 175 known wait paths **before** overlap and
+paired selection. Source hashes and all monthly quality records matched.
+217 targeted tests passed, including 32 for these new modules. No live or
+P2 testing. Nothing here resolves S01 D or substitutes chart candles for
+native executable ticks. Move to S06, not another S05 search.

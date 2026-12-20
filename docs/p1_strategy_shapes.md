@@ -12,6 +12,7 @@ No trading model, broker action or profitability claim.
 [4.1 S01 tested: positive subset, insufficient evidence](p1_s01.md).
 [4.2 evidence checked: park S01 pending separate history](p1_s01_evidence.md).
 [4.3 count passed; earlier bid/ask export still missing](p1_s01_extension.md).
+[4.3A public history and Batch 2 S05 complete: no stable timing improvement](p1_s05_channels.md).
 The definitions below document what the original archive measured, not
 what every presenter meant by a valid entry.
 
@@ -227,8 +228,9 @@ labels](p1_trade_groups.md) over the separate range benchmark.
 - **5–6**: independent validation under a new frozen protocol only for a
   qualifying candidate, then read-only shadow observation; demo execution
   requires separate approval. No existing sealed data authorized here.
-- Later batches only after this end-to-end check: S05–07 trends/channels,
-  compression and location plus candle rejection; S08–10 swing retracement
+- Batch 2 now runs separately from the parked quote replay. S05 channel
+  waiting did not consistently improve first movement. Next S06 compression,
+  then S07 location plus candle rejection; S08–10 swing retracement
   with gap, top-down liquidity and repeated raids. Previous forecast work
   and the standalone TRAP outcome screen are parked, not erased.
 

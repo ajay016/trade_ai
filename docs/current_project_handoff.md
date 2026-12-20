@@ -26,6 +26,44 @@ Open `../TradeHum-Media/Preview.html` beside the repository to play the ten 1080
 
 **Payment + email** · Final isolated run passed 224 tests, including simulated NOWPayments verification, no early reservation, duplicate and stale delivery protection, a disconnected server, owner UI and 1,000 customers competing for ten places. Windows denied 55438. The existing test cluster recovered on temporary loopback port 45438 and was stopped after testing. Local SMTP authentication passed with zero messages sent. Real inbox delivery and the production fleet have not been tested in this change.
 
+## 20 December 2026 · P1 historical expansion and S05 complete
+
+**Local PC** · [Measured results and real example](p1_s05_channels.md)
+· [commands](project_commands.md#p1-s05-channels)
+· [files](project_file_map.md#p1-s05-channels).
+Active P1 priority: strategy movement before execution. 4.3A public
+history acquired: 2016–25, all 120 months from a pinned third-party
+Dukascopy mirror, 5,260,320 paired minutes, 3,542,222 retained. Reused
+120/120 on resume. No MT5, credentials or P2 process needed. This **does
+not** complete the earlier S01 ICMarkets tick replay. D remains parked.
+
+Batch 2 S05: H1 channel → M15 edge touch versus later M5 rejection and
+break. First equal-size move in either direction, no one-hour cutoff.
+Used 3,538,143 public M1 bars through Dec 28, 2025. External result
+`gold-s05-01`: 873/1,759 touch vs 86/168 wait favorable first (1,591
+passes). Scores −28 → 0, +5 → +5, +10 → −1 across periods. Pooled
+change +0.0097 per opportunity, weekly 95% interval −0.0391 to +0.0561.
+Separate overlapping ICMarkets candles: 18/28 confirmed favorable,
+not independent. **STOP_NO_STABLE_IMPROVEMENT**. No tuning, promotion,
+training, P&L or reserved outcome access.
+
+Ran fetch, archive inspection, real comparison and saved inspection.
+Checked the summary against contacts and 1,973 known paths against M1.
+Duplicate result creation refused. 193 P1 tests plus 24 chart tests
+passed, including 32 new; pip check clean. Use discovery for the chart
+suite: direct package invocation failed to find its sibling fixture.
+Not a full repository test or live acceptance.
+
+**Next: Batch 2 S06**. Freeze and test mother/baby compression on
+completed M15/M5, compare a baby break with a mother break, separate
+price-only evidence from rules requiring actual activity. Do not pretend
+the public OHLC contains tick counts. No dependency on a terminal.
+Keep TEST/holdout/prospective outcomes sealed. P2 may continue separately;
+no execution code, runtime files, settings, accounts or processes
+inspected or changed. No `.env` edits.
+
+**Live server** · No action or deployment. **Payment + email** · Unchanged.
+
 ## 19 December 2026 · P1 Phase 4.3 · count passed, no separate quotes
 
 **Local PC** · [Registered protocol and result](p1_s01_extension.md) ·

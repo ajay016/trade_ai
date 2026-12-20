@@ -6,6 +6,10 @@ One informative, fully observed comparison. Do not train on this sample.
 [Results](#33a-results) · [Inspect locally](project_commands.md#p1-entry-timing)
 · [Implementation](project_file_map.md#p1-entry-timing).
 
+20 December · [S05 channel entry comparison measured](p1_s05_channels.md).
+The H1 → M15 → M5 confirmation in the card below failed the consistency
+check. S06 is next. This did not rerun 3.3a/b or test order execution.
+
 ## Local PC · decision
 
 A line on a chart tells us **where to watch**, not **when to enter**.
@@ -92,7 +96,7 @@ the listed mechanical choice is proposed, not reported fact.
 | **S04/S07 pin**, PIN pp. 4–8, 11; V12/V15/V17 | Prior-day low or established M15 support → M5 lower wick ≥3× body, close in upper third, activity ≥1.5× prior 20. | **Next** M5 bar must break the pin high; low first cancels, neither expires. Use quotes to order both hits. Not merely a green close. |
 | **S04/S07 sweep wick**, HUNT ATR pp. 5–8, 10–11 | Known level → M5 sweep with whole body back inside, prominent wick (55–60% guidance), activity. | Watch next favorable extreme break, cancel adverse first. Log 0.25 ATR beyond wick as distinct from the generic support buffer. Do not quietly blend this definition with PIN. |
 | **S07 engulf**, KING pp. 4–8, 11; CANDLE pp. 2–9; V16/V17 | M15 support after decline → M5 opposite body engulfed by ≥2× body, near-high close, ≥1.5× prior 20 activity. | Next high break before low. Doji/indecision means wait; no pin requirement on an engulf. Record low and source's staged objectives separately. |
-| **S05 trend/channel**, V11/V24 and owner's sketch | Fit H1 boundaries through already confirmed rising or falling pivot pairs; M15 approaches projected edge. | Proposed: M5 rejection then break of rejection extreme. Acceptance outside cancels the fade. Save line as it existed then, no redrawing through the third touch. |
+| **S05 trend/channel**, V11/V24 and owner's sketch | Fit H1 boundaries through already confirmed rising or falling pivot pairs; M15 approaches projected edge. | [Tested: stop this variant](p1_s05_channels.md). M5 rejection then break of rejection extreme. Acceptance outside cancels the fade. Save line as it existed then, no redrawing through the third touch. |
 | **S06 compression**, SNIPER pp. 2–7, 10; V18/V09 | M15 trend (20 EMA example) → M5 strong mother (body ≥60% of range) → quieter strictly inside baby. | Wait for M5 **close beyond mother** with ≥1.5× prior ten activity; opposite break cancels. Baby stop differs from V18's inside break/mother stop. V09 daily pennant is separate, not another confirmation. |
 | **S08 retracement**, V20/V23 00:23–01:04 | Completed M15 swing break anchors the impulse; 0.618–0.65 retracement must overlap its gap. | Wait for reaction there, not a resting assumption at 0.618. Proposed M5 rejection close; cancel through gap. Log prior swing objective. No ratio search. |
 | **S10 repeated raid**, V22/V31 | Known equal lows → weak first bounce → second sweep and reclaim → break of intervening high. Proposed M15 map, M5 sequence. | Wait for pullback holding the break; new loss of raid low cancels. Define “weak” before counting. Three drives ≠ three equal touches; V31 parked without a causal last-drive definition. |

@@ -100,6 +100,67 @@ Use two inboxes you control. Rehearse the capacity shortage on an isolated stagi
 4. On staging, sign up with the second inbox and settle a sandbox package that cannot yet fit. Leave the account form unopened. Expect one waiting email. Find the subscriber in **Servers & waiting customers**. Follow the [Connection guide](https://tradehum.com/controllers/hosting/guide/) on that environment to bring sufficient new capacity online. Check the subscriber’s own reserved count. A partially available package must keep waiting.
 5. Confirm one access email arrives and opens Add account after sign-in. If details were submitted earlier, check **Account setup requests** and the separate connection result instead. On the owner capacity page see **Hosting requests** for mail status. Queued means processing is outstanding. Accepted by mail server means the provider accepted the handoff. Verify the inbox and spam folder before advertising. Never blindly retry an unconfirmed send.
 
+## P1 S05 channels
+
+**Local PC · 4.3A + Batch 2** · [Results and worked example](p1_s05_channels.md)
+· [files](project_file_map.md#p1-s05-channels). Already run here.
+Open `trade_ai` in VS Code with the existing venv interpreter and
+activated PowerShell. No new installation, manual ID, MT5, broker,
+background task, P2 action or `.env` change. **Nothing must be rerun.**
+To verify the saved result and display it offline:
+
+```powershell
+python -m trading_app.services.s05_channels inspect
+```
+
+Expect `STOP_NO_STABLE_IMPROVEMENT`, external 1,759 / 1,934 paired,
+168 confirmations, touch 49.6%, wait 51.2%, scores −13 vs 4. STOP
+is the study's conclusion, not a software failure. Wait skips count
+as zero, not wins. ICMarkets 28 confirmations are separate. The command
+checks file hashes and rebuilds the summary from saved contacts. To
+recheck all source months separately:
+
+```powershell
+python -m trading_app.services.public_gold_history inspect
+```
+
+Expect paired 5,260,320; stale 1,718,098; crossed 0; kept 3,542,222.
+This reads all 240 compressed files. No downloading on either inspect.
+
+**Optional verification.** First command runs the 32 new tests only;
+the next two together cover all 217 tested cases, including those 32.
+Use discovery for chart tests so sibling fixture imports work. A tiny
+synthetic run with 200 minutes and zero contacts during tests is normal.
+
+```powershell
+python -m unittest tests.test_public_gold tests.test_s05_channels -v
+python -m unittest tests.test_public_gold tests.test_s05_channels tests.test_s01_extension tests.test_s01_evidence tests.test_s01_comparison tests.test_entry_coverage tests.test_entry_timing tests.test_trade_groups tests.test_strategy_shapes
+python -m unittest discover -s tests -p test_decision_episode_chart.py
+python -m pip check
+```
+
+**Fresh data workspace only, not a step to repeat on this PC.**
+The first command downloads missing public months (network, ≥2 GB free
+reserve) and verifies completed pairs on resume. The second also needs
+the existing protocol-bound ICMarkets development M1 source, not a
+terminal. A code-only clone lacks those local inputs. It never replaces
+the existing `gold-s05-01` directory.
+
+```powershell
+python -m trading_app.services.public_gold_history fetch
+python -m trading_app.services.s05_channels run
+```
+
+If interrupted during fetch, resume the same command when the connection
+and disk allow it. Respect provider rate limits. Missing private inputs:
+restore the original local research snapshot, do not substitute P2 data.
+Existing output: use `inspect`. Hash mismatch or inconsistent summary:
+stop and investigate, never delete results or bypass checks. Paths:
+`data/raw/public/xauusd/dukascopy-m1-2016-2025-01` and
+`data/research/xauusd/s05_channels/gold-s05-01` (ignored by Git).
+
+**Live server** · No commands. **Payment + email** · No action.
+
 ## P1 S01 extension
 
 **Local PC · 4.3** · [Protocol and results](p1_s01_extension.md) ·
