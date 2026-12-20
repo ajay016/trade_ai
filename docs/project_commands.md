@@ -100,6 +100,64 @@ Use two inboxes you control. Rehearse the capacity shortage on an isolated stagi
 4. On staging, sign up with the second inbox and settle a sandbox package that cannot yet fit. Leave the account form unopened. Expect one waiting email. Find the subscriber in **Servers & waiting customers**. Follow the [Connection guide](https://tradehum.com/controllers/hosting/guide/) on that environment to bring sufficient new capacity online. Check the subscriber’s own reserved count. A partially available package must keep waiting.
 5. Confirm one access email arrives and opens Add account after sign-in. If details were submitted earlier, check **Account setup requests** and the separate connection result instead. On the owner capacity page see **Hosting requests** for mail status. Queued means processing is outstanding. Accepted by mail server means the provider accepted the handoff. Verify the inbox and spam folder before advertising. Never blindly retry an unconfirmed send.
 
+## P1 S05.2 structure
+
+**Local PC** · [Protocol, worked examples and results](p1_s05_structure.md)
+· [files](project_file_map.md#p1-s052-structure). Already completed.
+Use VS Code in `trade_ai`, existing venv selected and activated. No
+terminal login, P2 action, install, new ID or configuration change.
+
+```powershell
+python -m trading_app.services.s05_structure inspect
+```
+
+Checks both saved studies and rebuilds summaries from their event files.
+Expect 77 unique native decisions (57 settled, 17 unresolved, 3 no fill);
+sweep 169/352 STOP, four other entry rules INSUFFICIENT. Research
+decisions are not command errors. To check the immediate breakout control
+(the `retest` row compares against it), run this optional read-only block:
+
+```powershell
+$study = 'data\research\xauusd\s05_structure\gold-s05-2-01'
+$charts = Get-Content "$study\charts\report.json" -Raw | ConvertFrom-Json
+$retest = $charts.results.public.retest
+"Breakout close: $(($retest.paired + $retest.control) / 2) favorable of $($retest.paired)"
+$native = Get-Content "$study\native\report.json" -Raw | ConvertFrom-Json
+$native.results.by_rule.break_now | ConvertTo-Json -Depth 5
+```
+
+Expect 391/722 favorable first; 14 native decisions, 10 TP1, 11 settled.
+The control score is favorable minus adverse on the paired sample.
+`settled_only_cents` excludes unresolved groups; not portfolio returns.
+
+Tests: first line runs the new 22 alone. The next two together cover 239
+including those 22. Discovery is needed for the chart fixture imports.
+
+```powershell
+python -m unittest tests.test_s05_structure -v
+python -m unittest tests.test_public_gold tests.test_s05_channels tests.test_s01_extension tests.test_s01_evidence tests.test_s01_comparison tests.test_entry_coverage tests.test_entry_timing tests.test_trade_groups tests.test_strategy_shapes tests.test_s05_structure
+python -m unittest discover -s tests -p test_decision_episode_chart.py
+python -m pip check
+```
+
+**Reproduction only; do not repeat on this PC.** Write-once offline
+studies require the original P1 development protocol and local inputs.
+Charts need the verified 120 public months and prior ICMarkets M1;
+native needs the specific ICMarkets April–July 2026 M1 and 64 tick
+chunks, not an account. No new data download. The quote replay takes
+several minutes. One completed part cannot overwrite the other.
+
+```powershell
+python -m trading_app.services.s05_structure charts
+python -m trading_app.services.s05_structure native
+```
+
+Existing output: use inspect. Missing inputs: restore the original
+authorized P1 snapshot. Do not substitute a P2 feed. Changed hash or
+reconciliation error: stop, preserve originals, investigate.
+
+**Live server** · No commands. **Payment + email** · Unchanged.
+
 ## P1 S05 channels
 
 **Local PC · 4.3A + Batch 2** · [Results and worked example](p1_s05_channels.md)

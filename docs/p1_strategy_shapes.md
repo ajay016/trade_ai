@@ -13,6 +13,7 @@ No trading model, broker action or profitability claim.
 [4.2 evidence checked: park S01 pending separate history](p1_s01_evidence.md).
 [4.3 count passed; earlier bid/ask export still missing](p1_s01_extension.md).
 [4.3A public history and Batch 2 S05 complete: no stable timing improvement](p1_s05_channels.md).
+[S05.2 entry correction and native replay: no promotion](p1_s05_structure.md).
 The definitions below document what the original archive measured, not
 what every presenter meant by a valid entry.
 
@@ -229,7 +230,8 @@ labels](p1_trade_groups.md) over the separate range benchmark.
   qualifying candidate, then read-only shadow observation; demo execution
   requires separate approval. No existing sealed data authorized here.
 - Batch 2 now runs separately from the parked quote replay. S05 channel
-  waiting did not consistently improve first movement. Next S06 compression,
+  waiting did not consistently improve first movement. S05.2's breakout
+  control is an unvalidated lead. Next distinct family S06 compression,
   then S07 location plus candle rejection; S08–10 swing retracement
   with gap, top-down liquidity and repeated raids. Previous forecast work
   and the standalone TRAP outcome screen are parked, not erased.

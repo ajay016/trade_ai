@@ -10,6 +10,29 @@
 
 **Local PC** · Signup, pending trial and paid capacity notifications are implemented. **Live server** · Rollout and queue checks remain. **Payment + email** · Confirm receipt in controlled inboxes with a sandbox capacity rehearsal before promoting the service. [Test sequence](project_commands.md#customer-emails-before-advertising). Trading and research rules are unchanged.
 
+## 20 December · S05.2 complete · no waiting rule advances
+
+**Local PC** · [S05.2 protocol and findings](p1_s05_structure.md).
+Owner requested a video-based correction before S06. Five distinct
+M5 clocks at graded H1 zones, channel comparison, and offline partial
+TP1 / entry-stop simulation completed. Public sweep 169/352 stopped;
+gap 16/41, block 2/6, contextual gap 1/3, retest 34/66 insufficient.
+Not a result for all discretionary variants. The **control** (trend-aligned
+M5 body break) scored 391/722 favorable first and reached TP1 first
+in 10 of 14 separate quote-replay signals (2 stops, 1 unknown, 1 no fill).
+Small, post-hoc lead, no promotion.
+
+**Recommended next, not yet implemented:** one independent check of
+the unchanged breakout before spending time training. Find disjoint,
+permitted development history, not an alternate broker for the same
+calendar sample. Lock the exact rule, trend-only comparison matched by
+side/session and volatility, period/sample/uncertainty gates **before**
+scoring. Distinguish predictive movement from native execution. If no
+eligible input or no stable advantage, park and resume S06. No further
+S05 parameter sweeps, sealed-data use or automatic trading. S06–10 and
+conditional later stages below remain. **Live server** · No rollout.
+**Payment + email** · No action.
+
 ## 20 December · P1 movement first · Batch 2
 
 **Local PC** · This changes the order of work, not the rules or results
@@ -27,7 +50,7 @@ Do not wait on broker spreads or connect to P2 to test chart ideas.
   +0.0097, weekly 95% interval [−0.0391, +0.0561]. No improvement in
   2020–22, worse in 2023–25. ICMarkets 18/28 is a small overlapping
   check, not a reason to select a different rule. No new ML or return.
-- **Next: Batch 2 S06 compression.** Before measuring, lock one
+- **Next distinct family: Batch 2 S06 compression.** Before measuring, lock one
   completed M15 trend definition, an M5 mother with body ≥60% of range
   and a strictly inside baby. On the same opportunities compare a close
   beyond the baby versus beyond the mother, both directions. Keep

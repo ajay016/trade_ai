@@ -8,7 +8,11 @@ One informative, fully observed comparison. Do not train on this sample.
 
 20 December · [S05 channel entry comparison measured](p1_s05_channels.md).
 The H1 → M15 → M5 confirmation in the card below failed the consistency
-check. S06 is next. This did not rerun 3.3a/b or test order execution.
+check. This did not rerun 3.3a/b or test order execution.
+[S05.2](p1_s05_structure.md) separately measured H1 zone quality and
+alignment, swing shift then gap/block returns, sweeps, and decisive breaks
+versus retests. V11's staircase and nearby liquidity cues are chart proxies.
+No waiting rule qualified. Do not treat a candle break as a swing break.
 
 ## Local PC · decision
 

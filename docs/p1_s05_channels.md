@@ -168,4 +168,5 @@ A separate array check against the original minute candles verified all
 paired selection. Source hashes and all monthly quality records matched.
 217 targeted tests passed, including 32 for these new modules. No live or
 P2 testing. Nothing here resolves S01 D or substitutes chart candles for
-native executable ticks. Move to S06, not another S05 search.
+native executable ticks. The later owner-requested [S05.2 entry study](p1_s05_structure.md)
+is a separate experiment, not an amendment to this result.

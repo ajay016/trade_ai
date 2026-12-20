@@ -20,6 +20,40 @@
 - `web/operations/capacity.py`, `capacity_alerts.py` and `operations/account_ready_email.html` handle paid shortages and account access through the existing capacity and communications jobs. `portal/capacity.html` distinguishes waiting and access mail.
 - Tests changed in `accounts/test_customer_email_flow.py`, `billing/test_trial_requests.py`, `billing/test_nowpayments.py`, `operations/test_capacity_reservations.py` and `operations/test_notifications.py` under `web`. See [callers, screens and existing data](billing_change_impact.md#19-december--trial-and-subscription-emails-before-advertising) and [commands](project_commands.md#customer-emails-before-advertising).
 
+## P1 S05.2 structure
+
+[Locked design, video timing and evidence](p1_s05_structure.md) ·
+[Commands](project_commands.md#p1-s052-structure).
+
+- `src/trading_app/decision_episodes/s05_structure.py` owns the chart
+  hypotheses. `horizontal` uses only confirmed H1 highs/lows, previous M15
+  volatility and a closed M5 approach. `grade` scores historical rejection
+  zones. `levels` and `decisions` locate a prior swing and distinguish
+  sweep, same-push gap/block and breakout retests. `bridge` reconstructs
+  the earlier channel clock. `scan` returns signal evidence without labels.
+- `src/trading_app/decision_episodes/s05_comparison.py` owns movement
+  evaluation. `score` calls the existing first-crossing measure **after**
+  decision selection. `pairs` and `measure` distinguish missing, skipped
+  and known outcomes; `lower_bounds` resamples weeks; `verdict` applies
+  fixed development criteria. No fills inferred from candle extremes.
+- `src/trading_app/decision_episodes/s05_replay.py` owns the separate
+  quote check. `native` verifies the P1 development sources; `candidates`
+  merges coincident entries and saves closed M5 evidence. `replay` checks
+  bid alignment, reuses unchanged `trade_group_labels.replay` and
+  `simulator/trade_groups.py` profile two. `summarize` counts overlaps
+  separately by rule and does not treat missing evidence as a loss.
+- `src/trading_app/services/s05_structure.py` is the single new P1 CLI
+  calling these three modules. `run` and `publish` stage separate write-once
+  studies; `inspect` checks hashes and recomputes reports. `charts` and
+  `chart_report` keep ICMarkets outside the public comparison.
+- `tests/test_s05_structure.py` exercises direction, availability times,
+  entries, missing data, pairing, gates, native TP1 protection, alignment
+  and write-once reports. Related tests listed in the command reference.
+- Impact: 1 offline CLI, 0 owner/customer screens, background jobs,
+  execution callers or database changes. No shared simulator, P2, settings,
+  live, payment or email changes. New local artifacts only, prior inputs
+  and decisions read-only. No deployment or live acceptance for this CLI.
+
 ## P1 S05 channels
 
 [Study and result](p1_s05_channels.md) · [CLI](project_commands.md#p1-s05-channels).

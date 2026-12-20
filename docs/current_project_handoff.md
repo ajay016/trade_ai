@@ -26,6 +26,38 @@ Open `../TradeHum-Media/Preview.html` beside the repository to play the ten 1080
 
 **Payment + email** · Final isolated run passed 224 tests, including simulated NOWPayments verification, no early reservation, duplicate and stale delivery protection, a disconnected server, owner UI and 1,000 customers competing for ten places. Windows denied 55438. The existing test cluster recovered on temporary loopback port 45438 and was stopped after testing. Local SMTP authentication passed with zero messages sent. Real inbox delivery and the production fleet have not been tested in this change.
 
+## 20 December 2026 · P1 S05.2 structural entries and quote replay
+
+**Local PC** · [Results, definitions and examples](p1_s05_structure.md)
+· [commands](project_commands.md#p1-s052-structure) · [code](project_file_map.md#p1-s052-structure).
+The owner asked to correct S05 before S06. Preserved S05; aligned H1,
+graded zones, separated M5 sweeps, swing breaks and returns to their
+own FVG/block, context filters and decisive breakouts/retests. Design
+`f461f8c`, code `c23006c`. Ran chart study and diagnostic tick replay
+under `data/research/xauusd/s05_structure/gold-s05-2-01`. Verified both
+reports and hashes, matched all 2,394 prior channel decisions, checked
+chronology and group accounting. 239 targeted tests passed after fixing
+a candle fixture; dependencies clean. Not full-suite or broker acceptance.
+
+No waiting rule qualified. Public 2016–Dec 28 2025 sweep 169/352,
+gap 16/41, block 2/6, gap + context 1/3, retest 34/66. First stopped,
+other four insufficient. Decisive **breakout close**, a comparison rule,
+391/722 favorable first on comparable opportunities; 91/162 separately
+on overlapping ICMarkets. Not a trade win rate. April–July 2026 ICMarkets
+development quotes only: 77 unique group simulations, 57 settled.
+Immediate breakout: 14 signals, 10 TP1 (4 TP2, 5 entry stops, 1 unknown
+runner), 2 original stops, 1 unknown first exit, 1 no fill. +$327.68
+only on 11 settled groups, seven in May. Not proof of profitability.
+
+**Next proposal:** one unchanged breakout check on disjoint authorized
+development history versus a trend-only comparison; keep it distinct
+from P1 TEST, holdout, prospective and P2. If no such source, park it
+and proceed directly to Batch 2 S06 compression. No retuning, ML, orders
+or promotion. S01 4.3 native extension still parked. P2 may resume
+independently, no settings, runtime, account or terminal actions.
+
+**Live server** · No changes or deploy. **Payment + email** · No change.
+
 ## 20 December 2026 · P1 historical expansion and S05 complete
 
 **Local PC** · [Measured results and real example](p1_s05_channels.md)

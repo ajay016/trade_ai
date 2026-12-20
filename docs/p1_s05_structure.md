@@ -107,3 +107,122 @@ quality, structural levels, return and invalidation, including passes.
   No ML, reserved tests, P2, MT5, settings, order or runtime changes.
 
 **Live server** · None. **Payment + email** · None.
+
+## Results · 20 December 2026 · development only
+
+Design `f461f8c`, implementation `c23006c`. [Commands](project_commands.md#p1-s052-structure)
+· [Functions and tests](project_file_map.md#p1-s052-structure). Output:
+`data/research/xauusd/s05_structure/gold-s05-2-01` (not committed).
+
+**Conclusion:** no revised entry rule qualified. The part that deserves a
+separate check is the simple **decisive breakout close in the H1 direction**,
+not a touch, and not a promise to enter on every breakout. This finding
+was noticed after scoring. The control is not a preselected winner.
+No machine learning, protected outcomes, deployment or trading.
+
+### Did the entries really differ?
+
+All 2,394 earlier public and ICMarkets channel decisions and first-move
+answers matched the original study. Among the original 168 known public
+confirmations, keeping the H1 direction leaves 64 favorable of 124. The
+44 against it split 22/22. Removing those before overlap grouping changes
+one representative: the fresh aligned comparison is 64/125. With the
+aligned channel map and the new clocks, sweep 178/347, FVG 38/70,
+block 7/14, context FVG 0/0. The channel FVG result deteriorated from
+20/27 to 9/20 and 9/23. These diagnostics do not select an entry.
+The control is the old channel contact, not the horizontal results below.
+
+Example, 2016-02-19 UTC, public feed: at 19:45 the H1 direction was
+down and the resistance zone was 1232.587–1233.398. No sweep signal.
+Price closed below the 1230.059 M5 swing low at 20:10. Only at 20:15
+could we mark the new 1229.130–1230.429 gap. The 20:20 return gave
+a SHORT reference 1229.530 and a favorable first move by 20:38. The
+different order block at 1232.079–1232.530 never got its return in time;
+the extra liquidity condition did not qualify. These entries are not
+interchangeable. No later chart information triggered the earlier signal.
+
+### Horizontal zone results
+
+3,538,143 public minute candles, 1,912 reversal approaches, 753 decisive
+breakouts. Entries shown as favorable first / known signals. Public control
+scores use the **same comparable opportunities** within each row. +1 for
+favorable, −1 for adverse, 0 for an intentional pass. Unknown excluded.
+
+| Entry rule | 2016–19 | 2020–22 | 2023–Dec 28 2025 | Total | Control → rule score | Decision |
+|---|---:|---:|---:|---:|---:|---|
+| Sweep and reclaim | 66/138 | 49/99 | 54/115 | 169/352 | −82 → −14 | Stop this variant |
+| Swing break, return to gap | 9/16 | 6/13 | 1/12 | 16/41 | −88 → −9 | Too few |
+| Swing break, block rejection | 2/3 | 0/2 | 0/1 | 2/6 | −87 → −2 | Too few |
+| Gap + structure and nearby liquidity proxy | 0/0 | 1/3 | 0/0 | 1/3 | −88 → −1 | Too few |
+| Breakout then retest rejection | 7/16 | 13/27 | 14/23 | 34/66 | +60 → +2 | Too few |
+
+The sweep missed even before costs. Relative improvements against a
+losing control can come mostly from not participating. Only 96 of 1,912
+touches produced the defined swing shift. A gap centered on that exact
+break, six-bar setup windows, and the first revisit only are our
+interpretations. For block entries the break must depart beyond the
+block and the first return must close directionally beyond it. A small
+sample under these rules does not reject all ways of using FVGs or blocks.
+
+**Why distinguish the breakout?** A break must close in the H1 direction
+with at least 60% of its M5 body beyond the graded zone. On the 722
+comparable breakout opportunities the immediate close scored 151/278,
+126/227 and 114/217, or 391/722 (54.2%, LONG 195/370, SHORT 196/352).
+The retest clock passed on 656, including 350 favorable immediate moves.
+Of 752 representatives, 286 had no return, 350 came back but did not
+reject as defined, 41 invalidated, 6 had a setup gap, 69 qualified
+and 66 were jointly measurable. This is not a 54.2% fill or profit rate.
+A descriptive 5,000-draw week resample (397 weeks, seed 502) gave a
+95% interval 50.5–57.7%, but a stricter 0.5th percentile of 49.4%.
+It is post-hoc, not a new gate. Counting known immediate outcomes without
+requiring a paired retest answer gives 393/726, also 54.1% rounded.
+Overlapping ICMarkets 2024–25 (705,748 M1s) separately gave 91/162 for
+the paired immediate breakout, 9/20 for waiting, 30/68 for sweep, 2/4
+for gap, and no known block/context signals. Do not pool these dates.
+
+### Offline native tick replay, not a portfolio
+
+Verified 64 historical chunks, 40,117,559 quotes. 66 approaches/breakouts
+and 77 unique side/time decisions, including the two controls; 57 settled,
+17 unresolved and 3 no fills. No mismatched M5 triggers. Across rule rows
+one decision can have several tags. Never add up the rows.
+
+| Rule | Signals | TP1 first | Original SL first | Unknown first | No fill | Fully settled | Settled-only simulated USD |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Immediate touch | 52 | 19 | 20 | 11 | 2 | 39 | +44.02 |
+| Immediate breakout | 14 | 10 | 2 | 1 | 1 | 11 | +327.68 |
+| Sweep | 9 | 2 | 5 | 2 | 0 | 6 | −182.50 |
+| Gap | 3 | 1 | 1 | 1 | 0 | 2 | +19.20 |
+| Block / context gap | 0 | 0 | 0 | 0 | 0 | 0 | — |
+| Retest | 1 | 0 | 1 | 0 | 0 | 1 | −52.40 |
+
+Of the ten breakout TP1s, four reached TP2, five exited the runner via
+the entry stop and one runner was unresolved. The other unknown group
+had no observed first exit. Seven of the eleven settled groups were in
+May. Too small and concentrated; unresolved groups may be systematically
+different. The positive total is **not** a profit estimate. No native replay
+on the 2016–25 public OHLC, no full video-specific stop/target strategy.
+
+Example, May 20 2026 at 03:05 UTC: H1 falling, M5 closed at 4463.30
+below support starting at 4464.95. The simulated short filled at 4463.31.
+TP1 4458.31 closed 0.06 for +$29.94. Protection of the 0.04 remainder
+was acknowledged 272 ms later. The entry stop ultimately filled at
+4463.33 (−$0.08). Group +$29.86. No qualifying retest within six M5s.
+This illustrates modeled behavior, not a broker trade or a guaranteed
+break-even price. The decision time limit applies to waiting to enter only.
+
+### Checks and next action
+
+Re-read both reports and recomputed their summaries and hashes. Verified
+chronology for 5,582 public and overlapping ICMarkets map records; compared
+all 2,394 old contact clocks, prices and answers to the previous artifact.
+Checked unique quote replays, leg allocation, protection delay and settled
+cash arithmetic. 22 new tests (two early failures traced to a synthetic
+doji mislabeled as bullish, corrected) and 217 related tests passed.
+No full suite, production or live test.
+
+Keep the trigger unchanged. Next recommended: one bounded **independent
+breakout check**, predeclare the test and non-breakout trend comparison
+before examining fresh development dates. Do not count another feed on
+the same dates as independent. If no authorized disjoint history is
+available, park that lead and resume S06 without reopening protected data.
