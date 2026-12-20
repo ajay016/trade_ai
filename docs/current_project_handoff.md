@@ -1,3 +1,13 @@
+## 20 December 2026 · Private Telegram recipients
+
+**Local PC** · The owner can save up to 20 private user IDs. Each recipient has a separate delivery and retry for hosting and trial alerts. Validation and sending reject shared chats and usernames. The test button reports accepted messages and identifies any failed entries by list position. Removing an ID cancels unclaimed deliveries, and retries check current settings. No channel publishing was added. See the [file map](project_file_map.md#private-telegram-alert-delivery) and [owner steps and test commands](project_commands.md#private-telegram-alerts).
+
+The first run exposed a last-slot race. A waiting reviewer could read a time before a competing trial started and release its newly reserved slot. Approval and reconciliation now read the default time after locking capacity. Added a controlled timing regression alongside the concurrent test. The initial browser run could not locate Chromium, so the rerun used the installed Playwright browser directory. All 92 targeted tests passed using disposable PostgreSQL on loopback port 45438, simulated Telegram responses and local mail. The operations migration check found no drift. Inspected the desktop and mobile settings screens. Stopped and removed the temporary test cluster.
+
+**Live server** · Local work only. Deploy the matching web and alert processes with operations migration 0048 before entering the intended IDs. Confirm each private inbox with a saved-settings test. No production recipient or bot credential changed and no real message was sent.
+
+**Payment + email** · No payment policy or email configuration changes. Verified the trial approval queue and customer mail isolation with fixtures. Real inbox receipt remains unverified.
+
 ## 19 December 2026 · Customer Help Center and local tutorial bundle
 
 **Local PC** · Built ten five-step lessons with searchable FAQ, public navigation, signed-in shortcuts, a click-to-load player and an owner-only link editor. [File map](project_file_map.md#help-center-and-tutorial-links) and [commands](project_commands.md#customer-help-and-tutorial-publishing). Ran 79 application tests against disposable PostgreSQL databases on loopback port 45438. All passed. Browser coverage included mobile publishing, room for the page at small widths, filters, and a stubbed YouTube embed.

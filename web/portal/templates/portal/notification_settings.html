@@ -15,9 +15,10 @@
 </section>
 <section class="panel">
 <header><h2>Telegram</h2><label>{{ form.telegram_enabled }} Send Telegram alerts</label></header>
-<p>{% if token_ready %}Bot token configured. Add the bot to your destination chat and allow it to post messages.{% else %}Configure <code>WEB_CAPACITY_TELEGRAM_BOT_TOKEN</code> before turning on Telegram alerts.{% endif %}</p>
-<label for="id_telegram_chat">Telegram chat ID</label>{{ form.telegram_chat }}
-<small>Use the numeric chat ID. Include the leading minus sign for a group.</small>
+<p><strong>Private messages only.</strong> Each recipient gets a separate alert. Alerts may include customer details, so add only trusted team members.</p>
+<p>{% if token_ready %}Bot token configured. Each person must open a private chat with the bot and tap <strong>Start</strong> first.{% else %}Configure <code>WEB_CAPACITY_TELEGRAM_BOT_TOKEN</code> on the server before enabling alerts. Each person must start the bot privately.{% endif %}</p>
+<label for="id_telegram_chat">Private Telegram user IDs</label>{{ form.telegram_chat }}
+<small>Enter up to 20 positive numeric IDs, one per line. Groups, channels and @usernames are blocked.</small>
 <button type="button" data-test-channel="telegram">Send Telegram test</button>
 </section>
 <div class="panel delivery-actions"><p>Tests use saved settings. These choices do not change emails sent to customers.</p>

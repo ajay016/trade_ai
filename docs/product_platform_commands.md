@@ -647,7 +647,7 @@ From `trade_ai`, apply the migration and backfill existing paid customers before
 
 The second command reports available slots, reservations and open alerts. A zero available count means the next customer may sign up but cannot book more slots than the fleet can cover. Use **Operations → Capacity alerts & reservations** to review requests. Add or resize a prepared Windows host to clear a real shortage.
 
-The existing `billing_worker` service drains alerts. Supervising this service in production is required for delivery and automatic reconciliation. Active owners with email addresses receive alerts. Enter additional recipients and the numeric Telegram chat ID under **Notification settings**. Put the BotFather token in `web/.env` as `WEB_CAPACITY_TELEGRAM_BOT_TOKEN` and restart the billing worker when changing it. Confirm that its SMTP settings work and that the bot can send to that chat. Failed deliveries retry independently with backoff up to one hour. An accepted email means SMTP accepted the message.
+The existing `billing_worker` service drains alerts. Supervising this service in production is required for delivery and automatic reconciliation. Active owners with email addresses receive alerts when enabled. Enter extra emails and up to 20 private Telegram user IDs under **Notification settings**. Put the BotFather token in the private web and billing environment as `WEB_CAPACITY_TELEGRAM_BOT_TOKEN` and restart both processes when changing it. Follow the [private alert checklist](project_commands.md#private-telegram-alerts). Failed deliveries retry independently with backoff up to one hour. An accepted email means SMTP accepted the message.
 
 Run the capacity regression tests against the disposable PostgreSQL cluster:
 

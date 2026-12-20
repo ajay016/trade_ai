@@ -24,7 +24,7 @@ from .capacity import reconcile
 from .capacity_alerts import deliver
 from .distribution import distribute, review
 from .host_setup import resize_host
-from .models import BrokerTerminalTemplate, CapacityNotice, WindowsSeat, WorkerHost
+from .models import BrokerTerminalTemplate, CapacityNotice, CapacitySettings, WindowsSeat, WorkerHost
 from .placement import choose
 from .provisioning import reserve
 
@@ -148,6 +148,7 @@ class GroupPlacementTests(TransactionTestCase):
         self.assertFalse(CapacityNotice.objects.filter(stage='distribution').exists())
 
     def test_review_is_scoped_and_commits_once_with_outbox(self):
+        CapacitySettings.objects.create(pk=1, telegram_enabled=True, telegram_chat='12345\n67890')
         second, item = self.fragmented()
         url = reverse('hosting-placement', args=[item.pk])
         with self.assertRaises(PermissionDenied):
@@ -175,13 +176,14 @@ class GroupPlacementTests(TransactionTestCase):
         self.assertContains(history, 'Approved distribution')
         self.assertNotContains(history, 'Allocate across multiple servers')
         self.assertEqual(self.client.post(archive, {'approval':token}).status_code, 409)
-        self.assertEqual(event.deliveries.count(), 2)
+        self.assertEqual(event.deliveries.count(), 3)
         with patch('operations.capacity_alerts.send_telegram') as send:
             deliver()
             deliver()
-        sent = [call.args[0] for call in send.call_args_list if 'owner approved' in call.args[0]]
-        self.assertEqual(len(sent), 1)
-        self.assertNotIn(self.user.email, sent[0])
+        sent = [call.args for call in send.call_args_list if 'owner approved' in call.args[0]]
+        self.assertCountEqual([chat for body, chat in sent], ['12345', '67890'])
+        for body, chat in sent:
+            self.assertNotIn(self.user.email, body)
         self.assertEqual(len([m for m in mail.outbox if 'Multi-server' in m.subject]), 1)
         self.assertFalse(event.deliveries.filter(sent_at=None).exists())
 

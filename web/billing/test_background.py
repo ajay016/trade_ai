@@ -198,12 +198,12 @@ class BackgroundTests(TransactionTestCase):
         from operations.models import CapacitySettings
         CapacitySettings.objects.create(pk=1, telegram_enabled=True, telegram_chat="123")
         notice = CapacityNotice.objects.create(owner=self.customer, stage="account", required=1)
-        row = CapacityDelivery.objects.create(notice=notice, channel="telegram", destination="configured chat",
+        row = CapacityDelivery.objects.create(notice=notice, channel="telegram", destination="123",
                                              retry_at=timezone.now())
         for reply, uncertain in ((b'{"ok":false}', False), (b'{', True)):
             CapacityDelivery.objects.filter(pk=row.pk).update(retry_at=timezone.now())
             with patch("operations.capacity_alerts.http.urlopen", return_value=BytesIO(reply)):
-                process_outbox(CapacityDelivery.objects.all(), lambda _: send_telegram("fixture"), 1)
+                process_outbox(CapacityDelivery.objects.all(), lambda r: send_telegram("fixture", r.destination), 1)
             row.refresh_from_db()
             self.assertEqual(row.delivery_started_at is not None, uncertain)
             self.assertIsNone(row.sent_at)

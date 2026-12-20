@@ -1,3 +1,40 @@
+## Private Telegram alerts
+
+### Local PC
+
+Open `trade_ai` in VS Code and select `web\.venv\Scripts\python.exe`. With Docker Desktop running, use `docker compose up -d web nginx` at the repository root for the owner UI. Open [Notification settings](http://127.0.0.1:8000/controllers/notifications/) under **Connections & delivery**. For a local delivery test use a separate test bot and only your own private IDs. A test reaches everyone saved for the selected method.
+
+To run the automated tests, start the isolated PostgreSQL cluster as described in [Customer emails before advertising](#customer-emails-before-advertising). In a new PowerShell session, the port points the test runner to the loopback database. These tests use simulated Telegram responses and captured mail. If running inside a sandbox with a different browser cache, set `$env:PLAYWRIGHT_BROWSERS_PATH='C:\Users\ajayg\AppData\Local\ms-playwright'` for the installed project browser on this PC.
+
+```powershell
+$env:TRADEHUM_TEST_CLUSTER_PORT='45438'
+.\web\.venv\Scripts\python.exe -B web/scripts/test_product.py operations.test_notifications operations.test_capacity_reservations operations.test_group_placement billing.test_trial_requests billing.test_background portal.test_browser.TemplateBrowserTests.test_owner_can_configure_capacity_alerts_on_desktop_and_mobile --parallel 3 -v 1
+Remove-Item Env:TRADEHUM_TEST_CLUSTER_PORT
+```
+
+Expect `OK` for private recipient validation, retries, removals, migration, owner permissions, customer mail and desktop/mobile settings. With the isolated test database environment loaded, `.\web\.venv\Scripts\python.exe -B web/manage.py makemigrations operations --check --dry-run --settings=config.test_settings` checks model and migration agreement without writing files. Expect “No changes detected”. Stop only the test cluster started for this run. If Playwright cannot launch Chromium, install the matching browser for the selected interpreter.
+
+### Live server
+
+1. Deploy the same release to all Linux web and alert processes. Pause old alert consumers before migrating. In the configured service environment, run `cd /opt/tradehum`, then `.venv/bin/python web/manage.py migrate --noinput`. Operations migration 0048 keeps a valid private ID, binds eligible queued deliveries to it and disables invalid or shared destinations. Reload the web and billing/notification processes together. No Windows change is needed.
+2. Keep the existing `WEB_CAPACITY_TELEGRAM_BOT_TOKEN` in the private service environment. Reload the web and alert processes if it changes. Each trusted recipient must open the bot privately and press **Start**. [Telegram bot introduction](https://core.telegram.org/bots#how-do-bots-work)
+3. As owner, open **Connections & delivery → [Notification settings](https://tradehum.com/controllers/notifications/)**. Check the bot token status. Enter the verified numeric Telegram user IDs, one per line, up to 20. Review the IDs carefully because trial alerts can include customer emails. Group and channel IDs, duplicates and usernames are rejected.
+4. Turn on **Send Telegram alerts** and choose **Save settings**. Saving can queue open hosting shortages for newly added recipients. Removing a recipient stops unsent alerts. Messages in flight or already accepted cannot be recalled.
+5. **Send Telegram test** sends one fixed private message to each saved recipient. Check that the acceptance count matches the list, then confirm receipt separately. For partial failures check the indicated recipient positions, IDs, blocked bot status and whether each person pressed Start. Refresh and review before retrying a stale revision.
+
+The equivalent owner CLI commands below run from `/opt/tradehum`. Substitute the active owner username, current revision from `show`, and verified private IDs. The output includes private destinations. The save example replaces the entire list and retains owner email. Repeat `--recipient` for every extra email and `--chat` for every Telegram user. Omitted recipients are removed and omitted methods disabled. Add `--confirm-removal` only after checking the full list. Use the new revision for tests. The final two commands contact real recipients.
+
+```bash
+.venv/bin/python web/manage.py product_notification_settings show --owner OWNER
+.venv/bin/python web/manage.py product_notification_settings save --owner OWNER --revision REVISION --enable-email --recipient EMAIL --enable-telegram --chat PRIVATE_ID_1 --chat PRIVATE_ID_2
+.venv/bin/python web/manage.py product_notification_settings telegram --owner OWNER --revision NEW_REVISION
+.venv/bin/python web/manage.py product_notification_settings email --owner OWNER --revision NEW_REVISION
+```
+
+### Payment + email
+
+Only hosting, distribution and free-trial owner alerts use this list. Customer receipts, approval and setup emails and payment handling have separate delivery rules. The public Telegram channel has no role here.
+
 ## Customer help and tutorial publishing
 
 ### Local PC
@@ -14314,7 +14351,7 @@ docker compose exec -T web python web/manage.py product_host_setup list --owner 
 docker compose exec -T web python web/manage.py product_notification_settings show --owner ajay
 ```
 
-The last command displays private owner destinations and a revision. The following examples replace settings or send real messages only on an owner's explicit instruction. Copy the newest revision from `show`. Include every desired additional email using a separate `--recipient`. Include `--enable-telegram --chat=-123456` with the actual chat ID for Telegram, which requires the server token. Omitted channels are disabled and omitted recipients are removed. Review first and append `--confirm-removal` only if that is the intended result. Save queues alerts for open shortages. Tests use the saved version and report the number accepted by the provider. Check inboxes separately.
+The last command displays private owner destinations and a revision. The following examples replace settings or send real messages only on an owner's explicit instruction. Copy the newest revision from `show`. Include every desired additional email using a separate `--recipient`. Include `--enable-telegram --chat PRIVATE_ID_1 --chat PRIVATE_ID_2` with verified private user IDs for Telegram, which requires the server token. Omitted channels are disabled and omitted recipients are removed. Review first and append `--confirm-removal` only if that is the intended result. Save queues alerts for open shortages. Tests use the saved version and report the number accepted by the provider. Check inboxes separately.
 
 ```powershell
 docker compose exec -T web python web/manage.py product_notification_settings save --owner ajay --revision REVISION --enable-email --recipient ops@example.test

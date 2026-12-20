@@ -400,7 +400,8 @@ class ReservationTests(TransactionTestCase):
 
     def test_per_recipient_retry_and_owner_access(self):
         self.pay()
-        CapacitySettings.objects.create(pk=1, extra_emails='ops@example.test\nowner@example.test', telegram_chat='-12345')
+        CapacitySettings.objects.create(pk=1, extra_emails='ops@example.test\nowner@example.test',
+                                        telegram_enabled=True, telegram_chat='12345')
         check_signup(self.other)
         check_signup(self.other)
         self.assertEqual(CapacityNotice.objects.filter(stage='signup').count(), 1)
@@ -426,7 +427,7 @@ class ReservationTests(TransactionTestCase):
         self.assertContains(self.client.get('/controllers/capacity/'), 'ops@example.test')
         self.assertFalse(CapacitySettingsForm({'extra_emails':'bad@', 'telegram_chat':'https://example.test'}).is_valid())
         self.client.post('/controllers/capacity/', {'extra_emails':'ops@example.test, backup@example.test',
-                                                    'telegram_chat':'-12345', 'confirm':'yes'})
+                                                    'telegram_chat':'12345', 'confirm':'yes'})
         self.assertEqual(CapacityDelivery.objects.filter(channel='telegram', sent_at=None).count(), 0)
         deliver()
         self.assertEqual([message.to for message in mail.outbox[2:]], [['backup@example.test']])
@@ -441,7 +442,7 @@ class ReservationTests(TransactionTestCase):
 
     def test_telegram_accepted_delivery_is_not_sent_twice(self):
         self.pay()
-        CapacitySettings.objects.create(pk=1, telegram_chat='-12345')
+        CapacitySettings.objects.create(pk=1, telegram_enabled=True, telegram_chat='12345')
         check_signup(self.other)
         from io import BytesIO
         with self.settings(CAPACITY_TELEGRAM_BOT_TOKEN='fixture'), patch(

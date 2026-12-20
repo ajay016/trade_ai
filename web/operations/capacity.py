@@ -84,8 +84,9 @@ def lock_pool():
 @transaction.atomic
 def reconcile(at=None):
     """Keep existing promises, then allocate actual requests before unused allowances."""
-    now = at or timezone.now()
     lock_pool()
+    # A pre-lock snapshot can predate a newly committed trial and release its seat.
+    now = at or timezone.now()
     hosts = list(eligible_hosts().order_by('registration_order').select_for_update())
     if not hosts and getattr(settings, 'CAPACITY_HOSTLESS_FIXTURE', False):
         return None

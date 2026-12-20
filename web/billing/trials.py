@@ -34,10 +34,9 @@ def pending():
 
 def queue_alerts(item, now):
     config = CapacitySettings.objects.filter(pk=1).first() or CapacitySettings()
-    from operations.capacity_alerts import recipients
+    from operations.capacity_alerts import recipients, telegram_recipients
     destinations = {('owner_email', email) for email in recipients(config)}
-    if config.telegram_enabled:
-        destinations.add(('telegram', 'configured chat'))
+    destinations.update(('telegram', chat) for chat in telegram_recipients(config))
     TrialNotification.objects.bulk_create([TrialNotification(request=item, kind=kind, destination=dest, retry_at=now)
                                           for kind, dest in sorted(destinations)], ignore_conflicts=True)
     from .background import request_work
@@ -99,9 +98,10 @@ def decide(actor, pk, action, host_id=None, *, days=None, at=None, split_token=N
     root_required(actor)
     if action not in ('approve', 'decline'):
         raise ValidationError('Choose approve or decline.')
-    now = at or timezone.now()
     owner_id = TrialRequest.objects.values_list('owner_id', flat=True).get(pk=pk)
     lock_pool()
+    # A trial approved while we waited must already count towards capacity.
+    now = at or timezone.now()
     owner = get_user_model().objects.select_for_update().get(pk=owner_id)
     # A payment adapter may already hold the subscription and need its owner.
     # Release the admission lock promptly and let that payment finish.

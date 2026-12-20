@@ -1,3 +1,7 @@
+## 20 December · Private owner alerts
+
+**Local PC** · Hosting and trial alerts now support individual Telegram recipients. A competing trial approval must retain its slot while other reviewers wait. **Live server** · Apply migration 0048 with the matching web and alert processes, then verify delivery privately. **Payment + email** · No change to payment processing, customer email preferences or research logic. [Owner checklist](project_commands.md#private-telegram-alerts).
+
 ## 19 December · Customer help library
 
 **Local PC** · Ten written and narrated walkthroughs use illustrative data. **Live server** · Deploy the web release before publishing the video links. **Payment + email** · No changes to payment, delivery or research rules. [Publishing checklist](project_commands.md#customer-help-and-tutorial-publishing).

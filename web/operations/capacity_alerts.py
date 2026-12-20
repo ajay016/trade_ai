@@ -12,13 +12,31 @@ from django.urls import reverse
 from .models import CapacityDelivery, CapacityNotice, CapacitySettings, WindowsSeat
 
 
+MAX_TELEGRAM_RECIPIENTS = 20
+
+
+def private_user_id(value):
+    # Bot API dialog IDs for groups, supergroups and channels are negative.
+    # https://core.telegram.org/api/bots/ids
+    return bool(re.fullmatch(r'[1-9][0-9]{0,12}', value)) and int(value) <= 0xffffffffff
+
+
+def telegram_recipients(config):
+    if not config.telegram_enabled:
+        return []
+    # Validate stored values too, including settings written before this feature.
+    return list(dict.fromkeys(chat for chat in config.telegram_chat.splitlines() if private_user_id(chat)))
+
+
 class CapacitySettingsForm(forms.ModelForm):
     class Meta:
         model = CapacitySettings
         fields = ['email_enabled', 'extra_emails', 'telegram_enabled', 'telegram_chat']
-        labels = {'email_enabled': 'Send email alerts', 'extra_emails': 'Additional email recipients', 'telegram_chat': 'Telegram chat ID',
+        labels = {'email_enabled': 'Send email alerts', 'extra_emails': 'Additional email recipients', 'telegram_chat': 'Private Telegram user IDs',
                   'telegram_enabled': 'Send Telegram alerts'}
-        widgets = {'extra_emails': forms.Textarea(attrs={'rows': 3, 'maxlength': 3000})}
+        widgets = {'extra_emails': forms.Textarea(attrs={'rows': 3, 'maxlength': 3000}),
+                   'telegram_chat': forms.Textarea(attrs={'rows': 4, 'maxlength': 500, 'spellcheck': 'false',
+                                                          'placeholder': 'One private user ID per line'})}
 
     def clean_extra_emails(self):
         values = [x.lower() for x in re.split(r'[,;\s]+', self.cleaned_data['extra_emails']) if x]
@@ -31,16 +49,22 @@ class CapacitySettingsForm(forms.ModelForm):
         return '\n'.join(values)
 
     def clean_telegram_chat(self):
-        chat = self.cleaned_data['telegram_chat'].strip()
-        if chat and not re.fullmatch(r'-?[1-9][0-9]{0,19}', chat):
-            raise ValidationError('Enter the numeric chat ID, including the minus sign for a group.')
-        return chat
+        values = [v.strip() for v in re.split(r'[,;\r\n]', self.cleaned_data['telegram_chat']) if v.strip()]
+        if len(values) > MAX_TELEGRAM_RECIPIENTS:
+            raise ValidationError(f'Enter up to {MAX_TELEGRAM_RECIPIENTS} private Telegram user IDs.')
+        for index, value in enumerate(values, 1):
+            if not private_user_id(value):
+                raise ValidationError(f'Recipient {index} must be a positive numeric Telegram user ID. '
+                                      'Groups, channels and usernames are not allowed.')
+        if len(set(values)) != len(values):
+            raise ValidationError('Enter each private Telegram user ID only once.')
+        return '\n'.join(values)
 
     def clean(self):
         data = super().clean()
         if data.get('telegram_enabled'):
-            if not data.get('telegram_chat'):
-                self.add_error('telegram_chat', 'Enter a Telegram chat ID before enabling Telegram alerts.')
+            if 'telegram_chat' in data and not data['telegram_chat']:
+                self.add_error('telegram_chat', 'Enter at least one private Telegram user ID to enable alerts.')
             if not settings.CAPACITY_TELEGRAM_BOT_TOKEN:
                 self.add_error('telegram_enabled', 'Configure the Telegram bot token before enabling alerts.')
         return data
@@ -55,20 +79,20 @@ def recipients(config):
 
 def allowed_destination(channel, destination):
     config = CapacitySettings.objects.filter(pk=1).first() or CapacitySettings()
-    return config.telegram_enabled if channel == 'telegram' else destination.lower() in recipients(config)
+    return destination in telegram_recipients(config) if channel == 'telegram' else destination.lower() in recipients(config)
 
 
 def queue(item, now):
     queue_many([item], now)
 
 
-def queue_many(items, now):
+def queue_many(items, now, *, previous_chats=()):
     if not items:
         return
     config = CapacitySettings.objects.filter(pk=1).first() or CapacitySettings()
     destinations = [('email', email) for email in recipients(config)]
-    if config.telegram_enabled:
-        destinations.append(('telegram', 'configured chat'))
+    # A settings edit should not replay old incidents to unchanged recipients.
+    destinations.extend(('telegram', chat) for chat in telegram_recipients(config) if chat not in previous_chats)
     CapacityDelivery.objects.bulk_create([CapacityDelivery(notice=item, channel=channel, destination=destination,
                                                           retry_at=now) for item in items for channel, destination in destinations],
                                          batch_size=500, ignore_conflicts=True)
@@ -149,7 +173,7 @@ def transmit(row):
         body = (f"An owner approved {item.required} slots across {servers}. "
                 f"MT5 verification is separate. View allocation #{item.pk} at {link}")
         if row.channel == 'telegram':
-            send_telegram(body)
+            send_telegram(body, row.destination)
         elif send_mail(subject, f'{item.owner.email}\n\n{body}', settings.DEFAULT_FROM_EMAIL, [row.destination]) != 1:
             raise ValueError('Email not accepted')
         return
@@ -184,17 +208,16 @@ def transmit(row):
             f'Capacity alert #{row.notice_id}. Open Operations → Capacity alerts in the owner panel.')
     if row.notice.resolved_at:
         body += ' Capacity has since been restored.'
-    send_telegram(body)
+    send_telegram(body, row.destination)
 
 
-def send_telegram(body):
-    config = CapacitySettings.objects.filter(pk=1).first() or CapacitySettings()
-    if not config.telegram_enabled:
-        raise ValueError('Telegram disabled')
-    if not config.telegram_chat or not settings.CAPACITY_TELEGRAM_BOT_TOKEN:
+def send_telegram(body, destination):
+    # Only explicit Bot API user IDs can cross this boundary, never a channel
+    # username, group ID, recipient list, or the legacy "configured chat" marker.
+    if not private_user_id(destination) or not settings.CAPACITY_TELEGRAM_BOT_TOKEN:
         raise ValueError('Telegram setup required')
     url = f'https://api.telegram.org/bot{settings.CAPACITY_TELEGRAM_BOT_TOKEN}/sendMessage'
-    payload = json.dumps({'chat_id': config.telegram_chat, 'text': body}).encode()
+    payload = json.dumps({'chat_id': int(destination), 'text': body}).encode()
     req = http.Request(url, data=payload, headers={'Content-Type': 'application/json'})
     with http.urlopen(req, timeout=5) as response:
         try:

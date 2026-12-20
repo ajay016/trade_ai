@@ -43,7 +43,7 @@ def transmit(row):
         link, action = origin + reverse('trial-queue') + f'?status={item.status}&request={item.pk}', 'View trial request'
     body = f'{subject}\n\n{detail}\n\n{action}: {link}'
     if row.kind == 'telegram':
-        send_telegram(body)
+        send_telegram(body, row.destination)
     else:
         html = render_to_string('billing/trial_email.html', {'title':subject, 'detail':detail,'action':action,'link':link})
         if send_mail(subject, body, settings.DEFAULT_FROM_EMAIL, [row.destination], html_message=html) != 1:

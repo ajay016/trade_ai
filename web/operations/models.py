@@ -280,8 +280,8 @@ class CapacityDelivery(models.Model):
 class CapacitySettings(models.Model):
     email_enabled = models.BooleanField(default=True, db_default=True)
     extra_emails = models.TextField(blank=True)
-    telegram_enabled = models.BooleanField(default=True)
-    telegram_chat = models.CharField(max_length=32, blank=True)
+    telegram_enabled = models.BooleanField(default=False)
+    telegram_chat = models.TextField(blank=True, help_text='One private Telegram user ID per line.')
 
 
 class TerminalSlot(models.Model):

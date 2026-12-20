@@ -809,6 +809,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
             self.page.screenshot(path=str(Path(__file__).resolve().parents[2] /
                 f'data/product_platform/browser/overview-{width}.png'), animations='disabled')
 
+    @override_settings(CAPACITY_TELEGRAM_BOT_TOKEN='fixture')
     def test_owner_can_configure_capacity_alerts_on_desktop_and_mobile(self):
         self.login('owner')
         for width in (1440, 390):
@@ -822,8 +823,10 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
                 f'data/product_platform/browser/notifications-{width}.png'), animations='disabled')
             self.page.evaluate('window.noReload = 1')
             recipient_box = editor.get_by_label('Additional email recipients')
+            private_ids = editor.get_by_label('Private Telegram user IDs')
             if width == 390:
                 expect(recipient_box).to_have_value('hosting@example.test')
+                expect(private_ids).to_have_value('123456\n789012')
             recipient_box.fill('bad@')
             editor.get_by_role('button', name='Save settings').click()
             expect(self.page.get_by_role('dialog', name='Could not confirm changes')).to_be_visible()
@@ -831,7 +834,14 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
             expect(recipient_box).to_be_focused()
             expect(recipient_box).to_have_attribute('aria-invalid','true')
             recipient_box.fill('hosting@example.test')
-            editor.get_by_label('Telegram chat ID').fill('-123456')
+            private_ids.fill('123456\n-1001234567890')
+            editor.get_by_label('Send Telegram alerts').check()
+            editor.get_by_role('button', name='Save settings').click()
+            expect(self.page.get_by_role('dialog', name='Could not confirm changes')).to_contain_text(
+                'Groups, channels and usernames are not allowed')
+            self.page.keyboard.press('Escape')
+            expect(private_ids).to_be_focused()
+            private_ids.fill('123456\n789012')
             editor.get_by_role('button', name='Save settings').click()
             dialog = self.page.get_by_role('dialog', name='Settings updated')
             expect(dialog).to_contain_text('Notification settings saved.')

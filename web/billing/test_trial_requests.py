@@ -11,7 +11,7 @@ from django.test import Client, TransactionTestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from operations.capacity import reconcile, seat_for_registration
+from operations.capacity import lock_pool, reconcile, seat_for_registration
 from operations.models import CapacitySettings, TrialNotification, TrialRequest, WindowsSeat
 from tests.trial_fixtures import trial_host
 from .commercial import choose_plan, request_paid_access
@@ -31,7 +31,8 @@ class TrialApprovals(TransactionTestCase):
         self.other = users.create_user('second','second@example.test',email_verified_at=timezone.now())
         self.plan = PackageVersion.objects.create(name='Solo', mode='per_account', price=10)
         self.root,self.host = trial_host(self.root,capacity=1)
-        CapacitySettings.objects.create(pk=1,extra_emails='alerts@example.test', telegram_enabled=True)
+        CapacitySettings.objects.create(pk=1, extra_emails='alerts@example.test',
+                                        telegram_enabled=True, telegram_chat='12345\n67890')
 
     def request(self,user):
         return request_trial(user,self.plan.pk)
@@ -42,10 +43,10 @@ class TrialApprovals(TransactionTestCase):
         reconcile()
         self.assertFalse(Subscription.objects.filter(owner=self.user).exists())
         self.assertEqual(WindowsSeat.objects.count(),0)
-        self.assertEqual(TrialNotification.objects.count(),4)
+        self.assertEqual(TrialNotification.objects.count(),5)
         with patch('billing.trial_notifications.send_telegram') as telegram:
             deliver(8)
-            self.assertEqual(telegram.call_count,1)
+            self.assertCountEqual([call.args[1] for call in telegram.call_args_list], ['12345', '67890'])
         self.assertEqual(len(mail.outbox),3)
         receipt, = [m for m in mail.outbox if m.to == [self.user.email]]
         for part in (receipt.body, receipt.alternatives[0].content):
@@ -222,6 +223,29 @@ class TrialApprovals(TransactionTestCase):
         with ThreadPoolExecutor(max_workers=2) as pool:
             self.assertCountEqual(pool.map(approve,items),['approved','waiting'])
         self.assertEqual((pending().count(),WindowsSeat.objects.count(),Subscription.objects.count()),(1,1,1))
+
+    def test_waiting_review_and_reconciliation_see_the_trial_that_won_the_slot(self):
+        winner, waiting = self.request(self.user), self.request(self.other)
+        started = timezone.now()
+        decide(self.root, winner.pk, 'approve', at=started)
+        # Simulate a request that arrived just before the winner took the lock.
+        # Force the timing in both paths without relying on thread scheduling.
+        for module in ('operations.capacity', 'billing.trials'):
+            with self.subTest(module=module), patch(module + '.timezone') as clock:
+                clock.now.return_value = started - timedelta(milliseconds=1)
+
+                def acquire():
+                    lock_pool()
+                    clock.now.return_value = started + timedelta(milliseconds=1)
+
+                with patch(module + '.lock_pool', side_effect=acquire):
+                    if module == 'operations.capacity':
+                        reconcile()
+                    else:
+                        with self.assertRaisesMessage(ValidationError, 'still pending'):
+                            decide(self.root, waiting.pk, 'approve')
+                self.assertEqual(WindowsSeat.objects.get().owner_id, self.user.pk)
+                self.assertEqual(TrialNotification.objects.get(kind='approved').request_id, winner.pk)
 
     def test_approval_racing_verified_payment_preserves_paid_access(self):
         sub = choose_plan(self.user,self.plan.pk)
