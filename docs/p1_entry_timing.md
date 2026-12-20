@@ -14,6 +14,16 @@ alignment, swing shift then gap/block returns, sweeps, and decisive breaks
 versus retests. V11's staircase and nearby liquidity cues are chart proxies.
 No waiting rule qualified. Do not treat a candle break as a swing break.
 
+## Current research direction
+
+20 December · [Which entries are worth taking?](p1_entry_research.md)
+compares the source cards below with outside evidence. The next proposed
+checks are S05.3 unchanged versus matched trend, S06 baby vs mother close,
+then S07a pre-London failed break vs confirmation. The last is a new
+price-only location and timing comparison, **not** the full PIN, HUNT,
+Wyckoff or BOX playbook. No new result. Earlier 3.3 designs below are
+historical; do not restart them.
+
 ## Local PC · decision
 
 A line on a chart tells us **where to watch**, not **when to enter**.

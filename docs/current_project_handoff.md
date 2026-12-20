@@ -26,6 +26,30 @@ Open `../TradeHum-Media/Preview.html` beside the repository to play the ten 1080
 
 **Payment + email** · Final isolated run passed 224 tests, including simulated NOWPayments verification, no early reservation, duplicate and stale delivery protection, a disconnected server, owner UI and 1,000 customers competing for ten places. Windows denied 55438. The existing test cluster recovered on temporary loopback port 45438 and was stopped after testing. Local SMTP authentication passed with zero messages sent. Real inbox delivery and the production fleet have not been tested in this change.
 
+## 20 December 2026 · P1 research only · entry timing and avoiding traps
+
+**Local PC** · [Recommendation and evidence](p1_entry_research.md) ·
+[current plan](xauusd_research_plan.md#20-december--p1-entry-research-and-next-three-comparisons)
+· [reference](project_commands.md#p1-entry-research) · [map](project_file_map.md#p1-entry-research).
+Owner requested research before implementation. Reviewed published studies,
+practitioner definitions, external tests and existing P1 source notes,
+not a fresh video review or market-data run. Reconciled published S05.2
+counts: of 656 retest passes, 350 missed favorable first moves and 306
+avoided adverse ones. On 66 eventual confirmations, immediate 41 vs later
+34 favorable. No hindsight filter, cash inference or new prediction.
+
+**Next, on instruction:** S05.3 unchanged breakout vs matched trend alone.
+The pinned archive README lists January 2010 onwards. Proposed 2010–15
+only after permission, isolation and quality checks; no files acquired.
+Then S06 early vs late compression break and proposed S07a session-range
+failed break vs confirmation. Stop after three decisions including parks.
+Earlier studies preserved. No test, holdout, prospective or Telegram data
+access, training, strategy approval, settings, code or runtime changes.
+Verified the arithmetic and 30 local Markdown references. No new CLI,
+application tests or backtest for this documentation change.
+
+**Live server** · No action. **Payment + email** · No changes.
+
 ## 20 December 2026 · P1 S05.2a structural stop correction
 
 **Local PC** · [Rules and results](p1_s05_stops.md) · [commands](project_commands.md#p1-s052a-stops)

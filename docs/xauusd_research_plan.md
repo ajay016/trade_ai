@@ -10,6 +10,35 @@
 
 **Local PC** · Signup, pending trial and paid capacity notifications are implemented. **Live server** · Rollout and queue checks remain. **Payment + email** · Confirm receipt in controlled inboxes with a sandbox capacity rehearsal before promoting the service. [Test sequence](project_commands.md#customer-emails-before-advertising). Trading and research rules are unchanged.
 
+## 20 December · P1 entry research and next three comparisons
+
+**Local PC · current recommendation, not implemented.** [Evidence review,
+example, combinations and stopping rules](p1_entry_research.md).
+This sets the next P1 priorities; it does not reopen earlier decisions.
+Keep movement first. No P1 strategy approved. Test one decision at a time:
+
+1. **S05.3 next** — does the unchanged H1-aligned M5 zone break add
+   information beyond trend? Check permission, isolation and sample
+   capacity for 2010–15, then lock matching and the decision rule before
+   any scoring. The pinned source lists those dates; no acquisition yet.
+   This is a different historical period, not a forward test. Park if
+   ineligible, insufficient or unstable. No new S05 filters.
+2. **S06** — M15 trend + M5 mother/inside baby. Compare closing beyond
+   baby versus mother on the same opportunities. Earlier SNIPER endpoint
+   screening is not this timing test. No volume claim from price bars.
+3. **S07a proposed refinement** — pre-London range + failed break:
+   immediate reclaim vs one further M5 confirmation, both sides. Test
+   whether avoiding bad moves pays for missed moves and later entry.
+   S07b candle variants, S08–10 and other combinations remain backlog.
+
+Stop after these three decisions, including parked cases. No automatic
+parameter search, ML or new family. A survivor needs independent evidence
+and equal-risk native-quote replay before any trading claim. S01 4.3B–D
+remain separate; 4.4 ML, 5 forward evaluation and 6 shadow are conditional.
+[Research reference](project_commands.md#p1-entry-research) · [file map](project_file_map.md#p1-entry-research).
+
+**Live server** · No work. **Payment + email** · No work.
+
 ## 20 December · P1 S05.2a stop correction complete
 
 **Local PC** · [Absolute invalidation stops vs fixed five](p1_s05_stops.md).

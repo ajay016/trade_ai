@@ -20,6 +20,18 @@
 - `web/operations/capacity.py`, `capacity_alerts.py` and `operations/account_ready_email.html` handle paid shortages and account access through the existing capacity and communications jobs. `portal/capacity.html` distinguishes waiting and access mail.
 - Tests changed in `accounts/test_customer_email_flow.py`, `billing/test_trial_requests.py`, `billing/test_nowpayments.py`, `operations/test_capacity_reservations.py` and `operations/test_notifications.py` under `web`. See [callers, screens and existing data](billing_change_impact.md#19-december--trial-and-subscription-emails-before-advertising) and [commands](project_commands.md#customer-emails-before-advertising).
 
+## P1 entry research
+
+- [p1_entry_research.md](p1_entry_research.md) compares external evidence,
+  earlier P1 measurements and candidate entry/skip rules. Owns the proposed
+  S05.3, S06 and S07a comparison designs, not an executable protocol.
+- [p1_entry_timing.md](p1_entry_timing.md) keeps the source-specific
+  setups distinct. [Plan](xauusd_research_plan.md) and
+  [handoff](current_project_handoff.md) track status and boundaries.
+  [Commands](project_commands.md#p1-entry-research): no new operation.
+- Documentation only: no rules, call sites, screens, jobs, dependencies,
+  tests, persisted data, server, payment, email or P2 changes.
+
 ## P1 S05.2a stops
 
 [Rules, risk and evidence](p1_s05_stops.md) · [commands](project_commands.md#p1-s052a-stops).

@@ -100,6 +100,18 @@ Use two inboxes you control. Rehearse the capacity shortage on an isolated stagi
 4. On staging, sign up with the second inbox and settle a sandbox package that cannot yet fit. Leave the account form unopened. Expect one waiting email. Find the subscriber in **Servers & waiting customers**. Follow the [Connection guide](https://tradehum.com/controllers/hosting/guide/) on that environment to bring sufficient new capacity online. Check the subscriber’s own reserved count. A partially available package must keep waiting.
 5. Confirm one access email arrives and opens Add account after sign-in. If details were submitted earlier, check **Account setup requests** and the separate connection result instead. On the owner capacity page see **Hosting requests** for mail status. Queued means processing is outstanding. Accepted by mail server means the provider accepted the handoff. Verify the inbox and spam folder before advertising. Never blindly retry an unconfirmed send.
 
+## P1 entry research
+
+**Local PC** · [Evidence and proposed comparisons](p1_entry_research.md)
+· [map](project_file_map.md#p1-entry-research). Research only. No new CLI,
+configuration, data download or run required. In VS Code, open the note
+with Markdown preview (Ctrl+Shift+V). If you want to inspect the prior
+results, the existing read-only [S05.2 structure](#p1-s052-structure)
+and [S05.2a stops](#p1-s052a-stops) commands below apply to their saved
+artifacts only. They do **not** run S05.3, S06 or S07a.
+
+**Live server** · Nothing to deploy. **Payment + email** · No action.
+
 ## P1 S05.2a stops
 
 **Local PC** · [Design and results](p1_s05_stops.md) ·
