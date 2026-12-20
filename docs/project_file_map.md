@@ -20,6 +20,48 @@
 - `web/operations/capacity.py`, `capacity_alerts.py` and `operations/account_ready_email.html` handle paid shortages and account access through the existing capacity and communications jobs. `portal/capacity.html` distinguishes waiting and access mail.
 - Tests changed in `accounts/test_customer_email_flow.py`, `billing/test_trial_requests.py`, `billing/test_nowpayments.py`, `operations/test_capacity_reservations.py` and `operations/test_notifications.py` under `web`. See [callers, screens and existing data](billing_change_impact.md#19-december--trial-and-subscription-emails-before-advertising) and [commands](project_commands.md#customer-emails-before-advertising).
 
+## P1 R1 source retest
+
+**Local PC** · [Rule ledger, interpretation and evidence](p1_source_retest.md)
+· [commands](project_commands.md#p1-r1-source-retest). Two offline study
+CLIs, no owner/customer screens, schedulers, workers, execution callers,
+migrations or account settings. No change to the shared simulator.
+
+- `src/trading_app/decision_episodes/source_entries.py`: `chart_cards`
+  dispatches book, clock, day, block, sweep, channel and compression
+  rules. `idea` freezes the source and SL; `trigger` orders pending breaks,
+  invalidations or returns on bid ticks. No targets involved in recognition.
+- `src/trading_app/decision_episodes/source_quotes.py`: `prepare/verify/read`
+  validate the pinned quote inventory and build/read a lossless compressed
+  cache under ignored P1 data. No network or running terminal.
+- `src/trading_app/decision_episodes/source_retest.py`: `legacy/controls`
+  recover old clocks; `resolve/unique` apply quote verification and keep one
+  event per rule/side/time. `simulate/replay` pass each stop/target path
+  to existing `trade_group_labels.replay` → `simulator.trade_groups.Group`.
+  `net` reweights the same fills on the checked zero-fee grid. `comparison`
+  distinguishes matched stops from matched target counts. `check/summarize`
+  verify cash, levels, timing, splits and completeness.
+- `src/trading_app/services/source_retest.py`: `archives/run/reproduce`
+  bind earlier results and check unchanged controls. `publish` atomically
+  writes once; `inspect` verifies hashes and recalculates the summary
+  without raw data; `display` selects an already evaluated setting.
+- `src/trading_app/decision_episodes/source_frames.py`: `broker_h4/sequences`
+  use the broker clock. `scan/inside/blocks/hourly_revisit/staircase` identify
+  the corrected H4, H4→H1 and M15 conditions. `simulate` keeps UTC-midnight
+  charts together, `merge` replaces rather than pools, `common` fixes the
+  cohort across TP settings, `exposure/inside_context` explain missing risk
+  and what was knowable at each inside break.
+- `src/trading_app/services/source_frames.py`: `parent` binds R1, `run`
+  replays corrections, `report/publish/inspect` reconcile both artifacts,
+  `risk_view` prints loss scenarios; no write on inspection. R1b stores
+  only replacement paths plus the combined report.
+- `tests/test_source_retest.py` checks timing, stop anchors, quote order,
+  gaps, actual 70% equivalence, protection, unresolved comparisons and
+  write refusal. Existing P1 entry, group, quote and shape tests also apply.
+  See [audit](trading_billing_audit_20261126.md#p1-r1-source-retest).
+
+**Live server** · None. **Payment + email** · None.
+
 ## P1 entry research
 
 - [p1_entry_research.md](p1_entry_research.md) compares external evidence,

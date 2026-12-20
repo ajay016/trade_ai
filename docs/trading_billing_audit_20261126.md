@@ -4,6 +4,16 @@
 | --- | --- | --- |
 | Trial timing and paid capacity | Signup and a pending trial request reserve nothing. Trial approval and allocation commit together. As of 20 December, both approval and reconciliation read the default clock after acquiring the pool lock so a simultaneous approval cannot lose its seat to an older timestamp. A paid shortage generates one waiting notice and a follow-up when capacity is reserved, including customers who never opened the account form. The sender rechecks access, available reservations and superseding requests. [Callers and test scope](billing_change_impact.md#19-december--trial-and-subscription-emails-before-advertising) | Confirm deployed job health, actual inbox delivery and links on a controlled signup and server addition. |
 
+## P1 R1 source retest
+
+**Local PC** · [Callers and tests](project_file_map.md#p1-r1-source-retest) ·
+[results](p1_source_retest.md#findings). Two new offline CLI consumers,
+one shared P1 replay adapter, existing simulator unchanged. Zero screens,
+live callers, database migrations, scheduled jobs or risk-setting changes.
+Checked archived controls, fill identity, group allocations and post-TP1
+protection; 272 + 29 targeted tests passed. No broker acceptance sought
+or implied. **Live server** · None. **Payment + email** · None.
+
 ## 20 December · P1 S05.2a research-only stop comparison
 
 **Local PC** · [Impact](project_file_map.md#p1-s052a-stops) ·

@@ -10,6 +10,37 @@
 
 **Local PC** · Signup, pending trial and paid capacity notifications are implemented. **Live server** · Rollout and queue checks remain. **Payment + email** · Confirm receipt in controlled inboxes with a sandbox capacity rehearsal before promoting the service. [Test sequence](project_commands.md#customer-emails-before-advertising). Trading and research rules are unchanged.
 
+## P1 R1 source retest
+
+**Local PC · 20 December 2026.** Owner correction R1/R1b complete for
+[the measured variants, with exclusions](p1_source_retest.md#findings).
+Source-specific entry, invalidation and chart SL take precedence over
+shared screen defaults. Main report is R1b, not R1. Both grouped exits
+tested without a time stop. No new ML. No strategy promoted. V18 H4
+earned more on ten finished cases but less per dollar risked than the
+fixed stop. Two missing groups could erase it. S01 D is sensitive to TP1.
+Do not turn missing volume, vague confirmations, zero opportunities or
+a single example into a successful test.
+
+1. **Done:** phases 1, 2.1, 2.2 tooling (recognition paused), O1/O1b,
+   O2 closed, 3.1–3.2 simulator/labels, 3.3a/b diagnostics (parked),
+   4.1–4.2 S01, 4.3A public bars, S05 through S05.2a. R1/b is a
+   source correction to those development comparisons, **not 4.3B or S05.3**.
+2. **Next: S05.3** unchanged H1-aligned M5 breakout vs comparable trend
+   without the break. Verify permitted separate 2010–15 chart history,
+   lock matching before scores. Require adequate matched samples and a
+   stable advantage in both periods; stop or park on unavailable data,
+   insufficient coverage or inconsistent outcomes. Never infer grouped
+   fills from those public bars. S01 4.3B–D still need disjoint bid/ask.
+3. **Then S06, S07a** as below; stop after three decisions including
+   parks. V18 H4 is not M15/M5 SNIPER. For a future independent V18
+   replication require reliable quote coverage, both directions, actual
+   adverse outcomes and equal-risk comparison on disjoint dates. Do not
+   optimize TP1, loosen the gap rule or adjust the filter here. No
+   automatic additional search. 4.4 ML, 5 forward, 6 shadow remain gated.
+
+**Live server** · None, P2 isolated. **Payment + email** · None.
+
 ## 20 December · P1 entry research and next three comparisons
 
 **Local PC · current recommendation, not implemented.** [Evidence review,

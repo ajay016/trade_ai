@@ -14,6 +14,7 @@ No trading model, broker action or profitability claim.
 [4.3 count passed; earlier bid/ask export still missing](p1_s01_extension.md).
 [4.3A public history and Batch 2 S05 complete: no stable timing improvement](p1_s05_channels.md).
 [S05.2 entry correction and native replay: no promotion](p1_s05_structure.md).
+[R1b source clocks and stops with both target groups: development only](p1_source_retest.md#findings).
 The definitions below document what the original archive measured, not
 what every presenter meant by a valid entry.
 

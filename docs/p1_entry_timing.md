@@ -88,6 +88,11 @@ every discretionary cue was captured, or evidence of a win rate.
 
 ## Strategy cards
 
+**Superseded for the grouped-exit replay:** [R1b source ledger and
+results](p1_source_retest.md#findings). In particular, use H4 for V15–18,
+H4 → H1 for V29 and M15 for V11/V22. The original proposals and the
+V27/V29 hybrid remain comparison definitions, not exact video instructions.
+
 Read LONG below; reverse high/low, candle direction and inequalities for
 SHORT. A mirror not shown in the source is our hypothesis. Identify the
 frame **per setup**. D1 = broker day, H1 = one hour, M15/M5/M1 = 15/5/1

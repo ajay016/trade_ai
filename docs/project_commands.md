@@ -100,6 +100,80 @@ Use two inboxes you control. Rehearse the capacity shortage on an isolated stagi
 4. On staging, sign up with the second inbox and settle a sandbox package that cannot yet fit. Leave the account form unopened. Expect one waiting email. Find the subscriber in **Servers & waiting customers**. Follow the [Connection guide](https://tradehum.com/controllers/hosting/guide/) on that environment to bring sufficient new capacity online. Check the subscriber’s own reserved count. A partially available package must keep waiting.
 5. Confirm one access email arrives and opens Add account after sign-in. If details were submitted earlier, check **Account setup requests** and the separate connection result instead. On the owner capacity page see **Hosting requests** for mail status. Queued means processing is outstanding. Accepted by mail server means the provider accepted the handoff. Verify the inbox and spam folder before advertising. Never blindly retry an unconfirmed send.
 
+## P1 R1 source retest
+
+**Local PC only** · [Rule and results ledger](p1_source_retest.md) ·
+[file map](project_file_map.md#p1-r1-source-retest). VS Code, repository root
+`trade_ai`, existing activated venv. No MT5, .env edits, login or broker switch.
+
+**Use R1b now**, not the first-pass M5 controls. Already run; nothing
+needs collecting. The second command shows how missing trades affect
+the totals and prints the H4 context of each V18 entry.
+
+```powershell
+python -m trading_app.services.source_frames inspect
+python -m trading_app.services.source_frames risk
+```
+
+Default 5-unit TP1, 60% of the lot, two **and** three legs. Read-only:
+verifies saved files and rebuilds the summaries. Expect
+`R1B_REPLACES_M5_DEVELOPMENT_ONLY_NO_PROMOTION`, 2092 paths and 79 S05 cases.
+`risk` also checks the original development M1 inputs, only for 5/60.
+It assumes the last provable stop plus one tick of adverse slippage on
+unknown legs, NOT that those stops actually fired. First three result
+columns after fills are TP1, initial stop and unknown first events.
+`matched2` compares old fixed and chart stops using two legs; `joint`
+compares two and three legs with the chart stop. The two denominators
+can differ. Cash columns are simulated USD totals, not a balance.
+A dash means no comparable settlement. Don't add the rows.
+
+Optional: inspect another precomputed scenario and run synthetic tests:
+
+```powershell
+python -m trading_app.services.source_frames inspect --tp1 4 --percent 70
+python -m unittest tests.test_source_retest -v
+```
+
+`--tp1`: 4, 5, 6. `--percent`: 60, 70. Use the full JSON for all
+settings, earlier/later and side breakdowns, pending decisions and runners:
+
+```powershell
+$r = Get-Content -Raw 'data\research\xauusd\source_retest\gold-r1b-01\report.json' | ConvertFrom-Json
+$r.results.V18_inside.profiles.'5_60' | ConvertTo-Json -Depth 8
+$r.results.V18_inside.all_settings | ConvertTo-Json -Depth 5
+$r.results.S01_D.profiles.'5_60' | ConvertTo-Json -Depth 8
+$r.results.S01_D.primary_by_group | ConvertTo-Json -Depth 8
+$r.results.PIN.resolutions
+$r.flags
+```
+
+JSON money values are **cents**. Example: `2_5_60` = two targets, TP1 at
+5 price units, close 60% there. `all_settings` uses only groups resolved
+at every setting; `profiles` uses the comparable pairs for each setting.
+
+Optional wider P1 regressions (the tick suite needs discovery for its
+sibling test helper):
+
+```powershell
+python -m unittest tests.test_public_gold tests.test_s05_channels tests.test_s01_extension tests.test_s01_evidence tests.test_s01_comparison tests.test_entry_coverage tests.test_entry_timing tests.test_trade_groups tests.test_strategy_shapes tests.test_s05_structure tests.test_s05_stops tests.test_playbook_screen tests.test_source_retest
+python -m unittest discover -s tests -p test_decision_episode_tick_outcomes.py
+python -m pip check
+```
+
+**Build reference only**, not another required step. On a machine with
+the exact approved local P1 archives and **no** R1 result,
+`python -m trading_app.services.source_retest run` builds the ignored
+`quotes-01` cache if absent, runs all settings and writes `gold-r1-01`
+once. Only after that, if R1b is absent, `python -m trading_app.services.source_frames run`
+builds the corrected study once. It requires the same R1 report and path
+hashes. Old controls only: `python -m trading_app.services.source_retest inspect`.
+Cache preparation alone: `python -m trading_app.decision_episodes.source_quotes`.
+An existing result means use inspect; missing or different hashes mean
+stop and check the input version. Do not delete, rename or replace data,
+point to P2, or use a new ID to bypass the guard.
+
+**Live server** · No commands. **Payment + email** · No commands.
+
 ## P1 entry research
 
 **Local PC** · [Evidence and proposed comparisons](p1_entry_research.md)

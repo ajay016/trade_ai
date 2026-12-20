@@ -26,6 +26,40 @@ Open `../TradeHum-Media/Preview.html` beside the repository to play the ten 1080
 
 **Payment + email** · Final isolated run passed 224 tests, including simulated NOWPayments verification, no early reservation, duplicate and stale delivery protection, a disconnected server, owner UI and 1,000 customers competing for ten places. Windows denied 55438. The existing test cluster recovered on temporary loopback port 45438 and was stopped after testing. Local SMTP authentication passed with zero messages sent. Real inbox delivery and the production fleet have not been tested in this change.
 
+## P1 R1 source retest
+
+**Local PC · 20 December 2026.** [Rules, exclusions, trade trace and
+58-row comparison](p1_source_retest.md#findings) · [commands](project_commands.md#p1-r1-source-retest)
+· [impact](project_file_map.md#p1-r1-source-retest) · [plan](xauusd_research_plan.md#p1-r1-source-retest).
+Read this before using any older P1 result. Rechecked audio, chart clocks
+and PDF rules. Source-specific tests on existing 64 quote days only.
+No training or sealed outcomes. R1 (11f93d0 design, 6e33044 implementation)
+reproduced 2,092 old group paths and 79 tagged S05 cases, then R1b
+(ab288ec) **replaced ten M5 definitions**, notably H4 candles, H4 → H1
+blocks and M15 sequences. Do not use the M5 V17 win figure for the H4
+video. Actual H4 V17: one fill, TP1 known but incomplete. Do not call
+the study an exact test of all discretionary conditions. Explicit rules
+and our assumptions are separated in the ledger.
+
+Ran both offline builds, verified reports and paths with inspect (also
+4/70), ran risk. Ignored data/research/xauusd/source_retest contains
+quotes-01, gold-r1-01 and gold-r1b-01. R1b report digest starts 13dac2bf;
+uses unchanged parent report f610fb8f and paths 26871d37. R1b paths
+contain only replacements, not all underlying rows. 2,436 cases, 2,255
+distinct decision/side keys. V18 H4 12 fills, ten complete: +458.24 /
++438.18 at 5/60, two unknown. Per risk worse than fixed; possible sign
+reversal. S01 D 48 matched two-leg +501.20 fixed vs +300.92 chart;
+49 chart cases complete across all settings, positive at 5 not 4/6.
+V05 still negative. No new approval. Next S05.3, not optimizing V18 or D.
+
+Verified 272 P1 tests including 33 source tests, plus 29 tick tests by
+discovery, pip check clean. One interim fixture run failed in temporary
+storage; isolated rerun and final ordinary rerun passed. No running
+services, credentials, accounts, settings, P2 files or runtime accessed
+by this study. No user rebuild needed.
+
+**Live server** · No deploy, restart or P2 reconciliation. **Payment + email** · No changes.
+
 ## 20 December 2026 · P1 research only · entry timing and avoiding traps
 
 **Local PC** · [Recommendation and evidence](p1_entry_research.md) ·
