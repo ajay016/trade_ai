@@ -38,3 +38,61 @@ a follow-up on known P1 development data, not S05.3 or a fresh test.
   the prior breakout lead separate for an independent S05.3 check.
 
 **Live server** · None. **Payment + email** · None.
+
+## Results · descriptive only
+
+Protocol `52335e1`, implementation `5d7b2a5`. [Commands](project_commands.md#p1-s052a-stops)
+and [code](project_file_map.md#p1-s052a-stops). Both arms used the
+original 40,117,559 quotes. The fixed replay matched **all 77** saved
+paths exactly. Two simultaneous sweep/touch decisions produce 79 rule
+cases. Of these, five touches were already invalid at the decision, three
+did not fill, 20 stayed unresolved and 51 settled with structural stops.
+Only 49 pairs settled on both sides. The dollar amounts below are simulated
+sums for those matched cases **within each rule**, not independent
+portfolio returns. No time exits, ML, other accounts or new holdout data.
+
+| Rule | Signals | Structural fills | TP1 / initial stop / unknown first | Paired | Fixed net | Structural net |
+|---|---:|---:|---:|---:|---:|---:|
+| Touch | 52 | 45 | 17 / 14 / 14 | 30 | +$58.50 | +$194.16 |
+| Immediate breakout | 14 | 13 | 11 / 1 / 1 | 10 | +$378.08 | +$274.58 |
+| Sweep | 9 | 9 | 2 / 5 / 2 | 6 | −$182.50 | −$274.10 |
+| Gap | 3 | 3 | 2 / 1 / 0 | 2 | +$19.20 | +$139.80 |
+| Block / gap plus context | 0 | 0 | — | 0 | — | — |
+| Retest | 1 | 1 | 1 / 0 / 0 | 1 | −$52.40 | +$69.90 |
+
+**Breakouts:** 11 structural TP1s = 4 TP2s, 5 entry-stop exits and 2
+unknown runners. Also 1 initial stop, 1 unknown first outcome and 1
+no fill. On May 7 at 14:25 UTC, the wider stop let a prior −$50.40
+case reach TP1, but conflicting quotes interrupted the runner. The
+old +$327.68 includes that loss on 11 settled groups. Exclude the
+unmatched loss for the paired control: +$378.08 on 10. On these same
+ten both policies reached TP1 nine times. On April 29 at 15:55 UTC
+the short at 4546.64 stopped at the wider invalidation level (4561.91
+trigger instead of 4551.64). Its net loss increased from $50.10 to
+$153.60. That accounts for the entire paired difference.
+
+**May 20 example:** SHORT 4463.31, old SL 4468.31, boundary
+4472.871666…, new SL 4472.89. Both booked +$29.86 after TP1 and
+entry protection. The corrected level was known at the M5 close, not
+computed from the later entry. Every filled breakout had a wider stop:
+median distance 9.61 versus 5.00, largest 50.74. At 0.10 lots the
+largest nominal loss at the stop before slippage was $507.40 versus $50.
+Mean matched return per dollar of nominal initial risk decreased from
+0.756R to 0.366R. These ratios are not an equal-risk sizing simulation.
+
+**Conclusion:** the mapped stops fix the placement problem but do not
+establish an improvement. The result depends heavily on one loss and
+coverage differs. No reason to automatically widen stops at unchanged
+volume. Keep S05.3 separate: validate the unchanged breakout signal
+against a trend-only control on disjoint permitted development dates.
+Before any execution decision, compare at a common risk budget with the
+volume grid, minimum leg sizes and infeasible trades respected.
+
+Verification: 251 targeted tests passed (12 new), dependencies clean.
+An initial source check stopped on a mistyped manifest digest; corrected
+the literal against the original file without changing that file.
+Re-read the new report, reconciled all pairs to the original fixed
+paths and checked outward stops, targets, lot sizes, TP1 timing and
+cash arithmetic. Block and gap-with-context have synthetic tests but
+zero real signals here. No full repository or live acceptance test.
+No new result for the 2016–25 candles, which do not give native tick order.

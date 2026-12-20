@@ -20,6 +20,34 @@
 - `web/operations/capacity.py`, `capacity_alerts.py` and `operations/account_ready_email.html` handle paid shortages and account access through the existing capacity and communications jobs. `portal/capacity.html` distinguishes waiting and access mail.
 - Tests changed in `accounts/test_customer_email_flow.py`, `billing/test_trial_requests.py`, `billing/test_nowpayments.py`, `operations/test_capacity_reservations.py` and `operations/test_notifications.py` under `web`. See [callers, screens and existing data](billing_change_impact.md#19-december--trial-and-subscription-emails-before-advertising) and [commands](project_commands.md#customer-emails-before-advertising).
 
+## P1 S05.2a stops
+
+[Rules, risk and evidence](p1_s05_stops.md) · [commands](project_commands.md#p1-s052a-stops).
+All paths below are relative to `src/trading_app/` unless noted.
+
+- `decision_episodes/s05_stops.py` owns the structural mapping. `anchor`
+  selects H1, retest, wick, gap or block; `level` rounds outwards;
+  `plans` preserves separate simultaneous tags; `compare` replays the
+  original and revised stops together; `summarize`, `stats` and `risk`
+  check matching entries, realized differences and nominal initial risk.
+- `simulator/trade_groups.py`: `Group` accepts an optional absolute initial
+  stop in ticks. `observe` rejects a breach during latency and `_open`
+  checks distance at fill without shifting the stop price. No changes
+  to protection, targets or P2. `decision_episodes/trade_group_labels.py`
+  and `decision_episodes/s05_replay.py` pass the opt-in callback through
+  their `replay` functions. The original fill-relative behavior is default.
+- `services/s05_stops.py` is the **one** new offline CLI and the only
+  opt-in consumer. `original` pins the S05.2 reference; `run` regenerates
+  entries and requires exact agreement on all original paths. `publish`
+  and `inspect` protect the new pairs and reconcile report hashes.
+- `tests/test_s05_stops.py`: 12 cases for both sides, tag collisions,
+  unavailable structure, stale ideas, pre-fill rejection, nominal risk,
+  changed outcomes, partial exits, protection and artifact integrity.
+  Also checked unchanged default behavior through existing P1 tests.
+- Impact: no customer or owner screens, jobs, migrations, live execution
+  callers, settings or payment/email changes. New ignored output only.
+  No changes to the saved S05.2 charts or earlier native evidence.
+
 ## P1 S05.2 structure
 
 [Locked design, video timing and evidence](p1_s05_structure.md) ·

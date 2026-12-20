@@ -10,6 +10,18 @@
 
 **Local PC** · Signup, pending trial and paid capacity notifications are implemented. **Live server** · Rollout and queue checks remain. **Payment + email** · Confirm receipt in controlled inboxes with a sandbox capacity rehearsal before promoting the service. [Test sequence](project_commands.md#customer-emails-before-advertising). Trading and research rules are unchanged.
 
+## 20 December · P1 S05.2a stop correction complete
+
+**Local PC** · [Absolute invalidation stops vs fixed five](p1_s05_stops.md).
+Same clocks, same TP1/TP2 and protection. All 77 fixed paths reproduced.
+Structural stops were wider on all 13 breakout fills. Ten matched
+settlements: 9 TP1 each, +$378.08 fixed vs +$274.58 structural. One
+larger stop loss, not evidence of superiority for either rule. No
+promotion or risk setting change. Keep S05.3 independent breakout check
+below separate; any execution comparison needs the same initial risk
+budget, rounding and no-trade handling when sizing is infeasible.
+**Live server** · No action. **Payment + email** · No action.
+
 ## 20 December · S05.2 complete · no waiting rule advances
 
 **Local PC** · [S05.2 protocol and findings](p1_s05_structure.md).

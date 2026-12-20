@@ -100,6 +100,55 @@ Use two inboxes you control. Rehearse the capacity shortage on an isolated stagi
 4. On staging, sign up with the second inbox and settle a sandbox package that cannot yet fit. Leave the account form unopened. Expect one waiting email. Find the subscriber in **Servers & waiting customers**. Follow the [Connection guide](https://tradehum.com/controllers/hosting/guide/) on that environment to bring sufficient new capacity online. Check the subscriber’s own reserved count. A partially available package must keep waiting.
 5. Confirm one access email arrives and opens Add account after sign-in. If details were submitted earlier, check **Account setup requests** and the separate connection result instead. On the owner capacity page see **Hosting requests** for mail status. Queued means processing is outstanding. Accepted by mail server means the provider accepted the handoff. Verify the inbox and spam folder before advertising. Never blindly retry an unconfirmed send.
 
+## P1 S05.2a stops
+
+**Local PC** · [Design and results](p1_s05_stops.md) ·
+[file map](project_file_map.md#p1-s052a-stops). Open `trade_ai` in VS Code,
+existing venv interpreter selected and activated. No MT5 login, service,
+configuration, extra dependencies or P2 action.
+
+```powershell
+python -m trading_app.services.s05_stops inspect
+```
+
+Read-only check of saved pairs and summary. Expect
+`DEVELOPMENT_COMPARISON_ONLY 77 original clocks, 79 rule cases`.
+Two decisions belong to more than one rule. TP1, SL and unknown are
+first events among all structural fills. USD columns use **only** pairs
+with both outcomes settled. Wider counts filled cases with more than
+5.00 stop distance. A dash means no comparable cash outcome.
+
+For the breakout detail including mean R (result divided by initial risk):
+
+```powershell
+$stops = Get-Content 'data\research\xauusd\s05_stops\gold-s05-2a-01\report.json' -Raw | ConvertFrom-Json
+$stops.by_rule.break_now | ConvertTo-Json -Depth 5
+```
+
+Optional tests: 12 new cases first. The next two commands include these
+12 in 251 total targeted tests. Small artificial chart counts are fixtures.
+
+```powershell
+python -m unittest tests.test_s05_stops -v
+python -m unittest tests.test_public_gold tests.test_s05_channels tests.test_s01_extension tests.test_s01_evidence tests.test_s01_comparison tests.test_entry_coverage tests.test_entry_timing tests.test_trade_groups tests.test_strategy_shapes tests.test_s05_structure tests.test_s05_stops
+python -m unittest discover -s tests -p test_decision_episode_chart.py
+python -m pip check
+```
+
+**Fresh output only, not a step to repeat on this PC.** Requires the
+original, exact S05.2 native archive as well as the bound development
+charts and quotes. No arbitrary ID. Decode is offline and takes minutes.
+
+```powershell
+python -m trading_app.services.s05_stops run
+```
+
+Existing output: use inspect. Changed source, clocks or fixed outcomes:
+stop; do not substitute a regenerated reference or bypass the hash check.
+Do not start an MT5 terminal or use P2 to repair missing inputs.
+
+**Live server** · No commands. **Payment + email** · None.
+
 ## P1 S05.2 structure
 
 **Local PC** · [Protocol, worked examples and results](p1_s05_structure.md)

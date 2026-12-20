@@ -1,5 +1,9 @@
 # P1 · S05.2 · what makes an entry, not just a level?
 
+Follow-up: [S05.2a compares strategy-specific stops with this frozen
+five-unit control](p1_s05_stops.md). The original figures below are
+unchanged; do not compare unmatched totals.
+
 ## Local PC · protocol fixed before measurement · 20 December 2026
 
 The original [channel screen](p1_s05_channels.md) is preserved. It tested

@@ -26,6 +26,30 @@ Open `../TradeHum-Media/Preview.html` beside the repository to play the ten 1080
 
 **Payment + email** · Final isolated run passed 224 tests, including simulated NOWPayments verification, no early reservation, duplicate and stale delivery protection, a disconnected server, owner UI and 1,000 customers competing for ten places. Windows denied 55438. The existing test cluster recovered on temporary loopback port 45438 and was stopped after testing. Local SMTP authentication passed with zero messages sent. Real inbox delivery and the production fleet have not been tested in this change.
 
+## 20 December 2026 · P1 S05.2a structural stop correction
+
+**Local PC** · [Rules and results](p1_s05_stops.md) · [commands](project_commands.md#p1-s052a-stops)
+· [code](project_file_map.md#p1-s052a-stops). Design `52335e1`, code
+`5d7b2a5`. New offline opt-in comparison. Stops fixed at the zone, wick,
+gap or block boundary rounded outwards plus one tick, not entry ±5.
+No silent widening. Keep original targets, volumes and TP1 protection.
+Preserve the prior fixed artifact. Reproduced all 77 controls across
+64 bound tick days and reconciled 79 tag cases (2 dual-tag times).
+Verified both reports, leg accounting, entry and risk checks. 251
+targeted tests passed; pip check clean. Not a full suite or live test.
+
+Breakout: 14 signals, 13 filled, 11 structural TP1s but 2 unknown
+runners, 1 original stop, 1 unknown first event and 1 no fill. Ten
+matched groups: +$378.08 fixed vs +$274.58 structural, 9 TP1s each.
+One loss explains the difference. All 13 stops wider, maximum nominal
+risk $507.40 vs $50 at unchanged volume. No structural-stop approval.
+No new chart forecast, training or protected outcomes. S05.3 independent
+breakout check still next if disjoint data exist; otherwise park and
+resume S06. Require equal-budget sizing checks before any later execution
+claim. P2, settings, accounts, .env and runtime not touched.
+
+**Live server** · No action. **Payment + email** · No changes.
+
 ## 20 December 2026 · P1 S05.2 structural entries and quote replay
 
 **Local PC** · [Results, definitions and examples](p1_s05_structure.md)
