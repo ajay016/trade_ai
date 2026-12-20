@@ -86,3 +86,34 @@ commission. Report price path outcomes, not the original books' sizing,
 early-exit, 3R or discretionary management rules. The owner replaced those
 with grouped exits. Prior blended chart clocks rerun on tick dates are
 controls, not reproductions of old chart-only scores. No external transfers.
+
+## R1b · chart-label correction before the second replay
+
+Reading the timeframe buttons on the example charts changes ten rows above.
+**The original M5 versions of these ten rows are controls only**, including
+V17 engulf. This correction follows the examples, not an optimization or a
+new blind test. Keep other R1 rows unchanged. Use the same quote archive,
+protection delay, exits and original cut. Never pool M5 and corrected samples.
+
+- V15–18: use completed broker H4 candles, not M5. Map support/resistance
+  from the preceding up to 32 H4s. V15/16 and V17 star break on the next
+  H4; V17 engulf needs a subsequent bearish H4 close below the pattern.
+  Exact pattern extremes. V18: arm both inside-bar edges, cancel on
+  opposite break, exact opposite mother extreme for SL. Keep prior movement
+  and relative volume as annotations, not invented entry filters.
+- V29: use an H4 opposite candle body and strong departure. H1 change of
+  character, H4 gap, or H4 prior equal-level raid. First H1 revisit after
+  confirmation, break of the completed revisit on the following H1. Stop
+  beyond the block except for the raid, which uses the sweep wick. Keep
+  literal overlap and the depicted gap-before-block sequence separate.
+  A mirrored side and replaying a crypto illustration on XAUUSD are
+  adaptations. One day for the H1 search is a study assumption.
+- V11 and V22: M15. V11 uses two descending/ascending confirmed pivot
+  pairs, a shift with room to an untouched swing, gap and first rejection.
+  V22 waits for a pullback after the second raid and strong local break.
+  Use six M15s for a return, not six M5s. Pivot/tolerance choices remain
+  interpretations. Stop just outside gap or second raid, respectively.
+- Also compare TP1 settings on the exact same fully settled chart cases
+  across all six paths. Keep the usual pairwise tables alongside them.
+  Neither a positive complete-case sum nor a favorable parameter choice
+  overcomes missing evidence.

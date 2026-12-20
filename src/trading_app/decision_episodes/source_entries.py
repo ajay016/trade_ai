@@ -538,7 +538,8 @@ def trigger(card, q):
         return None, "BID_MISMATCH"
     if wait is None:
         return start, "CLOSE"
-    end = start + (6 if wait == "return" else 1)*FIVE
+    # Pending break expiry is one bar on the source chart, not always M5.
+    end = start + card["context"].get("wait_ms", FIVE)
     i = q.reference(start)
     if i is None:
         return None, "NO_REFERENCE"

@@ -1,11 +1,15 @@
 """P1 R1 regression fixtures. Synthetic closed candles/quotes only."""
 
 from collections import Counter, defaultdict
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
 from trading_app.decision_episodes import source_entries as cards, source_retest as study
+from trading_app.decision_episodes import source_frames as frames
+from trading_app.decision_episodes.chart_features import Bar
+from trading_app.services import source_frames as corrected
 from trading_app.decision_episodes.tick_outcomes import QuoteWindow
 from trading_app.services import source_retest as cli
 from trading_app.simulator.trade_groups import Group, Plan, Rules
@@ -138,6 +142,120 @@ class SourceClocks(unittest.TestCase):
         self.assertEqual(logs["PIN"],{"SIGNAL":2,"SAME_CLOCK":1,"DAILY_CAP":1})
 
 
+class SourceFrames(unittest.TestCase):
+    def test_broker_h4_spans_utc_midnight_without_invented_hour(self):
+        start = datetime(2026,4,6,22,tzinfo=UTC)
+        one = timedelta(minutes=1)
+        rows = [Bar(start+i*one, start+(i+1)*one, 99, 110, 97, 105, .1, 4) for i in range(180)]
+        b, = frames.broker_h4(rows)
+        self.assertEqual((b["end"]-b["start"],b["volume"],b["close"]),(3*frames.HOUR,720,10500))
+        self.assertFalse(list(frames.broker_h4(rows[6:])))
+
+    def test_lost_h4_resets_sequence(self):
+        a = candle(at=frames.HOUR,width=frames.HOUR*3)
+        b = candle(at=9*frames.HOUR,width=frames.H4)
+        self.assertEqual(list(frames.sequences([a,b])),[[a],[b]])
+
+    def test_v18_first_side_only_mother_stops_and_not_five_minute_timeout(self):
+        mother = candle(h=10400,l=9600,at=T-frames.H4,width=frames.H4)
+        baby = candle(width=frames.H4)
+        bull, bear = frames.inside(mother,baby,0)
+        self.assertEqual((bull["stop"],bear["stop"]),(9600,10400))
+        tail = [(i,10000) for i in range(0,F+1,4000)] + [(F+1,10101),(F+1000,9800)]
+        q = quotes(tail)
+        q.coverage_end = T+frames.H4
+        self.assertEqual(cards.trigger(bull,q),(T+F+1,"BREAK"))
+        self.assertEqual(cards.trigger(bear,q),(None,"INVALIDATED"))
+        self.assertEqual(cards.trigger(dict(bull,context={}),q),(None,"EXPIRED"))
+
+    def test_v29_waits_for_h1_retest_then_break_not_touch(self):
+        block = candle(10050,10100,9800,9950,at=T-frames.HOUR,width=frames.H4)
+        b = candle(width=frames.HOUR)
+        for name,anchor in (("V29_change",9950), ("V29_raid",9700)):
+            retest = dict(b, low=9960)
+            item, = frames.hourly_revisit(name,LONG,[retest],b["start"],block,anchor)
+            self.assertEqual((item["known"],item["stop"],item["wait"]),(T,anchor-1,"break"))
+            self.assertEqual(item["context"]["wait_ms"],frames.HOUR)
+            self.assertFalse(list(frames.hourly_revisit(name,LONG,[retest],T,block,anchor)))
+        self.assertFalse(list(frames.hourly_revisit("V29_change",LONG,[b],b["start"],block,9950)))
+
+    def test_v29_gap_only_known_after_third_candle(self):
+        w = frames.H4
+        bars = [candle(at=T+(i-8)*w,width=w) for i in range(8)]
+        bars[-1].update(open=10000,close=9900)
+        push = candle(9900,10600,9900,10500,at=T,width=w)
+        third = candle(10500,10600,10400,10500,at=T+w,width=w)
+        hours = [candle(10200,10300,9950,10100,at=T+w+frames.HOUR,width=frames.HOUR)]
+        times = [T+w]
+        self.assertFalse(list(frames.blocks(bars+[push],8,hours,times)))
+        card, = frames.blocks(bars+[push,third],8,hours,times)
+        self.assertEqual((card["rule"],card["known"],card["stop"]),(frames.EXTRA,T+w+frames.HOUR,9899))
+
+    def test_v22_second_low_not_first_and_requires_strong_break(self):
+        w = frames.M15
+        rows = [candle(h=10500,at=T+(i-3)*w,width=w) for i in range(3)]
+        rows += [candle(10000,10200,9800,10000,at=T,width=w),
+                 candle(10000,10080,9850,9980,at=T+w,width=w),
+                 candle(9980,10050,9700,10000,at=T+2*w,width=w),
+                 candle(10000,10400,9980,10350,at=T+3*w,width=w)]
+        self.assertFalse(list(cards.second_raid(rows[:-1],3,{9900:2})))
+        signal, = cards.second_raid(rows,3,{9900:2})
+        self.assertEqual((signal["known"],signal["stop"],signal["context"]["near"]),
+                         (T+3*w,9699,10080))
+
+    def test_no_pooling_with_m5_and_common_complete_only(self):
+        row = run_one()
+        self.assertEqual(frames.common([row])["count"],0)
+        full = run_one(tail=[(250,10000),(500,11500)])
+        self.assertEqual(frames.common([full])["count"],1)
+        row["card"].update(rule="V18_inside",tags=["V18_inside"])
+        result = frames.merge([row,full],[],{"V18_inside":{"SIGNAL":1}}, {})
+        self.assertEqual(result["V18_inside"]["signals"],0)
+        self.assertEqual(result["V24_wick"]["signals"],1)
+        with self.assertRaises(ValueError):
+            frames.merge([], [full], {}, {})
+
+    def test_r1b_cannot_silently_lose_armed_card(self):
+        with self.assertRaises(ValueError):
+            corrected.report(({"meta":{"audits":{}}},[]),[],
+                             {"audits":{},"pending":{"V18_inside":1}})
+
+    def test_exposure_keeps_partial_exits_and_is_not_an_observed_total(self):
+        partial = run_one(tail=[(250,10000),(500,10500),(750,10600),(800,11000)])
+        view = frames.exposure([partial],"3_5")
+        self.assertEqual((view["settled"],view["unknown"],view["known_net"]),(0,1,None))
+        self.assertEqual(view["stress_total"],3000+2000-2)
+        self.assertEqual(frames.exposure([partial],"2_5")["known_net"],7000)
+
+    def test_no_later_prices_in_inside_context(self):
+        w = frames.H4
+        seq = [candle(at=T-i*w,width=w) for i in range(7,1,-1)]
+        seq[2]["low"] = 9600
+        mother = candle(h=10500,l=9500,at=T-w,width=w)
+        baby = candle(width=w)
+        item, _ = frames.inside(mother, baby, 300)
+        seq.extend([mother,baby])
+        snap = frames.inside_context(seq,item)
+        self.assertEqual(snap["support"],9600)
+        self.assertEqual(snap,frames.inside_context(seq+[candle(at=T+w,l=1000,width=w)],item))
+        with self.assertRaises(ValueError):
+            frames.inside_context(seq[:-1]+[dict(baby, high=10099)],item)
+
+    def test_r1b_publish_verify_and_reject_changed_files(self):
+        source = ({"meta":{"audits":{}, "verified":{}, "ticks":12}, "design":{},
+                   "sources":{}, "flags":{}},[run_one()])
+        with TemporaryDirectory() as tmp:
+            folder = Path(tmp)/"r1b"
+            report = corrected.publish(folder,source,[],{"audits":{},"pending":{}},corrected.codes())
+            self.assertEqual(corrected.inspect(folder,source),report)
+            with self.assertRaises(FileExistsError):
+                corrected.publish(folder,source,[],{},corrected.codes())
+            with (folder/"report.json").open("a") as f:
+                f.write(" ")
+            with self.assertRaises(ValueError):
+                corrected.inspect(folder,source)
+
+
 class SourceGroups(unittest.TestCase):
     def test_partial_then_both_runners_protected_both_sides(self):
         for side in (LONG, SHORT):
@@ -196,6 +314,15 @@ class SourceGroups(unittest.TestCase):
             study.summarize([row,row],{})
         row["card"]["stop"] += 1
         with self.assertRaises(ValueError):
+            study.check(row)
+
+    def test_matched_cash_requires_identical_fill_clocks_and_grid(self):
+        row = run_one()
+        row["chart"]["3_5"]["entry_ms"] += 1
+        with self.assertRaisesRegex(ValueError,"entry changed"):
+            study.check(row)
+        del row["chart"]["3_5"]
+        with self.assertRaisesRegex(ValueError,"target grid"):
             study.check(row)
 
     def test_exclusive_publication_and_reconciliation(self):

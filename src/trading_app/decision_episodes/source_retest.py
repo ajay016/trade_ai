@@ -206,18 +206,23 @@ def comparison(rows, tp=5, percent=60):
     return result
 
 
-def check(row):
+def check(row, rules=ALL):
     c = row["card"]
     at, side = s05_stops.key(c)
-    if (c["rule"] not in ALL or c["tags"][0] != c["rule"] or c["known"] > at
+    if (c["rule"] not in rules or c["tags"][0] != c["rule"] or c["known"] > at
             or c["anchor"]-cards.SIGN[side]*c["pad"] != c["stop"] or c["stop"] <= 0):
         raise ValueError("wrong stop or timing")
     invalid = c["wait"] is None and cards.SIGN[side]*(c["formation"][-1]["close"]-c["stop"]) <= 0
     if (row["chart"] is None) != invalid:
         raise ValueError("invalid decision classification")
+    # A pre-fill cancellation can remove a case, but neither the SL nor
+    # the TP grid is allowed to improve the fill of an observed pair.
+    entries = set()
     for arm in ("fixed", "chart"):
         if arm == "chart" and invalid:
             continue
+        if set(row[arm]) != set(PLANS):
+            raise ValueError("wrong target grid")
         for name, plan in PLANS.items():
             path = row[arm][name]
             legs = path["legs"]
@@ -227,6 +232,9 @@ def check(row):
             if not legs:
                 continue
             entry = legs[0]["entry"]
+            entries.add((path["entry_ms"],entry))
+            if len(entries) != 1:
+                raise ValueError("entry changed between comparisons")
             stop = c["stop"] if arm == "chart" else entry-cards.SIGN[side]*plan.stop
             for leg, weight, target in zip(legs, plan.lots_100, plan.targets, strict=True):
                 if (leg["entry"] != entry or leg["volume_100"] != weight or leg["original_sl"] != stop
@@ -238,19 +246,19 @@ def check(row):
                 raise ValueError("bad cash")
 
 
-def summarize(records, audits):
+def summarize(records, audits, rules=ALL):
     samples, seen = defaultdict(list), set()
     for row in records:
-        check(row)
+        check(row, rules)
         c = row["card"]
         for tag in c["tags"]:
             key = (tag, *s05_stops.key(c))
-            if key in seen or tag not in ALL:
+            if key in seen or tag not in rules:
                 raise ValueError("duplicate or unregistered decision")
             samples[tag].append(row)
             seen.add(key)
     totals = {}
-    for name in ALL:
+    for name in rules:
         rows = samples[name]
         split = entry_coverage.BOUNDARY
         groups = {"early": [x for x in rows if x["card"]["decision_ms"] < split],

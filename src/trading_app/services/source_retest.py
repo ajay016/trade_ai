@@ -144,12 +144,12 @@ def run(root):
     return publish(target, records, meta, code)
 
 
-def display(result, tp, percent):
+def display(result, tp, percent, *, rules=study.ALL, folder=OUTPUT):
     print(result["decision"], result["meta"]["verified"], "TP1", tp, "share", percent)
     print("Rule signals fills TP1 SL unknown settled2 matched2 fixed2 chart2 joint chart2 chart3")
     def usd(v):
         return "-" if v is None else f"{v/100:+.2f}"
-    for name in study.ALL:
+    for name in rules:
         row = result["results"][name]
         p = row["profiles"][f"{tp}_{percent}"]
         two, joint = p["2"], p["joint"]
@@ -159,7 +159,7 @@ def display(result, tp, percent):
               a["settled"], two["pairs"], usd(two["fixed"]["matched"]), usd(a["matched"]),
               joint["count"], usd(joint["2"]), usd(joint["3"]))
     print("Simulated USD on matched cases only, not a portfolio. Dash = unavailable.")
-    print(OUTPUT/"report.json")
+    print(folder/"report.json")
 
 
 def main():
