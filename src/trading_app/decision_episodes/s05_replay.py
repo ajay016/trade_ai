@@ -54,7 +54,7 @@ def candidates(rows, m5):
                    formation=[dict(start=(at-5)*60000, end=at*60000, **candle)])
 
 
-def replay(seeds, blocks, rules, windows):
+def replay(seeds, blocks, rules, windows, *, initial_stop_for=None):
     """Every seed gets a record. A failed candle match is not a losing group."""
     records = []
     ready = []
@@ -79,7 +79,8 @@ def replay(seeds, blocks, rules, windows):
             yield start, quotes
 
     if ready:
-        for seed, _, result in groups.replay(ready, checked(), rules, PROFILE, inert_ties=True):
+        for seed, _, result in groups.replay(ready, checked(), rules, PROFILE, inert_ties=True,
+                                             initial_stop_for=initial_stop_for):
             if not matches[(seed["decision_ms"], seed["side"])]:
                 records.append(dict(seed=seed, status="UNMATCHED"))
             else:

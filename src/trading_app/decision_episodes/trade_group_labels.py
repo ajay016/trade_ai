@@ -87,7 +87,7 @@ def _tie_quotes(q, i, j):
     return quotes
 
 
-def replay(seeds, blocks, rules, plans=PLANS, *, inert_ties=False):
+def replay(seeds, blocks, rules, plans=PLANS, *, inert_ties=False, initial_stop_for=None):
     """Keep open groups across contiguous chunks; never impose a holding horizon."""
     waiting = iter(seeds)
     seed = next(waiting, None)
@@ -109,8 +109,11 @@ def replay(seeds, blocks, rules, plans=PLANS, *, inert_ties=False):
                 raise ValueError("candidate outside covered tick ranges")
             index = int(np.searchsorted(q.t, at))
             ref = previous if not index else int(q.t[index-1]) if valid[index-1] else None
+            # Only explicitly opted-in studies override the plan's fill-relative stop.
+            stop = initial_stop_for(seed) if initial_stop_for is not None else None
             for name, plan in plans.items():
-                work.append((seed, name, Group(at, seed["side"], plan, rules, reference_ms=ref)))
+                group = Group(at, seed["side"], plan, rules, reference_ms=ref, initial_stop=stop)
+                work.append((seed, name, group))
             seed = next(waiting, None)
 
         for candidate, name, group in work:

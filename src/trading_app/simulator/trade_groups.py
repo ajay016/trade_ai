@@ -63,9 +63,13 @@ class Leg:
 class Group:
     """Feed ordered quotes until settled or evidence runs out. Never time-close a leg."""
 
-    def __init__(self, decision_ms, side, plan, rules=Rules(), *, reference_ms):
+    def __init__(self, decision_ms, side, plan, rules=Rules(), *, reference_ms, initial_stop=None):
         if side not in ("LONG", "SHORT"):
             raise ValueError("unsupported direction")
+        if initial_stop is not None and (type(initial_stop) is not int or initial_stop <= 0):
+            raise ValueError("absolute stop must be a positive integer price in ticks")
+        # An absolute level belongs to the chart at decision time, not to the later fill.
+        self.initial_stop = initial_stop
         self.sign = 1 if side == "LONG" else -1
         self.side, self.plan, self.rules = side, plan, rules
         self.decision, self.last = decision_ms, reference_ms
@@ -84,8 +88,11 @@ class Group:
     def _open(self, at, bid, ask):
         s, r = self.sign, self.rules
         entry = (ask if s == 1 else bid) + s * r.slip
-        stop = entry - s * self.plan.stop
+        stop = self.initial_stop if self.initial_stop is not None else entry - s * self.plan.stop
         quote = bid if s == 1 else ask
+        if self.initial_stop is not None and s * (quote-stop) <= max(r.stops, r.freeze):
+            self.interrupt("STRUCTURAL_DISTANCE_REJECTED", at)
+            return
         targets = [entry + s * distance for distance in self.plan.targets]
         if (min(entry, stop, *targets) <= 0 or s * (quote - stop) <= r.stops
                 or any(s * (p - quote) <= r.stops for p in targets)):
@@ -161,6 +168,12 @@ class Group:
             return
         self.last = at
         if not self.legs:
+            # A breach during simulated latency invalidates the pending idea, even
+            # if the market recovers by the time the first fill is possible.
+            quote = bid if self.sign == 1 else ask
+            if self.initial_stop is not None and self.sign * (quote-self.initial_stop) <= 0:
+                self.interrupt("INVALIDATED_BEFORE_FILL", at)
+                return
             if at < self.decision + ENTRY_WAIT_MS:
                 return
             if at > self.decision + MAX_GAP_MS:
