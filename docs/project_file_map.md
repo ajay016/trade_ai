@@ -20,6 +20,33 @@
 - `web/operations/capacity.py`, `capacity_alerts.py` and `operations/account_ready_email.html` handle paid shortages and account access through the existing capacity and communications jobs. `portal/capacity.html` distinguishes waiting and access mail.
 - Tests changed in `accounts/test_customer_email_flow.py`, `billing/test_trial_requests.py`, `billing/test_nowpayments.py`, `operations/test_capacity_reservations.py` and `operations/test_notifications.py` under `web`. See [callers, screens and existing data](billing_change_impact.md#19-december--trial-and-subscription-emails-before-advertising) and [commands](project_commands.md#customer-emails-before-advertising).
 
+## P1 S05.3 breakout versus trend
+
+**Local PC** · [Study](p1_s05_trend.md) · [commands](project_commands.md#p1-s053-breakout-versus-trend).
+One new opt-in CLI. No UI, customer/owner screens, background jobs,
+migrations, trading code, deployments or settings. Local ignored archive
+and results only. No changes to prior IDs or saved experiments.
+
+- `decision_episodes/public_gold.py` (under src/trading_app): `fetch`,
+  `catalog`, `read_month`, `months` separate the early pinned snapshot;
+  default 2016–25 unchanged. `s05_structure.horizontal` adds an opt-in
+  trend comparison using the original pre-bar H1 states and break test,
+  without looking for a future retest.
+- `decision_episodes/s05_trend.py` owns eligibility and scoring.
+  `setup`, `bind`, `compatible`, `clocks` match earlier trends;
+  `path`, `score` resolve ±V; `representatives` removes connected
+  overlaps across arms; `describe`, `bounds`, `verdict`, `evaluate`
+  measure balance, missingness, paired advantage and uncertainty.
+- `services/s05_trend.py`: `datasets`, `verify_setups`, `run` check
+  data, freeze matches then publish once. `report`, `inspect`, `display`
+  verify identities and evidence and print the decision.
+- `tests/test_s05_trend.py`: 13 synthetic tests, including mirrored
+  breaks, no future retest dependency, DST, matching, gaps, overlapping
+  paths, resampling, tamper and overwrite guards. Real archive verified
+  against the S05.2 detector separately.
+
+**Live server** · None. **Payment + email** · None.
+
 ## P1 R1c swing retest
 
 **Local PC · 21 December 2026.** [Ledger](p1_sweep_retest.md) ·

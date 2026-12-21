@@ -1,5 +1,9 @@
 # P1 · Which gold entries are worth taking?
 
+21 December update: [S05.3 measured and parked](p1_s05_trend.md#results).
+The proposal below is retained for comparison. Next is S06, then S07a.
+Do not count the controls or the SELL subgroup as approved challengers.
+
 20 December 2026 · **Research and recommendations only.** No new market data,
 experiment, model, order or change to a frozen rule. This is a proposal,
 not the protocol that authorizes scoring. [Plan](xauusd_research_plan.md) ·
