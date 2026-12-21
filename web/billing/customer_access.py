@@ -33,8 +33,8 @@ def set_membership(actor, kind, email, *, add, customer_id=None):
     if add:
         tester = None
         if kind == CustomerAccessGrant.SANDBOX:
-            registered = get_user_model().objects.select_for_update().filter(
-                email__iexact=email, is_active=True, is_superuser=False, signup_pending=False)
+            registered = get_user_model().objects.select_for_update(of=("self",)).filter(
+                email__iexact=email, is_active=True, is_superuser=False, team_membership__isnull=True, signup_pending=False)
             if customer_id is not None:
                 registered = registered.filter(pk=customer_id)
             tester = registered.first()

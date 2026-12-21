@@ -1,0 +1,16 @@
+{% extends "team/base.html" %}
+{% block body %}
+{% if key %}{% url 'team:feature' key as back %}{% elif member %}{% url 'team:permissions' member.pk as back %}{% else %}{% url 'team:directory' as back %}{% endif %}
+<div class="tm-narrow">
+<a class="tm-back" href="{{ back }}">← Back</a>
+<section class="tm-card"><span class="tm-kicker">{% if request.team %}Review action{% else %}Team management{% endif %}</span>
+<h1>{{ title }}</h1>
+{% if member %}<strong>{{ member.user.workspace_name }} · {{ member.user.email }}</strong>{% endif %}
+<p>{{ description }}</p>
+{% if summary %}<dl>{% for label,value in summary %}<div><dt>{{ label }}</dt><dd>{{ value|default_if_none:"—" }}</dd></div>{% endfor %}</dl>{% endif %}
+<form class="tm-form" method="post">{% csrf_token %}
+{% if ticket %}<input type="hidden" name="ticket" value="{{ ticket }}">{% endif %}
+{% if member %}<input type="hidden" name="revision" value="{{ member.revision }}">{% endif %}
+{{ form.as_div }}
+<div class="tm-actions"><button type="submit" class="tm-btn primary">{{ submit }}</button><a class="tm-btn" href="{{ back }}">Cancel</a></div>
+</form></section></div>{% endblock %}

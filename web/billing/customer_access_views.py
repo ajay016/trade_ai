@@ -17,7 +17,7 @@ from .portal import access, response
 
 
 def registered_customers():
-    return get_user_model().objects.filter(is_active=True, is_superuser=False).exclude(email='')
+    return get_user_model().objects.filter(is_active=True, is_superuser=False, team_membership__isnull=True).exclude(email='')
 
 
 @never_cache

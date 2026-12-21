@@ -1,0 +1,35 @@
+{% extends "team/base.html" %}
+{% block body %}
+{% include 'team/member.html' %}
+<form method="post" data-editor>
+{% csrf_token %}<input type="hidden" name="revision" value="{{ member.revision }}">
+<div class="tm-layout">
+<aside><div class="tm-card tm-index">
+<span class="tm-kicker">Access by feature</span>
+<input type="search" data-find aria-label="Filter permissions" placeholder="Find a permission">
+<nav aria-label="Feature groups">{% for name in groups %}<a href="#{{ name|slugify }}"{% if forloop.first %} aria-current="location"{% endif %}>{{ name }}</a>{% endfor %}</nav>
+<p>Only the primary owner can manage team access, keys and pairing credentials.</p>
+</div></aside>
+<div class="tm-sections">
+{% if member.suspended_at %}<div class="tm-feedback warning">This login is suspended. Changes take effect when you restore access.</div>{% endif %}
+{% for name, group in groups.items %}
+<section class="tm-card tm-group" id="{{ name|slugify }}"><div class="tm-head"><h2>{{ name }}</h2><small data-count></small></div>
+{% for key,rule,level in group %}
+<div class="tm-row" data-permission="{{ key }}" data-original="{{ level }}"{% if rule.sensitive %} data-sensitive{% endif %}>
+<div><strong id="name-{{ key }}">{{ rule.label }}</strong>{% if rule.sensitive %}<span class="tm-sensitive">Sensitive</span>{% endif %}<p>{{ rule.description }}</p></div>
+<div class="tm-switch" role="radiogroup" aria-labelledby="name-{{ key }}">
+<label><input type="radio" value="none" name="level-{{ key }}" {% if level == "none" %}checked{% endif %}><span>No access</span></label>
+<label><input type="radio" value="read" name="level-{{ key }}" {% if level == "read" %}checked{% endif %}><span>Read only</span></label>
+{% if rule.actions %}<label><input type="radio" value="write" name="level-{{ key }}" {% if level == "write" %}checked{% endif %}><span>Read &amp; write</span></label>{% endif %}
+</div></div>{% endfor %}
+</section>{% endfor %}
+<div data-empty hidden class="tm-card">No permissions match your search.</div>
+<noscript><label><input type="checkbox" name="confirm_sensitive" value="yes"> I confirm any new sensitive write permissions.</label></noscript>
+</div></div>
+<div class="tm-save" role="region" aria-label="Save permissions">
+<div><strong data-changes aria-live="polite">Permissions</strong><small>Saved changes apply on the next request, even in an open session.</small>
+<label class="tm-risk" hidden><input name="confirm_sensitive" value="yes" type="checkbox"> <span data-risk-text></span></label></div>
+<div class="tm-actions"><button type="reset" class="tm-btn">Discard</button><button type="submit" class="tm-btn primary">Save changes</button></div>
+</div>
+</form>
+{% endblock %}

@@ -1,0 +1,10 @@
+<a class="tm-back" href="{% url 'team:directory' %}">← Team management</a>
+<header class="tm-head">
+<div class="tm-person"><span>{{ member.user.workspace_name|first|upper }}</span><div><h1>{{ member.user.workspace_name }}</h1><p>{{ member.user.email }} · <span class="tm-badge {{ member.state }}">{{ member.state }}</span></p></div></div>
+<div class="tm-actions">
+{% if member.suspended_at %}<a class="tm-btn" href="{% url 'team:manage' member.pk 'resume' %}">Restore access</a>
+{% else %}{% if not member.accepted_at %}<a class="tm-btn" href="{% url 'team:manage' member.pk 'resend' %}">Resend invitation</a>{% endif %}<a class="tm-btn danger" href="{% url 'team:manage' member.pk 'suspend' %}">Suspend access</a>{% endif %}
+</div>
+</header>
+{% if member.invite_warning %}<p class="tm-feedback warning">{{ member.invite_warning }}. Resend the invitation to issue a new code.</p>{% endif %}
+<nav class="tm-tabs" aria-label="Administrator details"><a {% if groups %}aria-current="page"{% endif %} href="{% url 'team:permissions' member.pk %}">Permissions</a><a {% if not groups %}aria-current="page"{% endif %} href="{% url 'team:history' member.pk %}">Activity history</a></nav>

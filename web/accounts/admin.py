@@ -16,6 +16,10 @@ class NamedDateTime(AdminSplitDateTime):
 
 @admin.register(User)
 class PlatformUserAdmin(UserAdmin):
+    def get_queryset(self, request):
+        # Team status and login access are managed only through the owner workflow.
+        return super().get_queryset(request).exclude(team_membership__isnull=False)
+
     add_form = PlatformUserCreationForm
     form = PlatformUserChangeForm
     add_fieldsets = ((None, {'classes': ('wide',), 'fields': ('username','email','usable_password','password1','password2')}),)

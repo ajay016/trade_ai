@@ -14808,3 +14808,9 @@ WEB_NOWPAYMENTS_IPN_SECRET='PRIVATE_PRODUCTION_IPN_SECRET'
 ```
 
 4. After owner approval, change only the enable flag to 1 and restart TradeHum services that read this file. Verify that the payment selector offers only the intended methods. A price below the provider's current minimum will be rejected before invoice creation. Keep the normal public price unchanged while arranging a private test. Check the final receipt, access and duplicate callback handling separately. Never treat a return URL as proof of payment.
+
+## Delegated administrators · Team management
+
+Use **Workspace settings → [Team management](https://tradehum.com/workspace/team/)** after release. The [operator guide](team_management.md) covers login, invitation delivery, access editing, suspension and restoration. It includes exact PowerShell verification and `python web/manage.py team_access` equivalents for list, invite, resend, features, show, set, suspend, resume and history. Existing deployments need the team migration, static collection and web service restart before use.
+
+The [local verification section](team_management.md#local-verification) includes the isolated cluster start and stop commands and an ephemeral test key for existing worker enrollment fixtures. Run the browser inventory separately from other tests using the same retained test database.

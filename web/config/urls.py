@@ -13,6 +13,7 @@ from billing import website_policies
 from billing import operations_views as billing_operations
 
 urlpatterns = [
+    path('workspace/team/', include('team.urls')),
     path('billing/customer-access/', customer_access_views.manage, name='manage-customer-access'),
     path('billing/customer-access/<str:kind>/customers/', customer_access_views.customer_options, name='access-customer-options'),
     path('billing/free-account/', customer_access_views.free_selection, name='choose-free-account'),

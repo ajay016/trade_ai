@@ -27,7 +27,7 @@
               {% if item.active %}<small aria-hidden="true">Current</small>{% endif %}
             </a>
           {% endfor %}
-          {% if forloop.last %}
+          {% if forloop.last and not panel_team %}
             <a href="/billing/#invoices"><svg class="desk-icon" aria-hidden="true"><use href="#desk-subscription"></use></svg><span>Invoice history</span></a>
             {% if panel_owner %}
               <a href="/billing/offers/"><svg class="desk-icon" aria-hidden="true"><use href="#desk-offers"></use></svg><span>Package catalogue</span></a>

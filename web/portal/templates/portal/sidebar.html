@@ -1,7 +1,7 @@
 {% load static %}{% include 'portal/icons.html' %}
 <aside class="sidebar" id="panel-navigation">
   <a class="brand" href="/overview/"><img src="{% static 'portal/public/tradehum-logo.svg' %}" alt="TradeHum" width="142" height="34"></a>
-  <p class="nav-label">{% if panel_owner %}OWNER WORKSPACE{% else %}YOUR WORKSPACE{% endif %}</p>
+  <p class="nav-label">{% if panel_team %}TEAM WORKSPACE{% elif panel_owner %}OWNER WORKSPACE{% else %}YOUR WORKSPACE{% endif %}</p>
   <nav aria-label="Workspace" class="side-nav">
     {% regroup panel_nav by group as groups %}
     {% for group in groups %}
@@ -19,6 +19,6 @@
       {% if group.grouper %}</div></details>{% endif %}
     {% endfor %}
   </nav>
-  <div class="sidebar-foot"><span class="avatar">{{ request.user.workspace_name|first|upper }}</span><div><strong>{{ request.user.workspace_name }}</strong><small>{% if panel_owner %}Owner{% else %}Customer{% endif %}</small></div></div>
+  <div class="sidebar-foot"><span class="avatar">{{ request.user.workspace_name|first|upper }}</span><div><strong>{{ request.user.workspace_name }}</strong><small>{% if panel_team %}Team administrator{% elif panel_owner %}Owner{% else %}Customer{% endif %}</small></div></div>
 </aside>
 {% if panel_owner %}<script defer src="{% static 'portal/queue_badges.js' %}" data-counts-url="{% url 'owner-queue-counts' %}"></script>{% endif %}

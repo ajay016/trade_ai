@@ -9475,3 +9475,9 @@ Deployment-only update: native systemd service names and the [Linux service cont
 Local PC work covers screening real accounts before saving credentials, terminal inventory, and owner alert delivery. These changes add no market data or trading decisions. Phase 3 still requires physical PC2 cleanup and re-enrollment and an independent eligible Exness client. Live server migration and external payment and mail acceptance remain open. No backtest or execution approval follows from these checks.
 
 FIX-1.4 retains the separate Limit column and displays used/limit above the usage bar. Phase 3 capacity acceptance still depends on the Available and Cleanup columns.
+
+## P2 team management · independent of P1
+
+The [team workspace](team_management.md) is a P2 web change on an isolated worktree. No research dataset, split, strategy, label, evaluation, order logic or P1 source file changed. Continue P1 on its existing branch.
+
+Local P2 verification uses a dedicated PostgreSQL cluster, browser profiles and test data in the team worktree. See the team management entry in [the handoff](current_project_handoff.md) for the results. Live acceptance is outstanding and independent of any research work.

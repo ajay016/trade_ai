@@ -28,7 +28,7 @@ def send(request, customer_id):
     except ValidationError as exc:
         result = {'sent':False, 'detail':exc.messages[0]}
         status = 400
-    user = with_verification(User.objects.all()).get(public_id=customer_id)
+    user = with_verification(User.objects.filter(team_membership__isnull=True)).get(public_id=customer_id)
     customer = {'id':str(user.public_id), 'verification':summary(user)}
     if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
         return JsonResponse({**result, 'html':render_to_string('portal/customer_verification.html', {'customer':customer}, request=request)},status=status)

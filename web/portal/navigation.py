@@ -57,6 +57,7 @@ OWNER_GROUPS = (
         ('profile', 'Email connection check', 'email-check'),
     )),
     ('Workspace settings', (
+        ('users', 'Team management', 'team:directory'),
         ('policies', 'Website pages', 'manage-policies'),
         ('profile', 'Sign-in security', 'profile-security'),
     )),
@@ -118,6 +119,9 @@ def queue_counts(request):
 def panel_navigation(request):
     if not request.user.is_authenticated:
         return {}
+    if getattr(request, 'team', None):
+        from team.views import navigation
+        return navigation(request)
     owner = request.user.is_superuser
     section = request.path.strip('/').split('/')[0]
     if request.path == reverse('manage-customer-access'):
@@ -127,6 +131,11 @@ def panel_navigation(request):
     from billing.presentation import billing_summary
     from operations.models import PlatformControl
     items = destinations(owner, request.path)
+    if owner:
+        from team.services import primary
+        # This flag only trims the menu. The owner actions recheck authority.
+        if getattr(request.user, '_earlier_owner', None) is not False and not primary(request.user):
+            items = [item for item in items if item['url'] != reverse('team:directory')]
     counts = owner_counts() if owner else {}
     if owner:
         queues = {reverse('trial-queue'): ('trials', 'pending trial requests'),

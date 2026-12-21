@@ -1,0 +1,9 @@
+{% extends "team/base.html" %}{% load presentation %}
+{% block body %}{% include "team/member.html" %}
+<section class="tm-card">
+<h2>Activity history <span class="tm-badge">{{ paging.count }}</span></h2>
+{% include 'team/filters.html' with placeholder='Action, feature or email' %}
+{% for row in rows %}<article class="tm-log"><div><small>{% row_number paging forloop.counter0 %} · {{ row.at|date:"d M Y · H:i:s" }} UTC</small><strong>{{ row.action }}</strong><p>{{ row.actor.email }}{% if row.feature %} · {{ row.feature }}{% endif %}</p>{% if row.target %}<small>Record {{ row.target }}</small>{% endif %}</div>
+{% if row.changes %}<div>{% for field,change in row.changes.items %}<p>{{ field }} &nbsp; <span class="tm-badge">{{ change.0 }}</span> → <span class="tm-badge">{{ change.1 }}</span></p>{% endfor %}</div>{% endif %}</article>
+{% empty %}<div class="tm-empty">No events found.</div>{% endfor %}
+{% include 'portal/pagination.html' %}</section>{% endblock %}

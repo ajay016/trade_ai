@@ -39,8 +39,9 @@ def authenticated(view):
 
 
 def user_data(user):
+    role = "root" if user.is_superuser else "team" if hasattr(user, "team_membership") else "customer"
     return {"id": str(user.public_id), "username": user.username,
-            "role": "root" if user.is_superuser else "customer", "timezone": user.timezone}
+            "role": role, "timezone": user.timezone}
 
 
 def account_data(obj):
@@ -99,7 +100,7 @@ def sign_in(request):
                 return JsonResponse({"error": "login_rate_limited"}, status=429)
             buckets.append(bucket)
         user = authenticate(request, email=email, password=password)
-        if user and settings.REQUIRE_ROOT_MFA:
+        if user and (settings.REQUIRE_ROOT_MFA or hasattr(user, 'team_membership')):
             try:
                 mfa_version = verify_root_code(user, body.get("otp", ""))
             except ImproperlyConfigured:

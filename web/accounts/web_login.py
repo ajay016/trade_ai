@@ -41,7 +41,7 @@ def begin(request, email, password, *, owner_only=False):
 def begin_authenticated(request, user, *, owner_only=False):
     """Start sign-in after the password or same-browser signup proof was checked."""
     from uuid import uuid4
-    if settings.REQUIRE_ROOT_MFA:
+    if settings.REQUIRE_ROOT_MFA or hasattr(user, 'team_membership'):
         # Rotate before creating an unauthenticated challenge. No password or
         # authenticator secret is stored; password changes invalidate the hash.
         request.session.cycle_key()

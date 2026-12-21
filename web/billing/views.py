@@ -123,7 +123,7 @@ def root_customers(request):
     if not request.user.is_superuser:
         return JsonResponse({"error":"root_required"},status=403)
     from django.db.models import Count
-    query=get_user_model().objects.filter(is_superuser=False).select_related('subscription__package').annotate(account_count=Count('tradingaccount'))
+    query=get_user_model().objects.filter(is_superuser=False, team_membership__isnull=True).select_related('subscription__package').annotate(account_count=Count('tradingaccount'))
     from accounts.verification import with_verification, summary
     query=with_verification(query)
     paging=None;headers={}
@@ -162,7 +162,7 @@ def root_trial(request):
         return JsonResponse({"error":"root_required"},status=403)
     try:
         body=json.loads(request.body)
-        owner=get_user_model().objects.get(public_id=body["owner"])
+        owner=get_user_model().objects.get(public_id=body["owner"], team_membership__isnull=True)
         package=PackageVersion.objects.get(pk=body["package"])
         days=body.get("days")
         if days is not None and (type(days) is not int or not 1<=days<=366):

@@ -13,6 +13,17 @@ def pending_verification(email, password):
 
 
 class EmailBackend(ModelBackend):
+    def get_user(self, user_id):
+        # Include the two navigation flags in the normal session lookup. Do
+        # not fetch grants or private invitation data on customer requests.
+        from django.db.models import Exists, OuterRef
+        from team.models import Membership
+        user = User.objects.annotate(
+            _team_login=Exists(Membership.objects.filter(user_id=OuterRef("pk"))),
+            _earlier_owner=Exists(User.objects.filter(is_superuser=True, pk__lt=OuterRef("pk"))),
+        ).filter(pk=user_id).first()
+        return user if user and self.user_can_authenticate(user) else None
+
     """Email-only public authentication; existing IDs/password hashes stay intact."""
     def authenticate(self,request,email=None,password=None,**kwargs):
         if not isinstance(email,str) or password is None:return None

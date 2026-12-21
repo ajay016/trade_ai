@@ -50,13 +50,14 @@ SECURE_PROXY_SSL_HEADER = ("tradehum.ngrok_proto", "https")
 INSTALLED_APPS = [
     "config.apps.RootAdminConfig", "django.contrib.auth", "django.contrib.contenttypes",
     "django.contrib.sessions", "django.contrib.messages", "django.contrib.staticfiles",
-    "accounts", "trading", "billing", "reporting", "operations", "portal", "worker_gateway",
+    "accounts", "trading", "billing", "reporting", "operations", "portal", "worker_gateway", "team",
 ]
 MIDDLEWARE = [
     "config.local_tunnel.LocalTunnelMiddleware",
     "django.middleware.security.SecurityMiddleware", "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware", "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware", "django.contrib.messages.middleware.MessageMiddleware",
+    "team.access.TeamBoundary",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 ROOT_URLCONF = "config.urls"
