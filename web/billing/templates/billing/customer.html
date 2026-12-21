@@ -10,6 +10,9 @@
 {% if free_accounts %}<section class="panel billing-compact"><h2>Your free trading account</h2><form class="billing-form" method="post" action="{% url 'choose-free-account' %}">{% csrf_token %}
 <label>Trading account<select required name="account">{% for acct in free_accounts %}<option value="{{ acct.pk }}" {% if acct.pk == free_selected %}selected{% endif %}>{{ acct.label }} · {{ acct.masked_login }}</option>{% endfor %}</select></label><button class="primary" type="submit">Use this account</button>
 </form></section>{% endif %}
+{% if request.team %}<section class="panel billing-compact"><h2>Team account included</h2>
+<p>Your active team role covers one real Exness account linked to TradeHum. A paid package covers additional accounts.</p>
+<a href="/accounts/">My trading accounts →</a></section>{% endif %}
 <div class="billing-overview">
   {% include 'billing/payment_watch.html' with watched=billing_summary.watch_invoice status=billing_summary.watch_status %}
   {% if sub %}{% include 'billing/customer_identity.html' %}{% endif %}

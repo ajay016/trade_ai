@@ -181,7 +181,7 @@ def activation(request,invoice_id):
             results=activate_selected(request.user,invoice.pk,request.POST.getlist('accounts'))
         except ValidationError as exc:error='; '.join(exc.messages)
     from trading.models import TradingAccount
-    accounts=list(TradingAccount.objects.filter(owner=invoice.subscription.owner).order_by('label','pk')[:26])
+    accounts=list(TradingAccount.objects.filter(owner=invoice.subscription.owner,team_included=False).order_by('label','pk')[:26])
     return response(request,'billing/activation.html',{'title':'Activate paid customer accounts','invoice':invoice,
         'accounts':accounts[:25],'search_accounts':len(accounts)>25,'error':error,'results':results},
         'Account activation results are shown below.' if results else '',400 if error else 200)

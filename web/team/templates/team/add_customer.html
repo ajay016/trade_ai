@@ -1,0 +1,22 @@
+{% extends 'team/base.html' %}
+{% block body %}
+<div class="tm-narrow">
+<a class="tm-back" href="{% url 'team:directory' %}">← Team management</a>
+<section class="tm-card">
+<span class="tm-kicker">Existing login</span>
+<h1>Add existing customer</h1>
+<p>Select a verified customer. They’ll use their current email and password and an authenticator app at their next sign-in.</p>
+{% if error %}<p class="tm-feedback error" role="alert">{{ error }}</p>{% endif %}
+<form method="post" class="tm-form tm-picker">{% csrf_token %}
+<div>
+<label for="customer-team">Registered customer</label>
+<select id="customer-team" name="customer_id" aria-label="Registered customer" data-placeholder="Search by name or email" data-options-url="{% url 'team:customers' %}" required><option value=""></option></select>
+</div>
+<div class="tm-benefit">
+<strong>One free real Exness account alongside any paid slots</strong>
+<p>The account must be linked to TradeHum through Exness. Existing paid accounts and invoices stay unchanged. If they already have a free account, it counts toward this allowance.</p>
+</div>
+<label><input type="checkbox" name="confirm" value="yes" required> I confirm this customer should join the team.</label>
+<div class="tm-actions"><button type="submit" class="tm-btn primary">Add to team</button><a class="tm-btn" href="{% url 'team:directory' %}">Cancel</a></div>
+</form></section></div>
+{% endblock %}

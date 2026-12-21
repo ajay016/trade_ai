@@ -83,6 +83,31 @@ class Invitation(forms.Form):
     email = forms.EmailField(max_length=254, label="Administrator email")
 
 
+@restricted
+@require_GET
+def customer_options(request):
+    from billing.customer_access_views import picker_results
+    from django.db.models.functions import Lower
+    return picker_results(request, services.candidates().annotate(email_key=Lower("email")))
+
+
+@restricted
+@require_http_methods(["GET", "POST"])
+def add_customer(request):
+    error = ""
+    if request.method == "POST":
+        try:
+            if request.POST.get("confirm") != "yes":
+                raise ValidationError("Confirm that you want to add this customer to the team.")
+            member = services.promote(request.user, request.POST.get("customer_id", ""))
+        except ValidationError as exc:
+            error = " ".join(exc.messages)
+        else:
+            messages.success(request, "Customer added. Their paid accounts are unchanged. Choose which features to share.")
+            return redirect("team:permissions", member.pk)
+    return page(request, "add_customer", "Add existing customer", error=error)
+
+
 def delivered(request, sent):
     if sent:
         messages.success(request, "Invitation sent. The code is valid for 24 hours.")
@@ -103,7 +128,7 @@ def invite(request):
             delivered(request, sent)
             return redirect("team:permissions", member.pk)
     return page(request, "form", "Invite administrator", form=form, submit="Send invitation",
-                description="Use a separate email address. They’ll set a password and an authenticator app. Choose access after inviting.")
+                description="For someone without a TradeHum login. They’ll set a password and an authenticator app. The role includes one affiliated real Exness account. Choose team access after inviting.")
 
 
 class Acceptance(forms.Form):
@@ -176,8 +201,8 @@ def history(request, pk):
 def manage(request, pk, action):
     member = get_object_or_404(members(request), pk=pk)
     choices = {
-        "suspend": ("Suspend access", "This invalidates open sessions and unused invitations. Saved permissions are kept."),
-        "resume": ("Restore access", "Saved permissions will apply again after a fresh sign-in. Pending invitations will be reissued."),
+        "suspend": ("Suspend access", "Team access and the included trading allowance will stop. Open sessions and unused invitations expire. Personal sign-in, paid accounts and saved permissions are kept."),
+        "resume": ("Restore access", "The included account and saved team permissions will be available again. Sign in again to use the team workspace. Pending invitations will be reissued."),
         "resend": ("Resend invitation", "The previous code will expire immediately. A new code will be sent to this address.")}
     if action not in choices:
         raise Http404
@@ -208,6 +233,11 @@ def available(member):
 def navigation(request):
     member = team_member(request)
     items = [dict(key="overview", group="", label="My workspace", url=reverse("team:home"))]
+    for icon, label, path in (("accounts", "My trading accounts", "/accounts/"),
+                              ("trades", "My trades & reports", "/trades/"),
+                              ("packages", "Packages", "/billing/offers/"),
+                              ("subscription", "Subscription", "/billing/")):
+        items.append(dict(key=icon, group="Personal", label=label, url=path))
     for key, rule, level in available(member):
         icon = {"Windows hosting":"controllers", "Trading operations":"trades",
                 "Plans & billing":"packages", "Workspace & delivery":"notifications"}.get(rule.group, "users")
@@ -216,8 +246,11 @@ def navigation(request):
     current = max((item for item in items if request.path.startswith(item["url"])),
                   key=lambda item: len(item["url"]), default={})
     current["active"] = True
+    personal = current.get("group") == "Personal"
+    from billing.presentation import billing_summary
     return dict(panel_nav=items, panel_active_group=current.get("group", ""), panel_team=True,
-                panel_section="team", panel_owner=False)
+                panel_billing=billing_summary(request.user, viewer=request.user) if personal else None,
+                panel_section=request.path.strip("/").split("/")[0] if personal else "team", panel_owner=False)
 
 
 @restricted

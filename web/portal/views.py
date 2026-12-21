@@ -592,6 +592,10 @@ def _account_plan_redirect(request, *, registration=False):
     sub = Subscription.objects.select_related('package').filter(owner=request.user).first()
     from billing.customer_access import trading_access
     access = trading_access(request.user, sub)
+    if getattr(request, "team", None):
+        from team.allowance import eligible
+        if eligible(request.user, sub, access):
+            return None
     if access.get('state') in ('paid', 'trial', 'grace', 'complimentary'):
         return None
     if access.get('reason') == 'overdue_profit':
@@ -807,12 +811,16 @@ def account_register(request):
         context['placement'] = owner_addition(request.user, context['form']['request_id'])
     if not request.user.is_superuser:
         from billing.customer_access import trading_access
-        if trading_access(request.user, sub)['state'] == 'complimentary':
+        personal = trading_access(request.user, sub)
+        if personal['state'] == 'complimentary' or getattr(request, "team", None):
             context['real_only'] = True
     if sub and original_payment_due(request.user.pk):
         context['recovery_message'] = RECOVER_PROFILE
+    elif getattr(request, "team", None):
+        from team.allowance import usage
+        context["team_usage"] = usage(request.user, personal)
     elif sub and sub.package.mode == 'fixed' and (access := entitlement(sub))['state'] in ('paid', 'grace'):
-        needed = TradingAccount.objects.filter(owner=request.user).count() + 1
+        needed = TradingAccount.objects.filter(owner=request.user,team_included=False).count() + 1
         if needed > access['slots']:
             context['needed'] = needed
             context['account_limit'] = access['slots']
@@ -1474,8 +1482,12 @@ def workspace(request,page='overview',account_id=None,customer_id=None):
                     sub = Subscription.objects.select_related('package').filter(owner=subject).first()
                     entitlement = trading_access(subject, sub)
                     limit = entitlement['slots'] if entitlement['state'] in REGISTRATION_ACCESS_STATES else 0
-                    added = TradingAccount.objects.filter(owner=subject).count()
+                    added = TradingAccount.objects.filter(owner=subject,team_included=False).count()
                     c['account_usage'] = {'added':added, 'remaining':max(0, limit-added), 'limit':limit}
+                    if getattr(request, "team", None) and subject == request.user:
+                        from team.allowance import eligible, usage
+                        if eligible(subject, sub, entitlement):
+                            c['account_usage'] = usage(subject, entitlement)
         if page=='trades':
             from reporting import outcome_views
             from .tables import link

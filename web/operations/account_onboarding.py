@@ -23,6 +23,9 @@ def correct_unverified_type(actor, account_id, target):
     from trading.admission import screen, check_owner
     from trading.models import PartnerAdmission
     before = enrollment.account_access(actor, account_id)
+    from team.allowance import active_members
+    if before.team_included or (target == "demo" and active_members().filter(user_id=before.owner_id).exists()):
+        raise ValidationError("Team administrators can add real Exness accounts only.")
     proof = None
     if (target == 'live' and before.environment == 'demo' and before.saved_type_error
             and not before.owner.is_superuser and before.enrollment_fingerprint):

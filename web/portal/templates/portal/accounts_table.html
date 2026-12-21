@@ -29,6 +29,7 @@
   {% if selected_customer %}<div class="customer-account-identity">{% endif %}<header><span class="broker-mark" aria-hidden="true">{{ account.broker|first|upper }}</span>
   <span class="type-chip">{% if account.environment == 'live' %}Real{% else %}Demo{% endif %}</span>
   <small class="card-serial">#{% row_number paging forloop.counter0 %}</small></header>
+  {% if account.team_included %}<p class="card-state">{% if request.team %}Included with your team role{% elif selected_customer %}Team allowance{% else %}Team allowance inactive{% endif %}</p>{% endif %}
   <h3><a href="/accounts/{{ account.id }}/">{{ account.label }}</a></h3><p>{{ account.broker }} · MT5 login {{ account.masked_login }}</p>{% if account.server %}<small>MT5 server · {{ account.server }}</small>{% endif %}
   <p data-login-status role="status" class="card-state {% if account.login_verified %}is-verified{% endif %}">{{ account.connection_label }}</p>
   {% if account.partner_feedback or account.access_notice.can_recheck_partner %}<p class="card-state is-verified" data-affiliation-verified {% if account.partner_feedback.state != 'verified' and account.partner_feedback.state != 'affiliated' %}hidden{% endif %}>{{ account.partner_feedback.title }}</p>{% endif %}

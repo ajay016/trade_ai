@@ -118,13 +118,13 @@ def select_offer(request, choice):
 
 def after_login(request, owner_only=False):
     destination = request.session.pop('payment_result_return', None)
-    if request.session.get('team_generation'):
-        from django.urls import reverse
-        return reverse('team:home')
     if destination and not owner_only:
         from django.urls import reverse
         url = reverse('invoice-result', args=[destination['invoice']])
         return url + ('?cancelled=1' if destination['cancelled'] else '')
+    if request.session.get('team_generation'):
+        from django.urls import reverse
+        return reverse('team:home')
     return landing(request, owner_only)
 
 
@@ -169,7 +169,7 @@ def _offers(request):
     sub = subscriptions.filter(owner=request.user).first()
     active = sub.active_package() if sub else None
     active_package_key = (active.catalogue_key or active.pk) if active else None
-    current_count = TradingAccount.objects.filter(owner=request.user).count()
+    current_count = TradingAccount.objects.filter(owner=request.user, team_included=False).count()
     suggested = current_count + 1 if request.GET.get('upgrade') else 1
     data = request.POST if request.method == 'POST' else request.GET
     form = AccountCountForm(data if 'accounts' in data or request.method == 'POST' else {'accounts':suggested})

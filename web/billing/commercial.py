@@ -196,7 +196,7 @@ def edit_paid_allowance(actor, subscription_id, seats, expected, reason):
         raise ValidationError('Resolve the pending invoice or package change before editing the allowance.')
     if not 1 <= seats <= 1000 or not reason.strip() or len(reason) > 300:
         raise ValidationError('Enter 1 to 1000 accounts and a reason of up to 300 characters.')
-    if seats % sub.package.bundle_size or seats < TradingAccount.objects.filter(owner=sub.owner).count():
+    if seats % sub.package.bundle_size or seats < TradingAccount.objects.filter(owner=sub.owner, team_included=False).count():
         raise ValidationError('Choose a whole bundle that covers every registered account.')
     sub.slots = seats
     sub.save(update_fields=['slots'])
@@ -205,6 +205,9 @@ def edit_paid_allowance(actor, subscription_id, seats, expected, reason):
 
 
 def trial_available(owner, sub, policy):
+    from team.allowance import active_members
+    if owner.pk and active_members().filter(user_id=owner.pk).exists():
+        return False
     if owner.ever_paid_at or not policy.trial_enabled or policy.trial_days < 1:
         return False
     if sub is None:
@@ -419,7 +422,7 @@ def calculate_day(subscription_id, day, *, at=None, recheck=False):
     previously_ready=row.status=='ready'
     if previously_ready and not recheck:
         return row
-    accounts = list(TradingAccount.objects.filter(owner_id=sub.owner_id,created_at__lt=end))
+    accounts = list(TradingAccount.objects.filter(owner_id=sub.owner_id,team_included=False,created_at__lt=end))
     failures=[]; evidence=[]; total=Decimal(0)
     if previously_ready and {item['account'] for item in row.evidence}-{str(account.pk) for account in accounts}:
         failures.append('Previously billed account history is no longer available; review the retained statement evidence.')

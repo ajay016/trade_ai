@@ -2,16 +2,25 @@
 
 ## Use the owner dashboard
 
-These links apply once the team branch has been merged, migrated and released. The primary owner is the oldest Django superuser by numeric ID. An inactive primary owner does not pass control to another login. Existing superusers keep their previous permissions outside team management. Use a new email for each delegated administrator.
+These links apply once the team branch has been merged, migrated and released. The primary owner is the oldest Django superuser by numeric ID. An inactive primary owner does not pass control to another login. Existing superusers keep their previous permissions outside team management.
 
 1. [Sign in](https://tradehum.com/login/) as the primary owner. Open **Workspace settings → [Team management](https://tradehum.com/workspace/team/)**.
-2. Choose **Invite administrator**, enter their name and a dedicated email address, then select **Send invitation**. Never share the owner password or authenticator. A pending invitation reserves the address. No feature access is granted yet.
+2. Choose the path that fits the person.
+   - **Existing customer** — Select **Add existing customer** and search by name or email in the same Select2 field used on Customer access. Select the verified customer, check the confirmation and choose **Add to team**. This attaches an active role with zero shared permissions to the existing login. No invitation, new password or second registration is required. If they already have a team role, use their existing permissions screen. Unverified customers need to verify their email first.
+   - **New person** — Choose **Invite administrator**, enter a name and an unused email address, then select **Send invitation**. The invitation reserves that address. Team access and the free account become available only after acceptance. Never share the owner password or authenticator.
 3. On **Permissions**, search for a feature or choose a section. Set **No access**, **Read only** or **Read & write**. Only features with a supported action offer the third option. Check the description for exactly what it allows. The action applies across this workspace, including existing customer data. Review the additional confirmation for new sensitive grants and choose **Save changes**.
-4. The person opens the invitation in a signed-out browser, pastes the separate code, sets a password and signs in using their own email. They set up their authenticator and enter the current six-digit code. The single-use invitation expires after 24 hours. **Resend invitation** invalidates the old code. Never forward an invitation to another administrator.
-5. The [team workspace](https://tradehum.com/workspace/team/desk/) shows only shared features. Each change has a review screen. Team members use separate, limited views and cannot open unrestricted owner URLs, Django admin, customer self-service or other APIs. They can manage their own sign-in security.
+4. **Existing customers** sign back in with their usual email and password. **New invitees** open the email link in a signed-out browser, paste the separate code, set a password and sign in. The single-use invitation expires after 24 hours. **Resend invitation** invalidates the old code. Both paths require an authenticator app. Set it up if prompted and enter its six-digit code.
+5. The [team workspace](https://tradehum.com/workspace/team/desk/) separates delegated work from the **Personal** menu. Team members can use their own trading accounts, reports, packages, subscription and sign-in security. The shared features have their own scoped pages. Unrestricted owner pages, Django admin and raw APIs remain unavailable.
 6. To change access in either direction, find the person, open **Permissions**, adjust any selection and save again. An open team page checks for changes every 15 seconds while visible and when brought back into view. Every new server request checks the current grant. A write that has already acquired the membership lock can finish before a downgrade commits. Completed actions and previously viewed information cannot be recalled.
 7. Open **Activity history** to review the operator, time, feature, record ID and permission changes. The team log identifies the actual administrator. Legacy operational logs can name the authorizing owner. The history covers successful sign-ins, membership events and accepted actions. It is not a record of every page view or unsuccessful request.
-8. **Suspend access** invalidates sessions and pending codes. **Restore access** preserves saved permissions and requires fresh sign-in or a new invitation. To permanently remove all grants, set every shared feature to **No access**, save and suspend. Membership and audit history are retained.
+8. **Suspend access** invalidates team sessions and pending codes, and withdraws the team allowance. The customer can sign back in to use their paid accounts. The included login stays on file. New entries on it are blocked while suspended. Suspension does not delete an installation, close existing positions or free storage. **Restore access** preserves saved permissions and requires fresh sign-in or a new invitation. To permanently remove all grants, set every shared feature to **No access**, save and suspend. Membership and audit history are retained.
+
+## Personal trading accounts
+
+1. In the administrator's account choose **Personal → My trading accounts → Add account**. The next new real Exness login uses the included allowance. Existing paid logins, subscription terms, invoices and selected accounts stay intact. A customer already using the separate complimentary allowance cannot stack another free login.
+2. Enter the actual MT5 server and credentials. Real accounts must appear under TradeHum in the Exness partner report and pass the existing ownership checks. MT5 verification, broker permission and activation checks still apply. The role alone never activates trading.
+3. Promoting a customer alone reserves no new terminal. A submitted login can wait for capacity. The account page distinguishes the included login from purchased slots. A customer with two paid slots can use three accounts in total. To add a fourth, purchase capacity for three paid accounts.
+4. The team allowance only covers one saved login at a time. After normal deletion finishes, it can be used again. Package changes and billing calculations exclude the included login. Payment holds and overdue profit-share obligations still apply.
 
 ## Access boundaries
 
@@ -42,6 +51,8 @@ $env:PYTHONUTF8 = '1'
 & $py web\manage.py check
 & $py web\manage.py makemigrations --check --dry-run
 & $py web\scripts\test_product.py team --keepdb
+& $py web\scripts\test_product.py team accounts.tests operations.test_capacity_reservations operations.test_entry_access operations.test_account_access_status operations.test_account_onboarding trading.test_admission trading.tests --verbosity 1 --keepdb
+& $py web\scripts\test_product.py portal.test_workspace portal.test_customer_workspaces operations.test_setup_status billing.test_payments billing.test_billing_navigation billing.test_billing_completion billing.test_customer_access_pilot billing.test_customer_access_cycle billing.test_trial_requests billing.test_account_choices billing.test_commercial --verbosity 1 --parallel 1
 & $py web\scripts\local_postgres.py stop --bin E:\Software\PostgreSQL18\bin
 ```
 
@@ -57,11 +68,11 @@ $env:WEB_WORKER_ENCRYPTION_KEY = (& $py -c 'from cryptography.fernet import Fern
 
 The first command generates the disposable key. The next two exercise access changes alongside worker and billing checks, then check the populated page inventory. Look for **OK** and an empty `data/product_platform/browser/full-ui-audit/issues.json` array. Close that PowerShell session after stopping the test cluster.
 
-For an installed environment after merging, use its normal web interpreter and the correct database. Review the pending migration list, apply the additive team migration before starting the updated site, collect static assets, then use the site's normal web service restart procedure.
+For an installed environment after merging, use its normal web interpreter and the correct database. Review the pending migration list. Include team 0001 and trading 0012 before starting the updated site. Existing accounts default to ordinary access. Then collect static assets and use the site's normal service restart procedure. For local Compose, use a maintenance window and run `docker compose up --build` from the project root so that the new team mount and migration are picked up.
 
 ```sh
 python web/manage.py migrate --plan
-python web/manage.py migrate team
+python web/manage.py migrate --noinput
 python web/manage.py collectstatic --noinput
 python web/manage.py check
 ```
@@ -78,6 +89,7 @@ Run only from a trusted application shell with access to the intended database. 
 $owner = 'owner@example.test'
 python web/manage.py team_access features --owner $owner
 python web/manage.py team_access list --owner $owner --page 1
+python web/manage.py team_access promote --owner $owner --customer 'VERIFIED_CUSTOMER_PUBLIC_UUID'
 python web/manage.py team_access invite --owner $owner --email 'admin@example.test' --name 'Alex Morgan'
 $member = 'MEMBERSHIP_UUID'
 python web/manage.py team_access show --owner $owner --member $member

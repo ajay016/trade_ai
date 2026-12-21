@@ -9481,3 +9481,7 @@ FIX-1.4 retains the separate Limit column and displays used/limit above the usag
 The [team workspace](team_management.md) is a P2 web change on an isolated worktree. No research dataset, split, strategy, label, evaluation, order logic or P1 source file changed. Continue P1 on its existing branch.
 
 Local P2 verification uses a dedicated PostgreSQL cluster, browser profiles and test data in the team worktree. See the team management entry in [the handoff](current_project_handoff.md) for the results. Live acceptance is outstanding and independent of any research work.
+
+## P2 · Customer membership in the team workspace
+
+This web change is isolated from P1 research. A delegated administrator may use one affiliated real Exness account alongside paid capacity. No P1 code, historical data, strategy, training, terminal, risk or order logic changes. [Team guide and test procedure](team_management.md).

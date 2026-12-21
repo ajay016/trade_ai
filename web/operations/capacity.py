@@ -82,7 +82,7 @@ def lock_pool():
 
 
 @transaction.atomic
-def reconcile(at=None):
+def reconcile(at=None, *, adding_team_owner=None):
     """Keep existing promises, then allocate actual requests before unused allowances."""
     lock_pool()
     # A pre-lock snapshot can predate a newly committed trial and release its seat.
@@ -90,7 +90,7 @@ def reconcile(at=None):
     hosts = list(eligible_hosts().order_by('registration_order').select_for_update())
     if not hosts and getattr(settings, 'CAPACITY_HOSTLESS_FIXTURE', False):
         return None
-    return apply_plan(booking_plan(hosts, now), now)
+    return apply_plan(booking_plan(hosts, now, adding_team_owner=adding_team_owner), now)
 
 
 def apply_plan(plan, now):
@@ -128,9 +128,12 @@ def apply_plan(plan, now):
         kind__in=('monthly','joining','package_change'), paid_at__isnull=False)
         .values_list('subscription__owner_id',flat=True).distinct())
     waiting = defaultdict(set)
-    for owner, host in PendingAccountSetup.objects.filter(account__owner_id__in={item.owner_id for item in notices},
-            state='waiting').values_list('account__owner_id', 'account__windowsseat__host_id'):
+    team_waiting = set()
+    for owner, host, included in PendingAccountSetup.objects.filter(account__owner_id__in={item.owner_id for item in notices},
+            state='waiting').values_list('account__owner_id', 'account__windowsseat__host_id', 'account__team_included'):
         waiting[owner].add(host)
+        if included:
+            team_waiting.add(owner)
     resolved_ids, ready = [], {}
     for item in notices:
         owner = item.owner_id
@@ -144,15 +147,15 @@ def apply_plan(plan, now):
         elif item.stage == 'checkout':
             # Legacy checkout blockers no longer apply. Paid shortages have their own notices.
             resolved = True
+        elif item.stage == 'account' and owner in waiting and (owner in plan.targets or owner in team_waiting):
+            if waiting[owner].issubset(plan.accepting):
+                resolved_ids.append(item.pk)
+            continue
         elif item.stage == 'account' and owner in formerly_paid:
             # The paid request ended. A later subscription starts its own capacity wait.
             resolved = True
         elif item.stage == 'account' and owner in plan.targets:
             # Notify a paying customer only once a place is reserved specifically for them.
-            if owner in waiting:
-                if waiting[owner].issubset(plan.accepting):
-                    resolved_ids.append(item.pk)
-                continue
             resolved = covered and available
         else:
             resolved = any(plan.free.values()) or available
@@ -182,7 +185,7 @@ class BookingPlan:
     review: object = None
 
 
-def booking_plan(hosts, now, *, review_owner=None, allow_split=False):
+def booking_plan(hosts, now, *, review_owner=None, allow_split=False, adding_team_owner=None):
     """Calculate allocation in registration order without writing seats or sending alerts."""
     removed, additions = [], []
     limits = {h.pk: h.capacity for h in sorted(hosts, key=lambda h: h.registration_order)}
@@ -190,6 +193,21 @@ def booking_plan(hosts, now, *, review_owner=None, allow_split=False):
     physical = Counter()
     active = defaultdict(set)
     pinned = {}
+    # Only a submitted team account takes space. A promotion alone must not
+    # reserve anything or displace a customer's paid group.
+    from team.allowance import active_members
+    from django.db.models import Exists, OuterRef
+    included = TradingAccount.objects.filter(team_included=True).annotate(
+        current=Exists(active_members().filter(user_id=OuterRef("owner_id"))))
+    team_owners, active_included, inactive = set(), set(), set()
+    for pk, owner, current in included.values_list("pk", "owner_id", "current"):
+        if current:
+            team_owners.add(owner)
+            active_included.add(pk)
+        else:
+            inactive.add(pk)
+    if adding_team_owner is not None:
+        team_owners.add(adding_team_owner)
     # A paused or disabled host still owns its installations.
     rows = TerminalSlot.objects.values_list(
         'host_id', 'parked__pk', 'terminalpreparation__account_id', 'assignment__account_id',
@@ -200,7 +218,7 @@ def booking_plan(hosts, now, *, review_owner=None, allow_split=False):
             pinned[account_id] = host_id
         if parked is None:
             physical[host_id] += 1
-            if account_id:
+            if account_id and account_id not in inactive:
                 active[owner_id].add(account_id)
     targets = {}
     from .models import TrialRequest
@@ -214,9 +232,11 @@ def booking_plan(hosts, now, *, review_owner=None, allow_split=False):
     for sub in with_entitlement_facts(subs, now):
         access = entitlement(sub, now)
         if access['state'] in ('paid', 'grace'):
-            targets[sub.owner_id] = access['slots']
+            targets[sub.owner_id] = access['slots'] + int(sub.owner_id in team_owners)
         if access['state'] in ('paid', 'grace', 'trial'):
-            limits_by_owner[sub.owner_id] = access['slots']
+            limits_by_owner[sub.owner_id] = access['slots'] + int(sub.owner_id in team_owners)
+    for owner in team_owners:
+        limits_by_owner.setdefault(owner, 1)
 
     bookings = defaultdict(list)
     used = physical.copy()
@@ -231,9 +251,11 @@ def booking_plan(hosts, now, *, review_owner=None, allow_split=False):
             limits_by_owner[owner] = access['slots'] if access['state'] in REGISTRATION_ACCESS_STATES else 0
         trial_seats = limits_by_owner.get(owner, 0) if owner in trial_hosts else 0
         allowance = limits_by_owner.get(owner, 0) if seat.account_id else targets.get(owner, trial_seats)
+        if owner in team_owners and owner not in targets and not trial_seats and seat.account_id not in active_included:
+            allowance = 0
         keep = seat.owner.is_active and (seat.owner.is_superuser and seat.account_id or
             len(active[owner]) + len(bookings[owner]) < allowance)
-        if seat.host_id not in limits or seat.account_id in active[owner] or not keep:
+        if seat.host_id not in limits or seat.account_id in active[owner] or seat.account_id in inactive or not keep:
             removed.append(seat.pk)
             continue
         bookings[owner].append(seat)
@@ -251,8 +273,16 @@ def booking_plan(hosts, now, *, review_owner=None, allow_split=False):
         Q(account__packageaccountchoice__hosting_retained=False) |
         Q(account__packageaccountchoice__hosting_retained__isnull=True,
           account__packageaccountchoice__selected=False)).order_by('submitted_at', 'pk')
+    # A submitted team login without a package joins the same placement queue.
+    # It must never generate a fictitious paid-package notice.
+    standalone = set()
     for account, owner in queued.values_list('account_id', 'account__owner_id'):
-        if owner in targets and account not in active[owner]:
+        if account in active_included and owner not in targets and owner not in trial_hosts:
+            standalone.add(owner)
+            targets[owner] = 1
+        if owner in standalone and account not in active_included:
+            continue
+        if owner in targets and account not in active[owner] and account not in inactive:
             waiting[owner].append(account)
 
     candidates = defaultdict(list)
@@ -264,7 +294,9 @@ def booking_plan(hosts, now, *, review_owner=None, allow_split=False):
                        Q(packageaccountchoice__hosting_retained__isnull=True,packageaccountchoice__selected=False))
               .order_by('owner_id','created_at','pk'))
     for owner, account in drafts.values_list('owner_id','pk').iterator():
-        if account not in active[owner]:
+        if owner in standalone and account not in active_included:
+            continue
+        if account not in active[owner] and account not in inactive:
             candidates[owner].append(account)
 
     def replace(owner, desired):
@@ -370,6 +402,8 @@ def booking_plan(hosts, now, *, review_owner=None, allow_split=False):
     coverage = Counter({owner: len(accounts) for owner, accounts in active.items()})
     coverage.update({owner: len(items) for owner, items in bookings.items()})
     installed = {owner: Counter(pinned[a] for a in accounts) for owner, accounts in active.items() if accounts}
+    for owner in standalone:
+        del targets[owner]
     return BookingPlan(free, coverage, bookings, targets, removed, additions, accepting, installed, review)
 
 
@@ -381,8 +415,8 @@ def check_signup(owner):
 
 
 def seat_for_registration(owner, at=None, *, paid_subscription=None, request_id=None, approval=None,
-                          grouped=False):
-    state = reconcile(at)
+                          grouped=False, team_slot=False):
+    state = reconcile(at, adding_team_owner=owner.pk if team_slot else None)
     if state is None:
         return None
     seat = WindowsSeat.objects.filter(owner=owner, account=None, host__in=accepting_hosts(at)).order_by(
@@ -390,7 +424,7 @@ def seat_for_registration(owner, at=None, *, paid_subscription=None, request_id=
     if seat:
         return seat
     from .models import TrialRequest
-    if not owner.ever_paid_at and TrialRequest.objects.filter(owner=owner, state='approved').exists():
+    if not team_slot and not owner.ever_paid_at and TrialRequest.objects.filter(owner=owner, state='approved').exists():
         raise ValidationError(FULL, code='windows_capacity_full')
     # A paid or approved trial registration can only consume its group decision.
     # Falling back to the first free slot here used to split waiting packages.

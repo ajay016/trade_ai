@@ -107,6 +107,11 @@
 .tm-narrow {max-width:640px;margin:16px auto}
 .tm-narrow p {margin:10px 0 20px}
 .tm-form {display:grid;gap:16px}
+.tm-picker {grid-template-columns:minmax(0,1fr)}
+.tm-picker .select2-container {width:100%!important;max-width:100%}
+.tm-benefit {padding:16px 18px;border-radius:12px;background:var(--desk-canvas);border-left:4px solid var(--desk-accent)}
+.tm-benefit p {margin:6px 0 0}
+.tm-benefit a {display:inline-block;margin-top:10px;color:var(--desk-accent-ink);font-weight:650}
 .tm-form label {display:block;margin-bottom:6px;font-size:14px;font-weight:600}
 .tm-form input[type=checkbox] {vertical-align:middle}
 .tm-form .errorlist {color:var(--desk-danger);font-weight:650}

@@ -1,8 +1,9 @@
 {% extends "team/base.html" %}{% load presentation %}
 {% block body %}
 <header class="tm-hero">
-  <div><span class="tm-kicker">Workspace settings</span><h1>Team management</h1><p>Give each administrator a separate login and choose what they can see or change.</p></div>
-  <a class="tm-btn bright" href="{% url 'team:invite' %}">＋ Invite administrator</a>
+  <div><span class="tm-kicker">Workspace settings</span><h1>Team management</h1><p>Add a customer or invite someone new, then choose what they can see or change.</p></div>
+  <div class="tm-actions"><a class="tm-btn bright" href="{% url 'team:add-customer' %}">＋ Add existing customer</a>
+  <a class="tm-btn" href="{% url 'team:invite' %}">Invite administrator</a></div>
 </header>
 <div class="tm-stats">{% for label,count in counts.items %}<a class="tm-card {% if state == label %}current{% endif %}" href="?state={{ label }}"><span class="tm-dot {{ label }}"></span>{{ label }}<b>{{ count }}</b></a>{% endfor %}</div>
 <section class="tm-card">
@@ -17,5 +18,5 @@
 <td><div class="tm-actions"><a class="tm-btn" href="{% url 'team:permissions' m.pk %}">Permissions</a><a href="{% url 'team:history' m.pk %}">Activity</a></div></td></tr>{% endfor %}</tbody></table></div>
 {% include 'portal/pagination.html' %}
 {% else %}<div class="tm-empty"><h3>{% if search or state %}No matching administrators{% else %}You’re the only one here{% endif %}</h3>
-<p>{% if search or state %}Clear the filters to view everyone.{% else %}New administrators start with no access. Only you can invite people and change permissions.{% endif %}</p></div>{% endif %}
+<p>{% if search or state %}Clear the filters to view everyone.{% else %}New administrators start with no team permissions. Add a customer or invite someone new.{% endif %}</p></div>{% endif %}
 </section>{% endblock %}

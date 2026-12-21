@@ -1,6 +1,9 @@
 {% extends "team/base.html" %}{% block body %}
 <header class="tm-hero"><div><span class="tm-kicker">Team workspace</span><h1>Welcome, {{ request.user.workspace_name }}</h1><p>These are the areas shared with you by the workspace owner.</p></div>
-<a class="tm-btn bright" href="{% url 'profile-security' %}">Sign-in security</a></header>
+<a class="tm-btn bright" href="/accounts/">My trading accounts →</a></header>
+<section class="tm-card tm-benefit"><strong>One real Exness account included with your team role</strong>
+<p>Link it to TradeHum through Exness. Your paid package covers additional accounts separately.</p>
+<a href="{% url 'customer-offers' %}">View packages →</a></section>
 {% regroup features by 1.group as groups %}
 {% for section in groups %}<h2>{{ section.grouper }}</h2><div class="tm-grid">{% for key,rule,level in section.list %}
 <a class="tm-card" href="{% url 'team:feature' key %}"><span class="tm-badge {{ level }}">{% if level == 'write' %}Read &amp; write{% else %}Read only{% endif %}</span>

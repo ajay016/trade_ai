@@ -19,7 +19,7 @@ def allocate(sub, now):
     from .models import CustomerAccessGrant
     CustomerAccessGrant.objects.filter(kind='free',email=sub.owner.email.lower(),ended_at=None,
                                        selected_account__isnull=False).update(selected_account=None)
-    accounts = list(TradingAccount.objects.filter(owner_id=sub.owner_id).values_list('pk', 'environment'))
+    accounts = list(TradingAccount.objects.filter(owner_id=sub.owner_id, team_included=False).values_list('pk', 'environment'))
     fits = len(accounts) <= sub.slots
     from operations.models import AccountRuntimeControl
     running_demos = set(AccountRuntimeControl.objects.filter(account__owner_id=sub.owner_id,
@@ -48,7 +48,7 @@ def allocate(sub, now):
 def occupied(owner_id):
     from operations.models import AccountRuntimeControl
     choices = PackageAccountChoice.objects.filter(account__owner_id=owner_id)
-    legacy = AccountRuntimeControl.objects.filter(account__owner_id=owner_id, desired='running').exclude(
+    legacy = AccountRuntimeControl.objects.filter(account__owner_id=owner_id, account__team_included=False, desired='running').exclude(
             account_id__in=choices.values('account_id'))
     return choices.filter(selected=True).count() + legacy.count()
 
@@ -56,7 +56,7 @@ def occupied(owner_id):
 @transaction.atomic
 def select_for_activation(account):
     """Reserve the last slot under the same subscription lock as payment."""
-    if account.owner.is_superuser:
+    if account.owner.is_superuser or account.team_included:
         return None
     sub = Subscription.objects.select_for_update().filter(owner_id=account.owner_id).first()
     if sub:

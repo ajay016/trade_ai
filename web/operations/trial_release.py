@@ -36,7 +36,7 @@ def refresh_trial(owner_id, now):
     older = TrialTerminalRelease.objects.filter(account__owner_id=owner_id,reason='downgrade')
     older.filter(claimed_at=None).delete()
     older.filter(confirmed_at__isnull=False).delete()
-    workers = AccountWorker.objects.select_for_update().filter(account__owner_id=owner_id)
+    workers = AccountWorker.objects.select_for_update(of=('self',)).filter(account__owner_id=owner_id, account__team_included=False)
     for worker in workers:
         job, created = TrialTerminalRelease.objects.get_or_create(account_id=worker.pk, defaults={
             'deadline': sub.trial_end, 'restore_observer': worker.enabled})
@@ -51,14 +51,14 @@ def refresh_trial(owner_id, now):
         if control.desired != 'stopped' or control.close_command_id:
             AccountRuntimeControl.objects.filter(pk=worker.pk).update(desired='stopped', close_command=None,
                                                                       revision=F('revision') + 1, updated_at=now)
-    AccountLease.objects.filter(account__owner_id=owner_id, expires_at__gt=now).update(expires_at=now)
-    WindowsSeat.objects.filter(owner_id=owner_id).delete()
+    AccountLease.objects.filter(account__owner_id=owner_id, account__team_included=False, expires_at__gt=now).update(expires_at=now)
+    WindowsSeat.objects.filter(owner_id=owner_id).exclude(account__team_included=True).delete()
 
 
 def sweep(now):
     from django.db.models import Exists, OuterRef
     # Revisit a released account only if access, its worker or its deadline changed.
-    unfenced = AccountWorker.objects.filter(account__owner_id=OuterRef('owner_id')).filter(
+    unfenced = AccountWorker.objects.filter(account__owner_id=OuterRef('owner_id'), account__team_included=False).filter(
         Q(account__trialterminalrelease__isnull=True) | Q(enabled=True) |
         ~Q(account__trialterminalrelease__deadline=OuterRef('trial_end')))
     due = Subscription.objects.filter(trial_end__lte=now, paid_through=None, profit_started_at=None,

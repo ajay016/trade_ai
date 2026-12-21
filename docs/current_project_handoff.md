@@ -16231,3 +16231,13 @@ Native Linux uses `tradehum_web` and `tradehum_billing` for website-first launch
 - **Payment + email** — No credentials, gateway configuration or payment rules changed. Invitations used the test mail backend. Verify actual delivery, MFA and revocation on the deployed site before giving staff access to sensitive operations.
 
 The final combined 43-test run passed. Across the groups and focused reruns, 1,697 distinct tests passed and 15 were skipped (nine Linux ownership checks, five Linux interpreter checks and one opt-in Windows MT5 acceptance). No unresolved failure in the executed checks. The isolated PostgreSQL cluster was stopped after testing. See `data/team-final-43.log` and `data/product_platform/browser/full-ui-audit/manifest.json` in the ignored local worktree data.
+
+## P2 · Team administrators with personal accounts · 21 December 2026
+
+**Local PC** — The isolated `codex/team-management` checkout adds primary-owner Select2 enrollment of verified customers, keeps invitations for new people and gives active team administrators one real Exness account alongside existing paid slots. See [owner steps and exact commands](team_management.md), [file map](project_file_map.md) and [billing impact](billing_change_impact.md). Migration `trading.0012_team_included_account` defaults old accounts to ordinary access. Only the test database was migrated. Local Compose had two automations requesting running status, so the running stack, main checkout and P1 work were left in place. Use a coordinated local update before testing there.
+
+The two isolated regression batches documented in the guide passed 127 and 166 tests (293 total). The first covers team, auth, capacity and account admission. The second covers the portal and billing. Rechecked the Select2 browser path after wording edits at 320 and 1440 pixels. Initial test fixture issues with host eligibility, browser database setup, a screen assertion and a deletion helper were corrected and rerun. Django checks, migration drift and quiet Compose config validation passed. The temporary test cluster on port 45463 was stopped.
+
+**Live server** — No deployment, credential changes, production acceptance or live MT5 operations. After integration, apply migrations and rebuild the local Compose stack before deployment review.
+
+**Payment + email** — Simulated settlement, sandbox enrollment and in-memory invite tests only. No money, real emails or broker calls. The existing 17 December gateway incident remains open.

@@ -11,13 +11,9 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_POST
 from django.contrib import messages
 from .customer_access import (choose_free_account, end_test_period, sandbox_checkouts, sandbox_controls_enabled,
-                              set_membership, settle_test_checkout, simulation_candidates)
+                              registered_customers, set_membership, settle_test_checkout, simulation_candidates)
 from .models import CustomerAccessGrant, CryptoCheckout, Subscription
 from .portal import access, response
-
-
-def registered_customers():
-    return get_user_model().objects.filter(is_active=True, is_superuser=False, team_membership__isnull=True).exclude(email='')
 
 
 @never_cache
@@ -28,14 +24,19 @@ def customer_options(request, kind):
         return denied
     if kind not in dict(CustomerAccessGrant.KINDS):
         return JsonResponse({'error': 'Unknown access list.'}, status=404)
+    enrolled = CustomerAccessGrant.objects.filter(kind=kind, ended_at=None).values('email')
+    customers = registered_customers(kind).annotate(email_key=Lower('email')).exclude(email_key__in=enrolled)
+    return picker_results(request, customers)
+
+
+def picker_results(request, customers):
+    """Render a pre-scoped customer query using the shared panel Select2 format."""
     try:
         page = int(request.GET.get('page', 1))
         if not 1 <= page <= 100000:
             raise ValueError
     except ValueError:
         return JsonResponse({'error': 'Invalid page.'}, status=400)
-    enrolled = CustomerAccessGrant.objects.filter(kind=kind, ended_at=None).values('email')
-    customers = registered_customers().annotate(email_key=Lower('email')).exclude(email_key__in=enrolled)
     for word in request.GET.get('q', '')[:254].split():
         customers = customers.filter(Q(first_name__icontains=word) | Q(last_name__icontains=word) | Q(email__icontains=word))
     offset = (page - 1) * 20
@@ -66,7 +67,7 @@ def manage(request):
                     raise ValidationError('Only registered customers can be selected as sandbox testers.')
                 if action == 'add':
                     try:
-                        customer = registered_customers().get(public_id=UUID(data.get('customer_id', '')))
+                        customer = registered_customers(data.get('kind')).get(public_id=UUID(data.get('customer_id', '')))
                     except (ValueError, get_user_model().DoesNotExist):
                         raise ValidationError('Select a registered customer from the search results.')
                     email = customer.email

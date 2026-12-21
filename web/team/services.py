@@ -87,8 +87,27 @@ def invite(actor, email, name):
             member.save()
             event(member, actor, "Administrator invited")
     except IntegrityError as exc:
-        raise ValidationError("That email is already in use. Choose a separate team login.") from exc
+        raise ValidationError("That email is already registered. Use Add existing customer or check the team directory.") from exc
     return member, deliver(member, raw)
+
+
+def candidates():
+    return User.objects.filter(is_active=True, is_superuser=False, is_staff=False,
+                               signup_pending=False, email_verified_at__isnull=False,
+                               team_membership__isnull=True).exclude(email="")
+
+
+@transaction.atomic
+def promote(actor, public_id):
+    """Attach an empty membership to a verified customer. Never reset their identity."""
+    require_owner(actor)
+    try:
+        user = candidates().select_for_update(of=("self",)).get(public_id=public_id)
+        member = Membership.objects.create(owner=actor, user=user, accepted_at=timezone.now())
+    except (User.DoesNotExist, ValidationError, IntegrityError) as exc:
+        raise ValidationError("Select an active, verified customer who is not already on the team.") from exc
+    event(member, actor, "Customer added to team")
+    return member
 
 
 @sensitive_variables('password', 'code', 'repeat')
@@ -151,9 +170,9 @@ def change(actor, pk, revision, action, grants=None):
             label = "Invitation renewed"
         else:
             raise ValidationError("That action is unavailable for this administrator.")
-        if action in {"resume", "suspend"}:
-            m.user.is_active = bool(m.accepted_at and not m.suspended_at)
-            m.user.save(update_fields=["is_active"])
+        # Suspending a role must never disable a personal login or its paid accounts.
+        if action == "resume":
+            m.generation = uuid.uuid4()
         m.revision += 1
         m.save()
         event(m, actor, label, changes=changes)

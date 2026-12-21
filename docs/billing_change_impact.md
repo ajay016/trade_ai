@@ -215,3 +215,9 @@ Accept payment for any package size. Subscription terms and the verified-receipt
 ## 16 December · Optional native Bitcoin
 
 The legacy USDT allowlist still accepts only TRC20, BEP20 and ERC20 codes. Native BTC requires a separate flag and a USD invoice. The shared checkout and operator CLI use the same validation. Older checkout records retain their recorded method. A different currency or a short receipt cannot settle the bill. No subscription, tester, notification or automatic trading rule changes. See [project commands](project_commands.md) for checkout and callback tests.
+
+## Team accounts and paid slots
+
+An active, verified team member may add one real, affiliated Exness login alongside purchased capacity. Existing paid records stay assigned to their package. A second free allowance cannot be stacked. The new account stays subject to ordinary partner, profile ownership, payment hold, MT5 and execution checks. A pending invitation grants nothing. See [the team guide](team_management.md).
+
+Registration checks the role again while allocating capacity. Only a submitted account can enter the placement queue. The marker stays with that login for its lifetime, including while suspended. Suspension blocks new entries for that login and preserves personal paid access. Paid allocation, invoice activation, renewal, downgrade, trial cleanup and daily profit evidence exclude marked accounts. Existing invoices and provider settings are unchanged. Owner-managed sandbox enrollment remains available for verified team customers. The separate manual free list excludes team memberships.

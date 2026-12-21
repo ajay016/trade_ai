@@ -206,6 +206,10 @@ def billing_summary(owner, *, viewer=None, at=None):
     result['subscription']=sub
     from .customer_access import trading_access
     access = trading_access(owner, sub, now)
+    if not sub and getattr(owner, "_team_login", False):
+        from team.allowance import eligible
+        if eligible(owner, sub, access):
+            return result
     if access['state'] == 'complimentary':
         result.update(visible=True,title='One free trading account',message='Use one eligible real Exness account. You can also buy a package.',
                       action='Manage account allowance',pay_url=url,complimentary=True,free_selected=access['selected_account'])
@@ -257,7 +261,7 @@ def billing_summary(owner, *, viewer=None, at=None):
     if monthly_window and first and first.kind == 'monthly' and first.is_future:
         result['payment_label'] = 'Renew package'
     from trading.models import TradingAccount
-    result['account_count']=TradingAccount.objects.filter(owner=owner).count()
+    result['account_count']=TradingAccount.objects.filter(owner=owner,team_included=False).count()
     if first:
         route = 'billing-invoice' if admin else 'invoice-checkout'
         result.update(pay_url=reverse(route, args=[first.pk]), action='Review bill' if admin else 'Pay now')

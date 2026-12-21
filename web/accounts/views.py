@@ -39,13 +39,15 @@ def authenticated(view):
 
 
 def user_data(user):
-    role = "root" if user.is_superuser else "team" if hasattr(user, "team_membership") else "customer"
+    member = getattr(user, "team_membership", None)
+    role = "root" if user.is_superuser else "team" if member and member.state == "Active" else "customer"
     return {"id": str(user.public_id), "username": user.username,
             "role": role, "timezone": user.timezone}
 
 
 def account_data(obj):
     return {"id": str(obj.id), "label": obj.label, "broker": obj.broker, "partner_status": obj.effective_partner_status,
+            "team_included": obj.team_included,
             "masked_login": obj.masked_login, "server": obj.server, "environment": obj.environment, "status": obj.status}
 
 

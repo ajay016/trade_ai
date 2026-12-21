@@ -89,6 +89,7 @@ class TeamAccess(TestCase):
         otp = pyotp.TOTP(verify.context["setup_secret"]).now()
         self.assertRedirects(c.post("/login/verify/", {"otp":otp}), url("home"))
         self.assertContains(c.get(url("home")), "No features assigned")
+        self.assertContains(c.get("/accounts/"), "1 included team account")
         self.assertFalse(member.user.is_superuser)
 
     def test_delivery_failure_expiry_resend_and_identity_conflict(self):

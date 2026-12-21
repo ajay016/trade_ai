@@ -32,9 +32,15 @@ def subscription_access(account, *, at=None):
     sub=Subscription.objects.select_related('package').filter(owner_id=account.owner_id).first()
     from billing.customer_access import trading_access
     access = trading_access(account.owner, sub, now)
+    if account.team_included:
+        from team.allowance import eligible as team_eligible
+        allowed = (account.environment == "live" and account.broker.casefold() == "exness"
+                   and team_eligible(account.owner, sub, access))
+        return {"eligible": allowed, "code": "SUBSCRIPTION_ACCESS_ACTIVE" if allowed else "SUBSCRIPTION_REQUIRED",
+                "state": "complimentary" if allowed else "missing", "slots": int(allowed), "access_until": None}
     if access['state'] == 'complimentary':
         selected = access['selected_account']
-        if selected is None and TradingAccount.objects.filter(owner_id=account.owner_id).count() == 1:
+        if selected is None and TradingAccount.objects.filter(owner_id=account.owner_id,team_included=False).count() == 1:
             selected = account.pk
         eligible = account.pk == selected and account.environment == 'live'
         return {'eligible':eligible, 'code':'SUBSCRIPTION_ACCESS_ACTIVE' if eligible else 'FREE_ACCOUNT_SELECTION_REQUIRED', **access}
@@ -43,7 +49,7 @@ def subscription_access(account, *, at=None):
     if access['state'] not in {'paid','trial','grace'}:
         return {'eligible':False,'code':'SUBSCRIPTION_EXPIRED',**access}
     if access['state']=='trial':
-        others=AccountRuntimeControl.objects.filter(account__owner_id=account.owner_id,desired='running').exclude(account_id=account.pk).count()
+        others=AccountRuntimeControl.objects.filter(account__owner_id=account.owner_id,account__team_included=False,desired='running').exclude(account_id=account.pk).count()
         if others >= access['slots']:
             return {'eligible':False,'code':'ACCOUNT_CAPACITY_REQUIRES_REVIEW',**access}
         return {'eligible':True,'code':'SUBSCRIPTION_ACCESS_ACTIVE',**access}
@@ -51,7 +57,7 @@ def subscription_access(account, *, at=None):
     # Between the effective time and the billing tick, old selections must not
     # authorize a larger fleet than the newly paid package covers.
     boundary_changed = (sub.cancelled_at and sub.paid_through and now >= sub.paid_through) or access['slots'] < sub.slots
-    if boundary_changed and TradingAccount.objects.filter(owner_id=account.owner_id).count() > access['slots']:
+    if boundary_changed and TradingAccount.objects.filter(owner_id=account.owner_id,team_included=False).count() > access['slots']:
         return {'eligible':False,'code':'ACCOUNT_CAPACITY_REQUIRES_REVIEW',**access}
     choice = PackageAccountChoice.objects.filter(pk=account.pk).first()
     if choice:
@@ -62,7 +68,7 @@ def subscription_access(account, *, at=None):
             return {'eligible':False, 'code':'PACKAGE_ACCOUNT_NOT_SELECTED',
                     'remaining':max(0, access['slots'] - occupied(account.owner_id)), **access}
         return {'eligible':True, 'code':'SUBSCRIPTION_ACCESS_ACTIVE', **access}
-    count=TradingAccount.objects.filter(owner_id=account.owner_id).count()
+    count=TradingAccount.objects.filter(owner_id=account.owner_id,team_included=False).count()
     if count>access['slots']:
         # Do not silently choose which customer's accounts survive a capacity
         # mismatch. Existing positions are managed separately, never liquidated.

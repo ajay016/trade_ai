@@ -106,13 +106,13 @@ def final_profit_blocker(sub, now):
     from trading.models import TradingAccount
     end=datetime.combine(sub.cancelled_at.astimezone(utc.utc).date()+timedelta(days=1),time.min,tzinfo=utc.utc)
     if now<end:return 'New entries are stopped. The final UTC profit day must finish before switching; open positions remain managed.'
-    accounts=TradingAccount.objects.filter(owner_id=sub.owner_id)
+    accounts=TradingAccount.objects.filter(owner_id=sub.owner_id,team_included=False)
     for account in accounts:
         progress=CollectionProgress.objects.filter(account=account).first()
         if not progress or not progress.covered_until or progress.covered_until<end:
             return 'Waiting for final broker history before clearing profit-sharing dues.'
     from django.db.models import Q
-    outcomes=AllocationOutcome.objects.filter(account__owner_id=sub.owner_id).filter(
+    outcomes=AllocationOutcome.objects.filter(account__owner_id=sub.owner_id,account__team_included=False).filter(
         Q(opened_at__gte=sub.profit_started_at) | Q(activity_at__gte=sub.profit_started_at))
     if outcomes.exclude(state__in=('CLOSED','NO_TRADE')).exists():return 'Close remaining system positions or pending orders and reconcile their results before switching.'
     last=outcomes.filter(state='CLOSED',closed_at__isnull=False).order_by('-closed_at').first()

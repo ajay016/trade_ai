@@ -12,7 +12,7 @@ OPEN = ('waiting', 'payment', 'scheduled', 'prepaid_switch', 'prepaid_return')
 
 def candidates(sub):
     # Stable even when labels change. Preserve live accounts before demo accounts.
-    return TradingAccount.objects.filter(owner_id=sub.owner_id).order_by('-environment', 'created_at', 'pk')
+    return TradingAccount.objects.filter(owner_id=sub.owner_id, team_included=False).order_by('-environment', 'created_at', 'pk')
 
 
 def selection(item, accounts):
@@ -69,7 +69,7 @@ def save_selection(actor, subscription_id, change_id, values, *, page_token=None
 
 def running_accounts(sub):
     from operations.models import AccountRuntimeControl
-    return set(AccountRuntimeControl.objects.filter(account__owner_id=sub.owner_id, desired='running').exclude(
+    return set(AccountRuntimeControl.objects.filter(account__owner_id=sub.owner_id, account__team_included=False, desired='running').exclude(
         account__packageaccountchoice__selected=False).values_list('account_id',flat=True))
 
 

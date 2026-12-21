@@ -13,7 +13,7 @@ def activate_selected(actor,invoice_id,account_ids):
     except (ValueError,TypeError):raise ValidationError('Choose accounts from this customer.') from None
     if not ids or len(ids)>1000:raise ValidationError('Choose at least one customer account.')
     from trading.models import TradingAccount
-    accounts=list(TradingAccount.objects.filter(owner_id=invoice.subscription.owner_id,pk__in=ids))
+    accounts=list(TradingAccount.objects.filter(owner_id=invoice.subscription.owner_id,team_included=False,pk__in=ids))
     if len(accounts)!=len(ids):raise ValidationError('Every selected account must belong to this invoice’s customer.')
     from operations.automation import set_automation
     from operations.models import AccountRuntimeControl

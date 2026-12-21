@@ -58,10 +58,10 @@ def set_state(job, state):
 def package_covers_setup(account, sub, now):
     if not account.owner.is_active:
         return False
-    if settings.LOCAL_COMPOSE:
+    if account.team_included or settings.LOCAL_COMPOSE:
         from .entry_access import subscription_access
         access = subscription_access(account, at=now)
-        if access["state"] in {"owner", "trial", "complimentary"}:
+        if account.team_included or access["state"] in {"owner", "trial", "complimentary"}:
             return access["eligible"]
     if not sub:
         return False
@@ -73,7 +73,7 @@ def package_covers_setup(account, sub, now):
     choice = PackageAccountChoice.objects.filter(account=account).first()
     if choice:
         return choice.selected if choice.hosting_retained is None else choice.hosting_retained
-    return TradingAccount.objects.filter(owner_id=account.owner_id).count() <= access['slots']
+    return TradingAccount.objects.filter(owner_id=account.owner_id, team_included=False).count() <= access['slots']
 
 
 def native_target(account_id):

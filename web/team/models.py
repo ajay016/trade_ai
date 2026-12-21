@@ -1,4 +1,4 @@
-"""A team login never receives staff, superuser or customer privileges."""
+"""A team role adds scoped permissions to a personal login, never Django staff privileges."""
 import uuid
 
 from django.conf import settings

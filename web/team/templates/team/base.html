@@ -1,5 +1,5 @@
 {% extends "portal/panel_base.html" %}{% load static %}
-{% block page_styles %}{{ block.super }}<link rel="stylesheet" href="{% static 'team/team.css' %}"><script src="{% static 'team/team.js' %}" defer></script>{% endblock %}
+{% block page_styles %}{{ block.super }}<link rel="stylesheet" href="{% static 'team/team.css' %}?v=2"><script src="{% static 'team/team.js' %}" defer></script>{% endblock %}
 {% block panel_body %}
 <main id="content" class="tm" {% if request.team %}data-team-version="{{ request.team.revision }}" data-version-url="{% url 'team:version' %}" data-home="{% url 'team:home' %}"{% endif %}>
 {% for message in messages %}<div class="tm-feedback {{ message.tags }}" role="{% if message.level >= 40 %}alert{% else %}status{% endif %}">{{ message }}</div>{% endfor %}

@@ -53,6 +53,8 @@ class TradingAccount(models.Model):
     """Metadata only. No credentials, MT5 imports or broker execution in Phase 8.1."""
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    # A separate slot, never a paid subscription seat. Existing rows stay unchanged.
+    team_included = models.BooleanField(default=False, editable=False)
     label = models.CharField(max_length=100)
     broker = models.CharField(max_length=80)
     server = models.CharField(max_length=120)
@@ -113,7 +115,13 @@ class TradingAccount(models.Model):
 
     class Meta:
         ordering = ["created_at", "id"]
-        constraints=[models.UniqueConstraint(fields=["owner","creation_request_id"],name="account_creation_once_per_owner")]
+        constraints=[
+            models.UniqueConstraint(fields=["owner","creation_request_id"],name="account_creation_once_per_owner"),
+            models.UniqueConstraint(fields=["owner"], condition=models.Q(team_included=True),
+                                    name="one_team_account_per_owner"),
+            models.CheckConstraint(condition=models.Q(team_included=False) | models.Q(environment="live", broker__iexact="exness"),
+                                   name="team_account_real_exness"),
+        ]
 
     @classmethod
     def visible_to(cls, user):

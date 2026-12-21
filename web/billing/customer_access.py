@@ -14,6 +14,16 @@ from .services import root_required
 REGISTRATION_ACCESS_STATES = ('trial', 'paid', 'grace', 'complimentary')
 
 
+def registered_customers(kind=None):
+    customers = get_user_model().objects.filter(
+        is_active=True, is_superuser=False, is_staff=False, signup_pending=False).exclude(email='')
+    if kind == CustomerAccessGrant.SANDBOX:
+        return customers.filter(models.Q(team_membership__isnull=True) |
+                                models.Q(team_membership__accepted_at__isnull=False,
+                                         email_verified_at__isnull=False))
+    return customers.filter(team_membership__isnull=True)
+
+
 def grant_for(owner, kind):
     if not owner.is_active or owner.is_superuser or not owner.email_verified_at:
         return None
@@ -33,8 +43,7 @@ def set_membership(actor, kind, email, *, add, customer_id=None):
     if add:
         tester = None
         if kind == CustomerAccessGrant.SANDBOX:
-            registered = get_user_model().objects.select_for_update(of=("self",)).filter(
-                email__iexact=email, is_active=True, is_superuser=False, team_membership__isnull=True, signup_pending=False)
+            registered = registered_customers(kind).select_for_update(of=("self",)).filter(email__iexact=email)
             if customer_id is not None:
                 registered = registered.filter(pk=customer_id)
             tester = registered.first()
@@ -100,6 +109,11 @@ def trading_access(owner, sub, at=None):
     grant = grant_for(owner, CustomerAccessGrant.FREE)
     if not grant or original_payment_due(owner.pk, now):
         return access
+    # An old free grant may still exist after a paid plan expires. Never
+    # authorize two complimentary logins on the same active team membership.
+    from team.allowance import active_members
+    if active_members().filter(user_id=owner.pk, user__tradingaccount__team_included=True).exists():
+        return access
     # A complimentary seat must not mask expiry while this customer is testing paid access.
     if settings.NOWPAYMENTS_ENVIRONMENT == 'sandbox' and grant_for(owner, CustomerAccessGrant.SANDBOX):
         return access
@@ -118,7 +132,7 @@ def choose_free_account(owner, account_id):
     grant = CustomerAccessGrant.objects.select_for_update().filter(email=owner.email.lower(), kind='free', ended_at=None).first()
     if not grant or trading_access(owner, sub)['state'] != 'complimentary':
         raise ValidationError('A current one-account allowance is required.')
-    account = TradingAccount.objects.filter(pk=account_id, owner=owner, environment='live').first()
+    account = TradingAccount.objects.filter(pk=account_id, owner=owner, environment='live', team_included=False).first()
     if not account:
         raise ValidationError('Choose one of your real trading accounts.')
     if grant.selected_account_id and grant.selected_account_id != account.pk and AccountRuntimeControl.objects.filter(

@@ -3,12 +3,17 @@
 <header><div><p class="account-kicker">MetaTrader 5</p><h2 id="register-title">Add an account</h2></div><button type="button" class="dismiss-register" data-close-registration aria-label="Close add account">&times;</button></header>
 {% if payment_block %}<div class="mt5-register-form"><p>{{ payment_block }}</p><a class="button primary" href="{{ payment_url }}">{{ payment_label }}</a></div>
 {% elif recovery_message %}<div class="mt5-register-form"><h3>Original profile recovery required</h3><p role="alert">{{ recovery_message }}</p></div>
+{% elif team_usage and not team_usage.remaining %}
+<div class="mt5-register-form"><h3>Your included account is in use</h3>
+<p>{{ team_usage.included }} uses your free team allowance. Choose a package covering {{ team_usage.next_package }} paid account{{ team_usage.next_package|pluralize }} to add another.</p>
+<a class="button primary" href="{% url 'customer-offers' %}?accounts={{ team_usage.next_package }}">View eligible packages →</a></div>
 {% elif needed %}<div class="mt5-register-form"><h3>Your plan covers {{ account_limit }} account{{ account_limit|pluralize }}</h3>
 <p>To add account {{ needed }}, choose a package with a higher limit.</p>
 {% if upgrade %}<p><strong>{{ upgrade.name }}</strong> covers up to {{ upgrade.bundle_size }} accounts for {{ upgrade.currency }} {{ upgrade.effective_price }} per month.</p>{% endif %}
 <a class="button primary" href="{% url 'customer-offers' %}?accounts={{ needed }}">Review eligible packages</a></div>
 {% else %}<form method="post" action="{% url 'account-register' %}" data-result-url="{% url 'registration-status' form.request_id %}" class="mt5-register-form">{% csrf_token %}
 <input type="hidden" name="request_id" value="{{ form.request_id }}">
+{% if team_usage %}<p class="notice">{% if team_usage.included %}This account will use a paid slot. Your included team account stays free.{% else %}Your team role includes this real Exness account at no charge. Your paid slots stay available.{% endif %}</p>{% endif %}
 <fieldset class="account-modes"><legend>Account type</legend>{% if not real_only %}<label><input type="radio" name="environment" value="demo" checked><span>Demo</span></label>{% endif %}<label><input type="radio" name="environment" value="live" {% if real_only %}checked{% endif %}><span>Real</span></label></fieldset>
 {% if not request.user.is_superuser %}<aside class="mode-note real-note register-partner-guide" aria-label="Exness partner requirement">
 <strong>Link your Exness account before connecting</strong>

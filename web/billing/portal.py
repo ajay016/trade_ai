@@ -371,7 +371,7 @@ def customer(request, customer_id=None):
             pass
     capacity_choice = (sub and access_state['state'] in ('paid', 'grace') and
                        PackageAccountChoice.objects.filter(account__owner=owner, selected=False).exists() and
-                       TradingAccount.objects.filter(owner=owner).count() > access_state['slots'])
+                       TradingAccount.objects.filter(owner=owner,team_included=False).count() > access_state['slots'])
     from .trials import requests as trial_requests
     trial_request = trial_requests().filter(owner=owner).first()
     return response(request,'billing/customer.html',{'trial_request':trial_request, 'title':'Customer billing' if customer_id else 'My billing',
@@ -379,7 +379,7 @@ def customer(request, customer_id=None):
         'current_receipt':current_receipt(sub, sub.active_package()) if sub else None,
         'initial_invoice':initial_invoice, 'can_open_first_payment':before_paid_access and not initial_invoice and not sub.payment_hold,
         'billing_owner':owner,'selected_customer':owner if customer_id else None,'events':events,'event_pages':event_pages,
-        'free_accounts':TradingAccount.objects.filter(owner=owner,environment='live') if summary.get('complimentary') and owner==request.user else (),
+        'free_accounts':TradingAccount.objects.filter(owner=owner,environment='live',team_included=False) if summary.get('complimentary') and owner==request.user else (),
         'free_selected':summary.get('free_selected'),
         'capacity_choice':capacity_choice,'sub':sub,'access_state':access_state,'renewal_price':renewal_price,'renewal_unit':renewal_unit,'invoices':rows,
         'trial_revision':subscription_revision(sub) if request.user.is_superuser and sub and sub.trial_end

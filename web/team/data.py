@@ -28,7 +28,9 @@ def records(key, search=""):
     elif key == "plans":
         rows = rows.filter(removed_at=None, historical_terms=False)
     elif key == "refunds":
-        rows = rows.filter(paid_at__isnull=False)
+        rows = rows.filter(paid_at__isnull=False, subscription__owner__team_membership__isnull=True)
+    elif key == "trials":
+        rows = rows.filter(owner__team_membership__isnull=True)
     elif key == "limits":
         from operations.host_setup import machines_with_counts
         rows = machines_with_counts().select_related(None).annotate(in_use=F("installed") - F("cleaning"))

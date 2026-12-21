@@ -83,6 +83,7 @@ def _create_draft_account(owner, data, at, setup_password, placement_approval=No
         raise ValidationError('Enter the exact Exness MT5 server from your broker account.')
     paid_subscription = None
     grouped = False
+    included = False
     if not owner_plan_exempt(owner):
         sub=Subscription.objects.select_for_update().filter(owner=owner).first()
         from billing.customer_access import REGISTRATION_ACCESS_STATES, trading_access
@@ -94,12 +95,20 @@ def _create_draft_account(owner, data, at, setup_password, placement_approval=No
         if access.get('reason') == 'overdue_profit':
             from billing.services import OVERDUE_PROFIT_MESSAGE
             raise ValidationError(OVERDUE_PROFIT_MESSAGE)
-        if state not in REGISTRATION_ACCESS_STATES:
+        from team.allowance import eligible, included_account
+        team = eligible(owner, sub, access, lock=True)
+        if team:
+            if canonical["environment"] != "live":
+                raise ValidationError("Team administrators can add real Exness accounts only.")
+            included = included_account(owner, access) is None
+            if not included and not grouped:
+                raise ValidationError("Your included team account is in use. Choose a paid package for additional accounts.")
+        elif state not in REGISTRATION_ACCESS_STATES:
             raise ValidationError("An active subscription or trial is required")
         if state != "trial" and canonical["environment"] != "live":
             raise ValidationError("Paid packages accept real Exness MT5 accounts only.")
-        registered = TradingAccount.objects.filter(owner=owner).count()
-        if registered >= access["slots"]:
+        registered = TradingAccount.objects.filter(owner=owner, team_included=False).count()
+        if not included and registered >= access["slots"]:
             plan = 'One free account' if state == 'complimentary' else ('Free trial' if state == 'trial' else sub.package.name)
             seats = access["slots"]
             raise ValidationError(f"{plan} covers {seats} trading account{'s' if seats != 1 else ''}. "
@@ -126,16 +135,17 @@ def _create_draft_account(owner, data, at, setup_password, placement_approval=No
         check_owner(candidate, owner.pk)
     deferred = False
     try:
-        seat = seat_for_registration(owner, at, paid_subscription=paid_subscription,
+        seat = seat_for_registration(owner, at, paid_subscription=paid_subscription, team_slot=included,
                                      request_id=request_id, approval=placement_approval, grouped=grouped)
     except ValidationError as exc:
-        if getattr(exc, 'code', None) != 'windows_capacity_full' or not setup_password or not paid_subscription:
+        if (getattr(exc, 'code', None) != 'windows_capacity_full' or not setup_password
+                or not (paid_subscription or included)):
             raise
         deferred = True
         seat = None
     try:
         with transaction.atomic():
-            account=TradingAccount.objects.create(owner=owner,label=canonical["label"],broker=data["broker"].strip(),
+            account=TradingAccount.objects.create(owner=owner,team_included=included,label=canonical["label"],broker=data["broker"].strip(),
                 server=data["server"].strip(),masked_login="***"+(canonical["login"][-4:] if len(canonical["login"])>4 else ""),environment=canonical["environment"],
                 partner_status='pending' if data['environment']=='live' and not owner.is_superuser else '',
                 pending_fingerprint=fingerprint,creation_request_id=request_id,creation_digest=digest,identity_claim_key=claim_key)

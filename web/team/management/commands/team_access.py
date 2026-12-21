@@ -1,4 +1,5 @@
 """Operator equivalent for the primary owner's Team management screens."""
+from uuid import UUID
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.management.base import BaseCommand, CommandError
 from django.core.paginator import Paginator
@@ -13,7 +14,8 @@ class Command(BaseCommand):
     help = "Manage team access as the primary owner. Never prints invitation codes."
 
     def add_arguments(self, parser):
-        parser.add_argument("action", choices=("list","features","invite","show","history","set","suspend","resume","resend"))
+        parser.add_argument("action", choices=("list","features","invite","promote","show","history","set","suspend","resume","resend"))
+        parser.add_argument("--customer", type=UUID)
         parser.add_argument("--owner", required=True)
         parser.add_argument("--email")
         parser.add_argument("--name")
@@ -43,7 +45,11 @@ class Command(BaseCommand):
         if action == "list":
             self.display(members.order_by("-invited_at","pk"), opts["page"], self.describe)
             return
-        if action == "invite":
+        if action == "promote":
+            if not opts["customer"]:
+                raise CommandError("Provide the verified customer's public ID with --customer.")
+            member, sent = services.promote(actor, opts["customer"]), True
+        elif action == "invite":
             if not opts["email"] or not opts["name"]:
                 raise CommandError("Provide --email and --name.")
             member, sent = services.invite(actor, opts["email"], opts["name"])

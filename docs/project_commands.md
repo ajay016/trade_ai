@@ -14814,3 +14814,7 @@ WEB_NOWPAYMENTS_IPN_SECRET='PRIVATE_PRODUCTION_IPN_SECRET'
 Use **Workspace settings → [Team management](https://tradehum.com/workspace/team/)** after release. The [operator guide](team_management.md) covers login, invitation delivery, access editing, suspension and restoration. It includes exact PowerShell verification and `python web/manage.py team_access` equivalents for list, invite, resend, features, show, set, suspend, resume and history. Existing deployments need the team migration, static collection and web service restart before use.
 
 The [local verification section](team_management.md#local-verification) includes the isolated cluster start and stop commands and an ephemeral test key for existing worker enrollment fixtures. Run the browser inventory separately from other tests using the same retained test database.
+
+## P2 · Team roles for existing customers
+
+The [team guide](team_management.md) covers the customer picker, separate invitations, changing grants and the isolated test commands. The owner can also use `python web/manage.py team_access promote --owner OWNER_EMAIL --customer CUSTOMER_PUBLIC_UUID` in the configured web environment. This acts on one verified customer and creates an active membership with no delegated permissions. It changes no password, sends no invitation and reserves no terminal. Use `team_access show` before making permission or suspension changes. A new installation needs the team app and trading migration 0012.
