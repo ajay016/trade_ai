@@ -1,3 +1,15 @@
+## P3 isolated demo
+
+One local [desktop](../p3/desktop.py) and one [CLI](../p3/__main__.py) use
+the same controller. [Terminal](../p3/terminal.py) owns demo identity and
+signed portable setup. [Strategy](../p3/strategy.py) builds opposite requests
+with P2 checks and request formatting. [Execution](../p3/execution.py) owns
+one approved pair, reconciliation and limited protective closure.
+[Records](../p3/records.py) owns private SQLite observations, durable intents,
+the observation gate and cooldown. One optional local recorder process.
+Zero customer screens, server jobs or existing P1 or P2 data migrations.
+[Tests](../tests/test_p3.py) and [operator guide](p3_demo.md).
+
 ## Private Telegram alert delivery
 
 - `web/operations/capacity_alerts.py` owns ID validation, the form, enabled destinations, hosting queue and Telegram transport. `web/operations/models.py` and `migrations/0048_private_telegram_recipients.py` retain the existing setting name and store one private ID per line. A valid single ID survives the upgrade. An invalid or shared destination is cleared and disabled. Only unclaimed, unsent legacy rows for an enabled private ID are bound. Sent records and uncertain provider claims retain their history.

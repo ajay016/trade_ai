@@ -1,3 +1,9 @@
+## P3 local experiment
+
+Open [P3.cmd](../P3.cmd) or run `.\venv\Scripts\python.exe -m p3 report`
+from trade_ai. [Local controls, CLI equivalents and tests](p3_demo.md).
+The recorder only observes quotes. Every demo submission requires confirmation.
+
 ## Private Telegram alerts
 
 ### Local PC

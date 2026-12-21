@@ -1,0 +1,204 @@
+"""Local Windows monitor. Closing the window leaves the independent recorder running."""
+import json
+import queue
+import subprocess
+import sys
+import threading
+import tkinter as tk
+from tkinter import messagebox, ttk
+
+from .execution import APPROVAL
+from .terminal import ENV, ROOT
+
+CREAM, DARK, MUTED = "#f3f1e6", "#14191c", "#515b59"
+ORANGE, LIME, PAPER = "#ff632c", "#d4f732", "#e3e4d6"
+
+
+def details(data):
+    """Show the quote time beside the proposed prices so they can't be mistaken for fills."""
+    facts = data.get("last_preview", data)
+    if not facts.get("plan"):
+        return json.dumps(data, indent=2)
+    costs = float(facts["pair_spread_usd"]) + float(facts["estimated_pair_fees_usd"])
+    lines = [
+        f"Last preview   /   {facts['quote_at'][:19].replace('T', ' ')} UTC    ·    No order sent",
+        f"{facts['symbol']}   ·   Balance ${float(facts['balance']):.2f}   ·   "
+        f"Leverage 1:{facts['leverage']}   ·   Combined margin ${float(facts['combined_margin_usd']):.2f}",
+        f"Pair spread ${float(facts['pair_spread_usd']):.2f}   +   "
+        f"Estimated fees ${float(facts['estimated_pair_fees_usd']):.2f}   =   ${costs:.2f}",
+        "",
+        "Side      Lots         Entry          Stop         Target",
+    ]
+    for row in facts["plan"]:
+        lines.append(f"{row['side']:<9} {row['volume']:<6} {float(row['price']):>12.3f}"
+                     f" {float(row['sl']):>13.3f} {float(row['tp']):>14.3f}")
+    checks = facts.get("broker_checks", [])
+    count = sum(c["check_passed"] for c in checks)
+    lines.extend(["", f"Broker checks passed   {count}/2",
+                  "   ·   ".join(facts["demo_blockers"]) or "Demo entry still requires approval."])
+    if data.get("shadow_previews"):
+        lines.append(f"Previews {data['shadow_previews']}   ·   Completed pairs {data['completed']}"
+                     f"   ·   Wins {data['winners']}   ·   Losses {data['losses']}")
+    return "\n".join(lines)
+
+
+def duration(seconds):
+    hours, rem = divmod(seconds, 3600)
+    return f"{hours:02d}h {rem // 60:02d}m {rem % 60:02d}s"
+
+
+class Monitor:
+    def __init__(self, window, run, error):
+        self.window, self.run, self.error = window, run, error
+        window.title("TradeHum   /   P3 demo lab")
+        window.configure(bg=CREAM)
+        window.minsize(810, 595)
+        window.option_add("*Font", "{Segoe UI} 10")
+        self.messages = queue.Queue()
+        self.show_report = True
+        self.busy = False
+        self.buttons = {}
+        self.paused = False
+        top = tk.Frame(window, bg=DARK, padx=24, pady=15)
+        top.pack(fill="x")
+        self.label(top, "TradeHum   /   P3", LIME, 10)
+        self.status = self.label(top, "Exness Zero   ·   XAUUSD", CREAM, 19)
+        body = tk.Frame(window, bg=CREAM, padx=24, pady=15)
+        body.pack(fill="both", expand=True)
+        self.info = self.label(body, "Local demo only", DARK, 11)
+        ttk.Style(window).theme_use("clam")
+        ttk.Style(window).configure("P3.Horizontal.TProgressbar", background=ORANGE,
+                                   troughcolor=PAPER, borderwidth=0)
+        self.bar = ttk.Progressbar(body, style="P3.Horizontal.TProgressbar", maximum=86400)
+        self.bar.pack(fill="x", pady=(7, 12))
+        row = tk.Frame(body, bg=CREAM)
+        row.pack(fill="x")
+        self.values = []
+        for i, title in enumerate(("Quote changes", "Broker ticks", "Mean spread / oz", "Net P/L")):
+            row.columnconfigure(i, weight=1, uniform="stat")
+            box = tk.Frame(row, bg=PAPER, padx=12, pady=9)
+            box.grid(row=0, column=i, sticky="ew", padx=(0 if not i else 5, 0))
+            self.label(box, title, MUTED, 9)
+            self.values.append(self.label(box, "—", DARK, 15))
+        self.latest = self.label(body, "Waiting for the first observation", MUTED, 10)
+        controls = tk.Frame(body, bg=CREAM, pady=10)
+        controls.pack(fill="x")
+        for label, action in [("Check connection", "check"), ("Record quotes", "record"),
+                              ("Stop recording", "stop"), ("Report", "report"),
+                              ("Credentials", "credentials")]:
+            self.button(controls, label, action)
+        self.text = tk.Text(body, wrap="word", bg=DARK, fg=CREAM, relief="flat",
+                            font=("Consolas", 10), height=10, padx=16, pady=10)
+        scroll = ttk.Scrollbar(self.text, command=self.text.yview)
+        scroll.pack(side="right", fill="y")
+        self.text.configure(yscrollcommand=scroll.set, state="disabled")
+        self.text.pack(fill="both", expand=True)
+        footer = tk.Frame(body, bg=CREAM, pady=8)
+        footer.pack(fill="x")
+        self.button(footer, "Review one demo pair", "demo")
+        self.button(footer, "Reconcile fills", "reconcile")
+        self.button(footer, "Pause entries", "pause")
+        self.label(body, "Recording uses no orders. Closing this window leaves recording running.",
+                   MUTED, 9)
+        self.render("Report shows the last recorded preview. Check connection reads current quotes.")
+        self.refresh()
+
+    @staticmethod
+    def label(parent, value, color, size):
+        label = tk.Label(parent, bg=parent["bg"], fg=color, text=value, anchor="w",
+                         font=("Segoe UI", size, "bold" if size >= 11 else "normal"))
+        label.pack(fill="x", pady=1)
+        return label
+
+    def button(self, parent, title, action):
+        btn = tk.Button(parent, text=title, relief="flat", bd=0, fg=DARK, padx=12, pady=6,
+                        bg=ORANGE if action == "record" else PAPER, activebackground=LIME,
+                        cursor="hand2", command=lambda: self.perform(action))
+        btn.pack(side="left", padx=(0, 6))
+        self.buttons[action] = btn
+
+    def render(self, text):
+        self.text.configure(state="normal")
+        self.text.delete("1.0", "end")
+        self.text.insert("end", text)
+        self.text.configure(state="disabled")
+
+    def perform(self, action):
+        if self.busy:
+            return
+        if action == "credentials":
+            subprocess.Popen(["notepad.exe", str(ENV)])
+            return
+        if action == "pause" and self.paused:
+            action = "resume"
+        if action == "report":
+            self.show_report = True
+            self.render("Reading latest report…")
+            return
+        if action == "demo" and not messagebox.askyesno(
+            "Confirm one demo pair",
+            "Send one 0.10 lot BUY and one 0.10 lot SELL to the dedicated Exness demo?\n\n"
+            "Each planned stop is $10. Estimated fees for both are $2.20. Fills can differ. "
+            "P3 may close a confirmed unmatched position. No automatic repeat.",
+            default="no", parent=self.window
+        ):
+            return
+        self.busy = True
+        self.show_report = action == "record"
+        self.render("Checking…" if action != "demo" else "Checking demo order permissions…")
+
+        def process():
+            try:
+                if action == "record":
+                    subprocess.Popen([sys.executable, "-m", "p3", "record", "--seconds", "172800"],
+                                     cwd=ROOT, creationflags=subprocess.CREATE_NO_WINDOW)
+                    result = "Starting the separate recorder. Wait for RECORDING above."
+                else:
+                    result = self.run(action, approval=APPROVAL if action == "demo" else None)
+                    result = details(result)
+                self.messages.put(result)
+            except Exception as exc:
+                self.messages.put(self.error(exc))
+        threading.Thread(target=process, daemon=False).start()
+
+    def refresh(self):
+        if not self.messages.empty():
+            self.render(self.messages.get())
+            self.busy = False
+        running, eligible = False, False
+        try:
+            data = self.run("report")
+            signal = data["monitor"]
+            if self.show_report and data["last_preview"] and not self.busy:
+                self.render(details(data))
+            running = signal["status"] in {"CONNECTING", "RECORDING"}
+            count = data["fresh_seconds"]
+            self.bar["value"] = count
+            self.paused = data["entries_paused"]
+            eligible = (count >= data["required_seconds"] and not running and not self.paused
+                        and data["last_status"] in {"CLOSED", "NO ORDERS"})
+            self.status.configure(text="XAUUSD   /   " + signal["status"])
+            self.info.configure(text=f"Exness Zero demo    ·    {duration(count)} of 24 hours"
+                                + "    ·    " + data["last_status"])
+            self.latest.configure(text=signal.get("reason") or
+                f"Bid   {signal.get('bid','—')}     Ask   {signal.get('ask','—')}     "
+                f"{signal.get('quality','')}     {signal.get('at','')[:19]}  UTC")
+            mean = data["spread_mean"]
+            values = [f"{data['quote_changes']:,}", f"{data['broker_ticks']:,}",
+                      "—" if mean is None else f"${mean:.4f}", f"${float(data['net_usd']):.2f}"]
+            for label, value in zip(self.values, values, strict=True):
+                label.configure(text=value)
+        except Exception as exc:
+            self.info.configure(text=self.error(exc))
+        self.buttons["pause"].configure(text="Resume entries" if self.paused else "Pause entries")
+        for action, btn in self.buttons.items():
+            blocked = self.busy or (running and action in {"check", "record", "reconcile"})
+            blocked |= (action == "demo" and not eligible) or (action == "stop" and not running)
+            btn.configure(state="disabled" if blocked else "normal")
+        self.window.after(2000, self.refresh)
+
+
+def show(run, error):
+    window = tk.Tk()
+    Monitor(window, run, error)
+    window.mainloop()

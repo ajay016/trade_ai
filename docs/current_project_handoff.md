@@ -1,3 +1,17 @@
+## 21 December 2026 · P3 isolated demo pilot
+
+**Local PC** · [Setup and controls](p3_demo.md). Verified the separate signed
+portable MT5 executable, Exness demo identity, $100 USD balance, hedging and
+XAUUSD. At 05:38 UTC a 0.020 spread and $36.56 summed margin were observed.
+MT5 returned 0 for both 0.10 lot order checks. Algo Trading stayed disabled.
+Two short read-only captures completed. The separate 24-hour observation
+started at 05:44 UTC with a 48-hour wall limit. Recheck the current report.
+21 P3 and 73 related P2 offline tests passed. No orders sent. Real demo fills,
+fees, elapsed coverage, any profitability and automatic repetition remain
+unverified. New execution requires an explicit decision after monitoring.
+
+**Live server** · Unchanged. **Payment + email** · Unchanged.
+
 ## 20 December 2026 · Private Telegram recipients
 
 **Local PC** · The owner can save up to 20 private user IDs. Each recipient has a separate delivery and retry for hosting and trial alerts. Validation and sending reject shared chats and usernames. The test button reports accepted messages and identifies any failed entries by list position. Removing an ID cancels unclaimed deliveries, and retries check current settings. No channel publishing was added. See the [file map](project_file_map.md#private-telegram-alert-delivery) and [owner steps and test commands](project_commands.md#private-telegram-alerts).
