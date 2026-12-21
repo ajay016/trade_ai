@@ -292,6 +292,7 @@ def daily_gap(bars, prior):
 
 
 def stacked(fives, quarters, hours):
+    """Frozen R1 controls. V21_high is NOT the earlier-pivot version; see sweep_retest.sweeps."""
     for i, c in enumerate(fives):
         at = c["start"]
         hr = hours.get(at//timing.HOUR*timing.HOUR)
