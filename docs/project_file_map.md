@@ -20,6 +20,38 @@
 - `web/operations/capacity.py`, `capacity_alerts.py` and `operations/account_ready_email.html` handle paid shortages and account access through the existing capacity and communications jobs. `portal/capacity.html` distinguishes waiting and access mail.
 - Tests changed in `accounts/test_customer_email_flow.py`, `billing/test_trial_requests.py`, `billing/test_nowpayments.py`, `operations/test_capacity_reservations.py` and `operations/test_notifications.py` under `web`. See [callers, screens and existing data](billing_change_impact.md#19-december--trial-and-subscription-emails-before-advertising) and [commands](project_commands.md#customer-emails-before-advertising).
 
+## P1 R2 source audit
+
+**Local PC** · [Ledger and evidence](p1_source_audit.md) · [commands](project_commands.md#p1-r2-source-audit).
+One new offline CLI under src/trading_app, two actions; no other production
+consumer. No customer or owner screens, jobs, migrations, account, API,
+settings or trade execution changes. No read or write dependency on P2/P3.
+Local ignored output gold-r2-01 only. Earlier archives are read-only.
+
+- `decision_episodes/source_audit.py`: `scan` dispatches on finished
+  candles, `daily`, `wick_zones`, `block_returns`, `pennant` handle D1
+  context. `range_sweep` (V05), `m5_levels`/`reject` (V08/V10),
+  `h4_triggers` (V15–18), `second` (V22), `h1_zones`/`zone_entries`
+  (V24) and `block_triggers` (V29) own entry timing and stop anchors.
+- `decision_episodes/source_books.py`: `scan`, `sniper`, `retest`,
+  `reversals`, `atr_pads`, `ema_signs` handle the distinct book
+  and candle rules. `timed` and `opening` separate BOX from V26.
+- `services/source_audit.py`: `parents` validates the earlier results;
+  `resolve` checks trigger order and book sessions, `replay` requires the
+  old records to match exactly. `comparison` and `report` compare clocks,
+  paired outcomes, missing evidence and target grids. `run` publishes
+  once, `inspect` recomputes and verifies, `display` prints the selected slice.
+- Reused without edits: `decision_episodes/source_entries.py` (`idea`,
+  `trigger`), `sweep_retest.py` (`scan`), `source_frames.py` (`common`,
+  `exposure`), `source_retest.py` (`replay`, `net`, `comparison`) and
+  `simulator/trade_groups.py` (ordered leg exits and `_protect`).
+- `tests/test_source_audit.py`: 26 P1 regression cases for source
+  differences, timestamps, SL, expiry, partial profit, protection, cash,
+  unresolved evidence, comparison and write-once handling. See the command
+  list for the wider P1 checks. No deployment or live acceptance requested.
+
+**Live server** · None. **Payment + email** · None.
+
 ## P1 S05.3 breakout versus trend
 
 **Local PC** · [Study](p1_s05_trend.md) · [commands](project_commands.md#p1-s053-breakout-versus-trend).

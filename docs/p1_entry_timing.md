@@ -70,6 +70,10 @@ Neither approach is the presumed winner.
 
 ## What the sources actually distinguish
 
+**R2 clarification.** Use the [source ledger](p1_source_audit.md#one-source-at-a-time)
+for the corrected individual rules. The strategy cards below include
+research combinations; they are not verbatim entry rules from one source.
+
 [Source ledger: IDs, digests and exclusions](p1_playbook_screen.md#source-ledger).
 Rechecked the 34 video files using sampled chart frames and targeted
 Hindi audio, and the 12 PDF files (eight different books, 84 pages across
@@ -82,7 +86,8 @@ every discretionary cue was captured, or evidence of a win rate.
 | V27 00:17–01:16 vs V29 00:16–00:50, 01:04–01:25, 01:42–02:13 | V27: a finished daily raid and recovery, then an H1 rejection (M30 alternative), then a 2–5 minute block **return**. V29: do **not** enter just because price touches the block. Finish the retest candle, then watch its high/low break. Structure change, gap overlap and sweep are alternatives in V29, not three compulsory confirmations. Applying its timing to V27 is **our comparison**. |
 | V01 00:05–00:50; V21 00:04–00:40 | Previous H1 candle reclaimed → corresponding M15 reclaim → M5 block in V01 (push vs return). V21 shows H1 sweep of an **earlier peak** → M5 rejection there; H4 → M15 is an alternative. Neither mandates D1 trend agreement. [Corrected replay and combinations](p1_sweep_retest.md). |
 | V06 00:06–00:40 vs V34 00:13–00:46 | V06 waits for a **daily close** back inside, then looks the **next day** inside that wick on M15. V34 uses yesterday's high/low as a line **today** and requires an M15 raid, swing break, gap, return and engulf. Using today's eventual daily close in V34 would look ahead. |
-| V24 02:46–03:26, 03:42–04:39, 05:11–06:07, 06:35–08:04; V08 05:00–05:35; V10 02:15–02:58, 04:53–05:35 | A decisive close beyond a zone and a pullback that holds it are different from piercing and reclaiming it. At H1 structure, wait for the lower-frame shift and the return to the gap/block of **that push**, not an arbitrary nearby rectangle. |
+| V24 02:46–03:26, 03:42–04:39, 05:11–06:10, 06:35–08:04 | H1 structure, M5 timing. Break + hold, reversal close or just inside, and shift + gap return are separate entries. A later break of the reversal candle is not the narrated choice. |
+| V08 04:21–05:29; V10 02:15–04:30, 04:54–06:45 | Both on M5. V08 returns to a gap; V10 requires displacement and a rejection at the block or prior supply/demand. Do not add V24's H1 filter. |
 | V05 00:19–00:45; V02 00:18–00:45; V22 00:08–00:35 | Prior M15 range with M5 rejection; prior-day box with M15 edge wick; or a weak first bounce followed by a second raid, recovery, local break and pullback. Three different starting points. |
 | V12 01:14–01:38; V13 01:06–01:30; V15–18; V26 00:21–01:05 | A break **after** the pin, a retest **close** after breakout, and the break of a mother or baby range are different clocks. V26 explicitly uses M1 after a particular opening M5 range, not for every pattern. |
 

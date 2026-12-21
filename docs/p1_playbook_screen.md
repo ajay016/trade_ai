@@ -124,6 +124,10 @@ retraining, threshold search, order deployment or use of sealed outcomes.
 
 ## Source ledger
 
+These IDs also index the [R2 passage and rule audit](p1_source_audit.md).
+Use R2 for entry timing and stops. This screen's pooled families and
+fixed-horizon labels are historical comparisons, not source reproductions.
+
 **Current plan:** [multi-timeframe entry cards and first paired comparison](p1_entry_timing.md).
 The screen and its one-hour proposals below are historical, not the
 next experiment. In particular V27's block return and V29's later candle
@@ -144,9 +148,9 @@ SHA-256 hex digits. Calls to comment, subscribe or install software are not rule
 | V05 | 15 Min Candle Ka Secret 5 · D6EDE304 | M15 range → M5 sweep and retest rejection. Stop past rejection candle; 5–6R is an aspiration, not evidence. |
 | V06 | 1D DAILY BIAS + 15M WICK · C04B4484 | Daily sweep, refine inside yesterday’s wick on M15, confirmation at breaker/block/gap instead of an immediate open. Three alternate definitions. |
 | V07 | Absorption, exhaustion, t · 806B410F | Absorption, exhaustion, takeover only at levels. Promotional examples, no measurable order flow supplied. |
-| V08 | Agar Aapka Stop Loss Baar · C20F1B88 | Structure change, liquidity, supply/demand and gap retest. Related to C below, not four independent votes. |
+| V08 | Agar Aapka Stop Loss Baar · C20F1B88 | M5 supply/demand, raid, structure change and return to the gap from that push. No H1 mapping requirement. |
 | V09 | Big pole, small triangle · 1095685D | Pole and narrowing pennant continuation. Separate compression family; not a two-candle inside bar. |
-| V10 | Bullet startegy learn Per · F04ED0FC | Silver Bullet sequence: sweep, shift, displacement, return to block or gap, opposing liquidity. Source for C; no claim to duplicate a session-specific version. |
+| V10 | Bullet startegy learn Per · F04ED0FC | M5 sweep, shift, displacement, rejection on return to last opposite block or prior supply/demand. Do not substitute V08's gap entry or add a session clock. |
 | V11 | CHANGE OF CHARACTER + LIQ · 60A376F2 | Change of character: a staircase of pivots differs from a vertical move; sharp moves without intervening swings are a warning. Separate possible context, not a measured stop inventory. |
 | V12 | Comment 'PIN' · 2D8400AD | Same PIN family as PDF. Clip uses a high break; study waits for a close. Promotional hit rate ignored. |
 | V13 | Comment 'TRAP' · 62720CB4 | Same retest as TRAP. The PDF fills in the activity/timeframe omitted in the reel. Not a second source of performance. |

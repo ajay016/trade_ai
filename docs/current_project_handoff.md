@@ -26,6 +26,39 @@ Open `../TradeHum-Media/Preview.html` beside the repository to play the ten 1080
 
 **Payment + email** · Final isolated run passed 224 tests, including simulated NOWPayments verification, no early reservation, duplicate and stale delivery protection, a disconnected server, owner UI and 1,000 customers competing for ten places. Windows denied 55438. The existing test cluster recovered on temporary loopback port 45438 and was stopped after testing. Local SMTP authentication passed with zero messages sent. Real inbox delivery and the production fleet have not been tested in this change.
 
+## P1 R2 source audit
+
+**Local PC · 21 December 2026.** Correction requested before S06. [One source
+at a time, rules, caveats and results](p1_source_audit.md) · [commands](project_commands.md#p1-r2-source-audit)
+· [file map](project_file_map.md#p1-r2-source-audit) · [plan](xauusd_research_plan.md#p1-r2-source-audit).
+Use R2 for source interpretation, retain R1/R1b/R1c and blended tests as
+historical comparisons. 34 clips reviewed via selected frames and audio,
+12 PDFs (8 distinct). 22 clips and 7 books represented by 62 source-related
+rows including adaptations, not 62 exact methods. 12 clips + CANDLE context
+only. V24_break is an extra non-source control, as are both owner channel
+rows. V24_wick tests the stated close; no invented inside-entry price.
+
+Source ledger 341ba64, implementation ab12867 (P1-only 53599b3 / 8a9c873).
+Ran offline on 64 previously seen development windows, 40,117,559 quotes;
+inspected ignored `data/research/xauusd/source_retest/gold-r2-01` (report
+83601ffa). All 908 prior records reproduced. Separately verified explicit
+70% allocations against all 6,822 chart paths including controls; 2,250
+protection requests at TP1. 352 P1 tests passed (323 including 26 new,
+plus 29 tick outcome tests). pip check clean. No orders, no training,
+no reserved outcomes or real broker fills. No .env changes.
+
+**Conclusion:** TP1 5 / 60% off, 8 positive, 25 negative, 29 without
+comparable completions. No positive source-related row over ten pairs.
+V05 new retest OR: −144.32/−14.34 on 81, 45 fills unresolved. HUNT
+resistance +181.66/+211.66 on nine pairs, assumed M15/M5. V18 inside
+H4 +458.24/+438.18 on ten, flips negative in missing-stop scenario.
+No promotion. Need different verified ordered quotes to replicate the
+leads without changing them. **Next S06** separate timing question, then
+S07a and stop. No source or strategy inference from the prior S05.3 park.
+
+**Live server** · No access, deployment, P2/P3 runtime or execution change.
+**Payment + email** · None.
+
 ## P1 S05.3 breakout versus trend
 
 **Local PC · 21 December 2026.** Completed decision 1/3; **park S05.3**.

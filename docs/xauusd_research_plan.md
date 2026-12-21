@@ -10,6 +10,38 @@
 
 **Local PC** · Signup, pending trial and paid capacity notifications are implemented. **Live server** · Rollout and queue checks remain. **Payment + email** · Confirm receipt in controlled inboxes with a sandbox capacity rehearsal before promoting the service. [Test sequence](project_commands.md#customer-emails-before-advertising). Trading and research rules are unchanged.
 
+## P1 R2 source audit
+
+**Local PC · 21 December 2026.** [R2 correction complete](p1_source_audit.md#results)
+before S06. This repairs source attribution and replays the entry/stop
+rules with the owner's exits on development quotes. It does not consume
+a new blind sample or add another search round. Preserve the original
+record. Keep alternatives separate: V05 M15 range then M5 raid/retest,
+V08 M5 throughout, V21 earlier H1 swing then M5 rejection, V27 return vs
+V29 break of completed retest. No universal timeframe, stop or confluence.
+
+- **Done:** S05.3 parked (decision 1/3). R2: 25 negative, 8 positive
+  (≤10 paired entries each), 29 no paired outcomes at primary settings,
+  excluding two owner comparisons and the non-source V24 break.
+- **Next: S06, decision 2/3.** [Existing design](p1_entry_research.md#2-s06--does-waiting-for-the-bigger-break-pay):
+  test the earlier baby close vs waiting for mother close on identical
+  M15/M5 setups on the existing 2016–25 development charts. This is an
+  isolated timing comparison, **not** a substitute for V18 H4 or the full
+  SNIPER PDF. Its three-bar entry watch is not an exit clock. Keep original
+  evidence gates. No new account, terminal or data service needed for it.
+- **Then S07a, decision 3/3.** Pre-London reclaim vs more confirmation;
+  stop this sequence including parks. No retrospective threshold or TP hunt.
+- **Separate replication gate, not a next grid:** HUNT resistance first;
+  bare V18 only as an H4 comparison. Keep geometry, risk and both grouped
+  exits unchanged. These are exploratory, selected after seeing results.
+  Require different authorized, non-reserved ordered bid/ask data and a
+  predeclared coverage and equal-risk check before claiming an improvement.
+  Without those, leave them unverified. A first move on M1 cannot settle
+  these exits. S01 4.3B–D still needs separate quote coverage. 4.4 ML,
+  5 forward and 6 shadow remain gated. No P1 trading authorization.
+
+**Live server** · None. **Payment + email** · None.
+
 ## P1 S05.3 breakout versus trend
 
 **Local PC · 21 December 2026.** Current P1 sequence, superseding the
