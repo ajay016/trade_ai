@@ -100,13 +100,59 @@ Use two inboxes you control. Rehearse the capacity shortage on an isolated stagi
 4. On staging, sign up with the second inbox and settle a sandbox package that cannot yet fit. Leave the account form unopened. Expect one waiting email. Find the subscriber in **Servers & waiting customers**. Follow the [Connection guide](https://tradehum.com/controllers/hosting/guide/) on that environment to bring sufficient new capacity online. Check the subscriber’s own reserved count. A partially available package must keep waiting.
 5. Confirm one access email arrives and opens Add account after sign-in. If details were submitted earlier, check **Account setup requests** and the separate connection result instead. On the owner capacity page see **Hosting requests** for mail status. Queued means processing is outstanding. Accepted by mail server means the provider accepted the handoff. Verify the inbox and spam folder before advertising. Never blindly retry an unconfirmed send.
 
+## P1 R1c swing retest
+
+**Local PC only** · [Meaning and results](p1_sweep_retest.md#findings).
+Already built. From the VS Code trade_ai root, existing venv activated;
+no MT5, new login, .env change or broker switch. To see the results:
+
+```powershell
+python -m trading_app.services.sweep_retest inspect
+```
+
+Expect `R1C_DEVELOPMENT_ONLY_NO_PROMOTION reproduced: 328` and side
+tables. V21_swing = earlier H1 peak/trough. V21_high = old repeated
+control. V05_retest = M15 range, M5 sweep and later rejection.
+`joint` counts groups finished under both target plans; net2/net3 are
+simulated USD for these groups, not all signals. Unknowns are not zeros.
+The last section pairs the same opportunities across different rules.
+`insufficient` is a research result, not a failed command.
+
+Optional sensitivity and regression checks:
+
+```powershell
+python -m trading_app.services.sweep_retest inspect --tp1 4 --percent 70
+python -m unittest tests.test_sweep_retest -v
+python -m unittest discover -s tests -p test_decision_episode_tick_outcomes.py
+python -m pip check
+```
+
+TP1 accepts 4, 5 or 6; percent 60 or 70. Matched clocks and stress
+only for primary 5/60. Expect 12 and 29 tests OK and no broken requirements.
+Broader offline regression used for this change (284 including the 12):
+
+```powershell
+python -m unittest tests.test_public_gold tests.test_s05_channels tests.test_s01_extension tests.test_s01_evidence tests.test_s01_comparison tests.test_entry_coverage tests.test_entry_timing tests.test_trade_groups tests.test_strategy_shapes tests.test_s05_structure tests.test_s05_stops tests.test_playbook_screen tests.test_source_retest tests.test_sweep_retest
+```
+
+Only for a missing R1c artifact on a PC with the original verified
+gold-r1-01, quotes-01 and matching development sources:
+`python -m trading_app.services.sweep_retest run`. Do not repeat on
+this PC. Output: `data\research\xauusd\source_retest\gold-r1c-01`.
+Already exists → inspect; missing or different sources → restore original
+local inputs; reconciliation error → stop and check artifacts. Never
+delete prior evidence or collect new data as a replacement.
+
+**Live server** · No steps. **Payment + email** · No steps.
+
 ## P1 R1 source retest
 
 **Local PC only** · [Rule and results ledger](p1_source_retest.md) ·
 [file map](project_file_map.md#p1-r1-source-retest). VS Code, repository root
 `trade_ai`, existing activated venv. No MT5, .env edits, login or broker switch.
 
-**Use R1b now**, not the first-pass M5 controls. Already run; nothing
+**Use R1b for the other rules**, [R1c for V21 and V01](#p1-r1c-swing-retest).
+Skip the first-pass M5 controls. Already run; nothing
 needs collecting. The second command shows how missing trades affect
 the totals and prints the H4 context of each V18 entry.
 

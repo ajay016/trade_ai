@@ -20,6 +20,32 @@
 - `web/operations/capacity.py`, `capacity_alerts.py` and `operations/account_ready_email.html` handle paid shortages and account access through the existing capacity and communications jobs. `portal/capacity.html` distinguishes waiting and access mail.
 - Tests changed in `accounts/test_customer_email_flow.py`, `billing/test_trial_requests.py`, `billing/test_nowpayments.py`, `operations/test_capacity_reservations.py` and `operations/test_notifications.py` under `web`. See [callers, screens and existing data](billing_change_impact.md#19-december--trial-and-subscription-emails-before-advertising) and [commands](project_commands.md#customer-emails-before-advertising).
 
+## P1 R1c swing retest
+
+**Local PC · 21 December 2026.** [Ledger](p1_sweep_retest.md) ·
+[CLI](project_commands.md#p1-r1c-swing-retest). One opt-in P1 CLI,
+no owner/customer screens, background jobs, deployments or migrations.
+
+- `src/trading_app/decision_episodes/source_entries.py:stacked`:
+  documentation only. Frozen R1 previous-candle controls, not V21 swings.
+- `src/trading_app/decision_episodes/sweep_retest.py`: rule owner.
+  `level` and `sweeps` freeze earlier levels. `following`, `rejection`,
+  `combinations` and `returns` separate first rejection, M15 confirmation,
+  M5 push and bid return. `controls` and `scan` build the comparisons;
+  `match`, `totals`, `results` count common parents, USD, risk, unknowns
+  and side-specific profiles. Reuses P1 source_frames and source_retest
+  for contiguous quote windows, bid checks and simulation.
+- `src/trading_app/services/sweep_retest.py`: only new caller. `run`
+  checks pinned inputs and costs, `verify_controls` compares all archived
+  paths, `publish` creates only gold-r1c-01, `inspect` verifies and
+  recomputes, `display` shows completed and matched groups.
+- `tests/test_sweep_retest.py`: 12 synthetic tests for chronology,
+  invalidation, alternate clocks, pairs, missing legs and artifact safety.
+  Also verified 328 real development controls, no change to previous
+  reports, simulator, risk or P2.
+
+**Live server** · None. **Payment + email** · None.
+
 ## P1 R1 source retest
 
 **Local PC** · [Rule ledger, interpretation and evidence](p1_source_retest.md)

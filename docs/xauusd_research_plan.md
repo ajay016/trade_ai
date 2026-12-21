@@ -10,12 +10,33 @@
 
 **Local PC** · Signup, pending trial and paid capacity notifications are implemented. **Live server** · Rollout and queue checks remain. **Payment + email** · Confirm receipt in controlled inboxes with a sandbox capacity rehearsal before promoting the service. [Test sequence](project_commands.md#customer-emails-before-advertising). Trading and research rules are unchanged.
 
+## P1 R1c swing retest
+
+**Local PC · 21 December 2026. Done, parked.** [R1c](p1_sweep_retest.md)
+corrects only V21 and tests the V01 return clock; retain R1b for the other
+rules. V05 is M15 range → M5 sweep → later M5 rejection. Never use V21_high
+as evidence about an older H1 peak. The corrected SHORT had five complete
+groups; LONG mirror eight. One extra stacked rejection, one push, zero
+stacked returns. No comparison passed the matched support rule. No
+new data, TEST, ML, risk changes or approval. Don't keep fitting filters
+on the same 64 days.
+
+**Next S05.3**, not run by R1c: check permission and coverage of the
+separate 2010–15 bars, predefine comparable trends with/without the M5
+break in H1 direction, then measure movement in both periods. Stop or park
+on unavailable data, poor coverage or an inconsistent difference. This is
+chart evidence, not bid/ask group P&L. Then S06 and S07a as below;
+S01 4.3B–D needs independent quote paths. 4.4 ML, 5 forward and 6 shadow
+remain gated. Same phase numbering and stopping rule.
+
+**Live server** · None. **Payment + email** · None.
+
 ## P1 R1 source retest
 
 **Local PC · 20 December 2026.** Owner correction R1/R1b complete for
 [the measured variants, with exclusions](p1_source_retest.md#findings).
 Source-specific entry, invalidation and chart SL take precedence over
-shared screen defaults. Main report is R1b, not R1. Both grouped exits
+shared screen defaults. Use R1b except for the R1c changes above. Both grouped exits
 tested without a time stop. No new ML. No strategy promoted. V18 H4
 earned more on ten finished cases but less per dollar risked than the
 fixed stop. Two missing groups could erase it. S01 D is sensitive to TP1.

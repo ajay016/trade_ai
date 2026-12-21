@@ -26,12 +26,35 @@ Open `../TradeHum-Media/Preview.html` beside the repository to play the ten 1080
 
 **Payment + email** · Final isolated run passed 224 tests, including simulated NOWPayments verification, no early reservation, duplicate and stale delivery protection, a disconnected server, owner UI and 1,000 customers competing for ten places. Windows denied 55438. The existing test cluster recovered on temporary loopback port 45438 and was stopped after testing. Local SMTP authentication passed with zero messages sent. Real inbox delivery and the production fleet have not been tested in this change.
 
+## P1 R1c swing retest
+
+**Local PC · 21 December 2026.** [Findings and trade trace](p1_sweep_retest.md#findings)
+· [commands](project_commands.md#p1-r1c-swing-retest) · [code](project_file_map.md#p1-r1c-swing-retest).
+For V21 use the earlier swing, **not** V21_high below. V05 is M15 range
+then M5 sweep and later M5 rejection. V01 uses prior H1 and M15 candles;
+retain both timings (M5 push vs actual block return). Combined filters
+are P1 hypotheses. See assumptions in e56bece, implementation 096af3b.
+Ran offline on the same 64 days, exactly reproduced 328 controls.
+Inspected ignored source_retest/gold-r1c-01 (report d6ae9813, paths
+f208e39e), also 4/70. Leave gold-r1-01 and gold-r1b-01 intact.
+
+At 5/60 corrected V21 SHORT 7 fills, 4 TP1 first, 3 stops first;
+two protected groups missing after TP1. Five completed −$52.10/−$42.10.
+Mirrored LONG eight completed +$27.68/+$17.68. No reliable matched
+advantage. Insufficient evidence, not a ranking. Do not promote, tune,
+open TEST or train. [Next S05.3 unchanged](xauusd_research_plan.md#p1-r1c-swing-retest).
+284 P1 tests plus 29 tick tests passed (one sandbox temp rename failed
+before full tick retry); pip check clean.
+
+**Live server** · None; P2 execution, accounts, settings and runtime
+untouched. **Payment + email** · None.
+
 ## P1 R1 source retest
 
 **Local PC · 20 December 2026.** [Rules, exclusions, trade trace and
 58-row comparison](p1_source_retest.md#findings) · [commands](project_commands.md#p1-r1-source-retest)
 · [impact](project_file_map.md#p1-r1-source-retest) · [plan](xauusd_research_plan.md#p1-r1-source-retest).
-Read this before using any older P1 result. Rechecked audio, chart clocks
+Read with R1c above before using any older P1 result. Rechecked audio, chart clocks
 and PDF rules. Source-specific tests on existing 64 quote days only.
 No training or sealed outcomes. R1 (11f93d0 design, 6e33044 implementation)
 reproduced 2,092 old group paths and 79 tagged S05 cases, then R1b

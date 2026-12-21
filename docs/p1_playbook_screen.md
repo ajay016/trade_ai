@@ -157,7 +157,7 @@ SHA-256 hex digits. Calls to comment, subscribe or install software are not rule
 | V18 | DAY 7-7 – INSIDE BAR CAND · CADE1C56 | Inside-bar high/low break, possible opposite mother stop. Different from the stricter PDF trigger and narrower stop in A. |
 | V19 | EMA CROSS PE BUY KIYA - M · 198B8232 | 9/20 EMA crossover vs distance from VWAP. A feed tick-weighted proxy would not be actual traded VWAP. |
 | V20 | Fibonacci levels are powe · 48092CFD | Anchor Fibonacci at meaningful extremes; reaction in zone, not automatic 0.618. Requires causal swing definition. |
-| V21 | Higher timeframe for dire · FFE175CA | Higher frame bias, smaller frame timing (H1/M5 shown). A hierarchy, not a signal. |
+| V21 | Higher timeframe for dire · FFE175CA | H1 sweep of an earlier peak → M5 rejection of that same high. H4/M15 alternative. [R1c: distinguish from V01 and V05](p1_sweep_retest.md). |
 | V22 | How do you know the sweep · 51F0D179 | Equal lows, weak bounce, second breach, reclaim and last high broken. Pullback, stop below low, old high target. C does not require two breaches. |
 | V23 | Is 80 second ki video ke · E93AB52D | M15 swing break plus 0.618–0.65 retracement overlapping gap, stop beyond gap, objective swing high. Separate filter, no ratio search. |
 | V24 | Level Sahi Hai, Lekin Ent · 936FAE64 | Support/resistance zones, cleanliness, reaction, break/retest vs sweep. Opposite branches; keep separate. |

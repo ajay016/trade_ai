@@ -1,6 +1,10 @@
 # P1 · R1 source correction · 20 December 2026
 
-**Use [R1b findings](#findings) and the [full comparison](#full-comparison).**
+**21 December: [R1c findings](p1_sweep_retest.md#findings) supersede the
+interpretation of V21_high and compare the two V01 clocks.** V21_high is
+the repeated previous-candle control, not an earlier swing. The V05 range
+is M15, the sweep and later rejection are M5. For the other rules use
+[R1b findings](#findings) and the [full comparison](#full-comparison).
 The first pass below is historical. Ten clocks in that pass are superseded
 by the chart-label correction, including all V15–18 rows. The old M5
 numbers must not be attributed to those presenters' H4 examples.
