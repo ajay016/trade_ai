@@ -189,7 +189,8 @@ def decisions(t, side, role, zone, v, ends, prices, i):
     return context, signals
 
 
-def horizontal(h1, m15, m5):
+def horizontal(h1, m15, m5, *, trend_comparison=False):
+    """S05.3 observes the same trend clock, but needs neither touch nor later retest."""
     hours, hp = h1
     quarters, qp = m15
     ends, prices = m5
@@ -228,23 +229,35 @@ def horizontal(h1, m15, m5):
             continue
         sign = SIGN[side]
         v = float(scale[q])
-        for role, kind in (("touch", "lower" if sign == 1 else "upper"),
-                           ("break", "upper" if sign == 1 else "lower")):
+        roles = (("touch", "lower" if sign == 1 else "upper"),
+                 ("break", "upper" if sign == 1 else "lower"))
+        for role, kind in (roles[1:] if trend_comparison else roles):
             key = (kind, history[kind][-1], role)
-            if key in seen:
+            if not trend_comparison and key in seen:
                 continue
             first = bisect_left(hours, now-60*DESIGN["hours"])
             anchors = history[kind][bisect_left(history[kind], first):]
             zone = grade(hours, hp, anchors, kind, v, now)
-            if not zone.eligible() or (role == "touch" and not zone.checks["clear"]):
-                continue
             _, top = bounds(zone.low, zone.high, sign)
             op, _, lo, close = orient(prices[i], sign)
             prev = sign*prices[i-1, 3]
+            is_break = zone.eligible() and prev <= top and decisive(op, close, top)
+            if trend_comparison:
+                # A repeated decisive break is neither a fresh event nor a trend-only control.
+                if is_break and key in seen:
+                    continue
+                if is_break:
+                    seen.add(key)
+                yield dict(start=t, side=side, scale=v, previous=float(prices[i-1, 3]),
+                           role="break" if is_break else "trend", zone=asdict(zone),
+                           h1=[int(hours[j]) for j in (a, b, c, d)], candle=prices[i].tolist())
+                continue
+            if not zone.eligible() or (role == "touch" and not zone.checks["clear"]):
+                continue
             if role == "touch":
                 if not lo <= top < prev:
                     continue
-            elif prev > top or not decisive(op, close, top):
+            elif not is_break:
                 continue
             seen.add(key)
             context, signals = decisions(t, side, role, zone, v, ends, prices, i)
