@@ -1,0 +1,9 @@
+{% extends "team/base.html" %}{% block body %}
+<header class="tm-hero"><div><span class="tm-kicker">Team workspace</span><h1>Welcome, {{ request.user.workspace_name }}</h1><p>These are the areas shared with you by the workspace owner.</p></div>
+<a class="tm-btn bright" href="{% url 'profile-security' %}">Sign-in security</a></header>
+{% regroup features by 1.group as groups %}
+{% for section in groups %}<h2>{{ section.grouper }}</h2><div class="tm-grid">{% for key,rule,level in section.list %}
+<a class="tm-card" href="{% url 'team:feature' key %}"><span class="tm-badge {{ level }}">{% if level == 'write' %}Read &amp; write{% else %}Read only{% endif %}</span>
+<h3>{{ rule.label }} →</h3>{% if level == "write" %}<p>{{ rule.description }}</p>{% endif %}</a>{% endfor %}</div>
+{% empty %}<section class="tm-card tm-empty"><h2>No features assigned yet</h2><p>Once your owner grants access, your pages will appear here automatically.</p></section>{% endfor %}
+{% endblock %}

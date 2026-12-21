@@ -1,0 +1,14 @@
+{% extends "team/base.html" %}{% load presentation %}
+{% block body %}
+<a class="tm-back" href="{% url 'team:home' %}">← My workspace</a>
+<header class="tm-head"><div><span class="tm-kicker">{{ rule.group }}</span><h1>{{ title }}</h1></div><span class="tm-badge {% if write %}write{% endif %}">{% if write %}Read &amp; write{% else %}Read only{% endif %}</span></header>
+<section class="tm-card">
+{% if write %}<p>{{ rule.description }}</p>{% endif %}
+{% if paging %}{% include "team/filters.html" %}{% endif %}
+<div class="tm-scroll"><table class="tm-table"><thead><tr>{% if paging %}<th>#</th>{% endif %}{% for col in columns %}<th>{{ col }}</th>{% endfor %}{% if write %}<th>Actions</th>{% endif %}</tr></thead>
+<tbody>{% for row in rows %}<tr>{% if paging %}<td>{% row_number paging forloop.counter0 %}</td>{% endif %}
+{% for cell in row.cells %}<td>{% if key == "pages" and forloop.last %}<details><summary>Read page</summary>{{ cell|striptags|linebreaksbr }}</details>{% elif cell == True and cell|stringformat:"s" == "True" %}Yes{% elif cell == False and cell|stringformat:"s" == "False" %}No{% else %}{{ cell|default_if_none:"—" }}{% endif %}</td>{% endfor %}
+{% if write %}<td><div class="tm-actions">{% for verb,label in row.actions.items %}<a class="tm-btn" href="{% url 'team:command' key row.pk verb %}">{{ label }}</a>{% empty %}—{% endfor %}</div></td>{% endif %}</tr>
+{% empty %}<tr><td colspan="12" class="tm-empty">No matching records.</td></tr>{% endfor %}</tbody></table></div>
+{% include "portal/pagination.html" %}
+</section>{% endblock %}

@@ -64,7 +64,7 @@ def create_route(actor,body):
 
 def invoice_customer(actor,owner_id,package_id,slots):
     root_required(actor)
-    owner=get_user_model().objects.get(public_id=owner_id,is_active=True,is_superuser=False)
+    owner=get_user_model().objects.get(public_id=owner_id,is_active=True,is_superuser=False, team_membership__isnull=True)
     package=PackageVersion.objects.get(pk=package_id)
     package.cost(slots)
     existing=Subscription.objects.filter(owner=owner).values_list('pk',flat=True).first()

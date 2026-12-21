@@ -89,7 +89,9 @@ def verify_root_code(user, code, *, at=None, expected_version=None):
 
 def mfa_session_valid(request):
     if not settings.REQUIRE_ROOT_MFA:
-        return True
+        team = getattr(request.user, "_team_login", None)
+        if team is False or team is None and not hasattr(request.user, "team_membership"):
+            return True
     email_proof = request.session.get('customer_email_mfa')
     if email_proof and request.user.is_authenticated and not request.user.is_superuser and not request.user.is_staff and request.user.email_verified_at:
         from .web_login import device_version

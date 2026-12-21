@@ -82,7 +82,7 @@ def options(request,kind):
             convert=lambda row:dict(id=str(row.pk),text=row.account.label+' · '+row.account.broker)
     elif kind=='customers':
         if not request.user.is_superuser:return JsonResponse({'error':'owner_required'},status=403)
-        query=get_user_model().objects.filter(is_superuser=False).filter(Q(email__icontains=term)|Q(username__icontains=term)).order_by('email','pk')
+        query=get_user_model().objects.filter(is_superuser=False, team_membership__isnull=True).filter(Q(email__icontains=term)|Q(username__icontains=term)).order_by('email','pk')
         convert=lambda row:dict(id=str(row.public_id),text=row.email or row.username)
     elif kind=='packages':
         query=PackageVersion.objects.filter(active=True,name__icontains=term).order_by('name','pk')

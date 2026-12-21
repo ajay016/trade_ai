@@ -1305,12 +1305,15 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
         posts=[]
         def interrupt(route):
             posts.append(route.request.method)
+            # A real in-flight check only exists after submission. Creating it
+            # before the click lets a status poll correctly disable the button.
+            if len(posts) == 1:
+                self.db(lambda:AccountConfiguration.objects.create(account=self.account, actor=self.account.owner,
+                    manifest={}, enrollment_version=uuid.uuid4(), check_token=uuid.uuid4(),
+                    check_until=timezone.now()+timedelta(seconds=90)))
             route.fulfill(status=504, content_type='text/html', body='<html><h1>Gateway timeout</h1></html>')
         self.page.route('**/automation/', interrupt)
         self.page.evaluate('window.activationMarker=42')
-        self.db(lambda:AccountConfiguration.objects.create(account=self.account, actor=self.account.owner,
-            manifest={}, enrollment_version=uuid.uuid4(), check_token=uuid.uuid4(),
-            check_until=timezone.now()+timedelta(seconds=90)))
         button.click()
         expect(feedback).to_contain_text('MT5 check is still in progress')
         expect(button).to_be_disabled()
@@ -1870,7 +1873,8 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
             f'/billing/invoices/{bill}/refund/', f'/billing/invoices/{bill}/activate/', '/controllers/demo-session/']
         customer_paths += shared
         document_paths = ['/about/', '/terms/', '/privacy/', '/refunds/', '/exness-partner/']
-        owner_paths += ['/admin/password_change/done/', '/workspace/policies/'] + ['/workspace/policies' + path for path in document_paths]
+        owner_paths += ['/admin/password_change/done/', '/workspace/policies/', '/workspace/team/',
+                        '/workspace/team/invite/'] + ['/workspace/policies' + path for path in document_paths]
         folder=Path(__file__).resolve().parents[2]/'data/product_platform/browser/full-ui-audit'
         folder.mkdir(parents=True,exist_ok=True)
         manifest=[];issues=[];height_checks=[]
@@ -1905,8 +1909,17 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
                     self.page.wait_for_timeout(80)
                     if not self.page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'):
                         issues.append((role,width,path,'viewport overflow'))
+                    standalone = path.startswith('/billing/invoices/') and path.endswith('/crypto/')
                     if role!='public':
-                        if self.page.locator('.sidebar').count() != 1:
+                        if standalone:
+                            # Checkout is deliberately outside the workspace. Assert
+                            # its own navigation contract for both account types.
+                            back = '/packages/' if role == 'owner' else '/billing/offers/'
+                            if (self.page.locator('.sidebar,.topbar,.bottom-nav').count()
+                                    or self.page.locator('.payment-page #crypto-checkout').count() != 1
+                                    or self.page.locator(f'.document-tools a[href="{back}"]').count() != 1):
+                                issues.append((role, width, path, 'incorrect standalone checkout navigation'))
+                        elif self.page.locator('.sidebar').count() != 1:
                             issues.append((role, width, path, 'missing shared navigation', self.page.url))
                         detached=self.page.locator('.panel form>label[for]').evaluate_all('(nodes)=>nodes.filter(n=>{const c=document.getElementById(n.htmlFor);return c&&!n.contains(c)}).map(n=>n.htmlFor)')
                         if detached:issues.append((role,width,path,'detached grid labels',detached))
@@ -1948,7 +1961,7 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
                         except AssertionError:
                             unnamed.append(description)
                     if unnamed:issues.append((role,width,path,'unlabelled controls',unnamed))
-                    if role != 'public':
+                    if role != 'public' and not standalone:
                         palette_issues = self.page.evaluate(r"""() => {
                             const root = document.documentElement;
                             const original = root.getAttribute('data-panel-theme');
@@ -2151,7 +2164,9 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
                     else:
                         gap = right['y'] - left['y'] - left['height']
                     self.assertGreaterEqual(gap, 8, (width, index, 'gap between buttons'))
-                panel = self.page.locator('nav[aria-label="Report type"] + section.panel').bounding_box()
+                # The report guide now sits between the tabs and the first report panel.
+                expect(self.page.get_by_role('link', name='How to read a trade report')).to_be_visible()
+                panel = self.page.locator('nav[aria-label="Report type"] ~ section.panel').first.bounding_box()
                 bottom = max(box['y'] + box['height'] for box in boxes)
                 self.assertGreaterEqual(panel['y'] - bottom, 16, (width, index, 'gap before report panel'))
                 if index == 0 and width in (1440, 390):

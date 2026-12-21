@@ -31,7 +31,7 @@ def summary(user):
 def send_for_customer(actor, customer_id):
     if not actor.is_active or not actor.is_superuser:
         raise PermissionDenied('Administrator access required.')
-    user = User.objects.select_for_update().get(public_id=customer_id)
+    user = User.objects.select_for_update(of=("self",)).get(public_id=customer_id, team_membership__isnull=True)
     if user.is_superuser or user.email_verified_at or not (user.is_active or user.signup_pending) or not user.has_usable_password():
         raise ValidationError('This customer is already verified or is not eligible for a verification email.')
     # Lock the customer across reservation/send so double clicks and concurrent

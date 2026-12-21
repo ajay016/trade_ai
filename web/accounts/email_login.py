@@ -18,6 +18,7 @@ from .web_login import BACKEND, PENDING, device_version, pending_user
 
 def available(user):
     return bool(user and user.is_active and user.email_verified_at and not user.is_staff and not user.is_superuser
+                and not hasattr(user, 'team_membership')
                 and settings.IDENTITY_EMAIL_ENABLED and not RootAuthenticator.objects.filter(user=user, confirmed=False).exists())
 
 

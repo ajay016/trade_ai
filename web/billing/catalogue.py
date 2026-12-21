@@ -118,6 +118,9 @@ def select_offer(request, choice):
 
 def after_login(request, owner_only=False):
     destination = request.session.pop('payment_result_return', None)
+    if request.session.get('team_generation'):
+        from django.urls import reverse
+        return reverse('team:home')
     if destination and not owner_only:
         from django.urls import reverse
         url = reverse('invoice-result', args=[destination['invoice']])

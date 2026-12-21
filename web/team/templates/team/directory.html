@@ -1,0 +1,21 @@
+{% extends "team/base.html" %}{% load presentation %}
+{% block body %}
+<header class="tm-hero">
+  <div><span class="tm-kicker">Workspace settings</span><h1>Team management</h1><p>Give each administrator a separate login and choose what they can see or change.</p></div>
+  <a class="tm-btn bright" href="{% url 'team:invite' %}">＋ Invite administrator</a>
+</header>
+<div class="tm-stats">{% for label,count in counts.items %}<a class="tm-card {% if state == label %}current{% endif %}" href="?state={{ label }}"><span class="tm-dot {{ label }}"></span>{{ label }}<b>{{ count }}</b></a>{% endfor %}</div>
+<section class="tm-card">
+<h2>Administrators <span class="tm-badge">{{ paging.count }}</span></h2>
+{% include 'team/filters.html' with placeholder='Name or email address' %}
+{% if rows %}
+<div class="tm-scroll"><table class="tm-table tm-directory"><thead><tr><th>#</th><th aria-sort="{{ headers.name.direction }}"><a href="{{ headers.name.url }}">Administrator ↕</a></th><th>Status</th><th>Access</th><th aria-sort="{{ headers.login.direction }}"><a href="{{ headers.login.url }}">Last sign-in ↕</a></th><th>Manage</th></tr></thead>
+<tbody>{% for m in rows %}<tr><td>{% row_number paging forloop.counter0 %}</td>
+<td><div class="tm-person"><span>{{ m.user.workspace_name|first|upper }}</span><div><strong>{{ m.user.workspace_name }}</strong><small>{{ m.user.email }}</small></div></div></td>
+<td><span class="tm-badge {{ m.state }}">{{ m.state }}</span>{% if m.invite_warning %}<small>{{ m.invite_warning }}</small>{% endif %}</td><td>{{ m.grants|length }} area{{ m.grants|length|pluralize }}</td>
+<td><span class="tm-mobile">Last sign-in · </span>{{ m.user.last_login|date:"d M Y · H:i"|default:"Never" }}</td>
+<td><div class="tm-actions"><a class="tm-btn" href="{% url 'team:permissions' m.pk %}">Permissions</a><a href="{% url 'team:history' m.pk %}">Activity</a></div></td></tr>{% endfor %}</tbody></table></div>
+{% include 'portal/pagination.html' %}
+{% else %}<div class="tm-empty"><h3>{% if search or state %}No matching administrators{% else %}You’re the only one here{% endif %}</h3>
+<p>{% if search or state %}Clear the filters to view everyone.{% else %}New administrators start with no access. Only you can invite people and change permissions.{% endif %}</p></div>{% endif %}
+</section>{% endblock %}

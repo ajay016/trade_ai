@@ -31,7 +31,7 @@ def customer_capacity(hosts, owner_ids):
     shared = sum(plan.free.values())
     room = {key:count for key,count in plan.free.items() if key in plan.accepting}
     free_members = CustomerAccessGrant.objects.filter(kind=CustomerAccessGrant.FREE, ended_at=None)
-    users = (get_user_model().objects.select_related('subscription__package', 'trial_request')
+    users = (get_user_model().objects.filter(team_membership__isnull=True).select_related('subscription__package', 'trial_request')
              .annotate(registered=Count('tradingaccount', distinct=True), email_key=Lower('email'))
              .filter(Q(subscription__isnull=False) | Q(registered__gt=0) | Q(pk__in=owner_ids)
                      | Q(email_key__in=free_members.values('email'))).order_by('email','pk'))
