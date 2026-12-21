@@ -1,0 +1,61 @@
+{% extends 'portal/panel_base.html' %}{% load static %}
+{% block page_styles %}{{ block.super }}<link rel="stylesheet" href="{% static 'portal/telegram_channel.css' %}">{% endblock %}
+{% block panel_body %}
+<main id="content" class="channel-page">
+  <header class="page-heading">
+    <div><h1>Telegram channel</h1><p>Share the welcome message with new subscribers.</p></div>
+    <a class="button" href="{{ channel_url }}" target="_blank" rel="noopener">Open @{{ channel }} ↗</a>
+  </header>
+  {% for message in messages %}
+    <div role="{% if message.level == DEFAULT_MESSAGE_LEVELS.SUCCESS %}status{% else %}alert{% endif %}"
+         class="channel-result {{ message.tags }}">{{ message }}</div>
+  {% endfor %}
+  <div class="channel-grid">
+    <section class="panel">
+      <h2>Post preview</h2>
+      <article class="channel-preview">
+        <img src="{% static 'portal/public/tradehum-logo.svg' %}" alt="TradeHum" width="130">
+        <h3>{{ heading }}</h3>
+        <p>{{ body|urlize|linebreaksbr }}</p>
+      </article>
+      <a href="{{ channel_url }}/3" target="_blank" rel="noopener">View original post ↗</a>
+    </section>
+    <section class="panel">
+      <h2>Publish to @{{ channel }}</h2>
+      <p>This adds a new public post. The original pin stays in place. Private alerts and customer details stay separate.</p>
+      {% if configured %}
+        <form method="post" data-repost>{% csrf_token %}
+          <input type="hidden" name="revision" value="{{ revision }}">
+          <input type="hidden" name="confirm">
+          <button class="primary" type="submit">Repost welcome message</button>
+        </form>
+        <noscript>Enable JavaScript to review and confirm the repost.</noscript>
+      {% else %}
+        <div class="channel-setup">
+          <strong>Direct posting needs a channel bot</strong>
+          <p>You can open a draft now. Review it in Telegram and press Send to publish.</p>
+          <a class="button primary" href="{{ draft_url }}" target="_blank" rel="noopener">Open draft in Telegram ↗</a>
+        </div>
+      {% endif %}
+      <details><summary>How to set up direct posting</summary>
+        <ol>
+          <li>Create a dedicated bot with <a href="https://t.me/BotFather" target="_blank" rel="noopener">@BotFather</a>.</li>
+          <li>In @{{ channel }}, add the bot as an administrator with only <strong>Post Messages</strong> enabled.</li>
+          <li>Set <code>WEB_TELEGRAM_CHANNEL_BOT_TOKEN</code> in the private web environment and restart the web service. Keep the private alert bot separate.</li>
+        </ol>
+      </details>
+      <div class="channel-receipt">
+        <strong>Last request from TradeHum</strong>
+        {% if last %}
+        <p>{{ last.recorded_at|date:"d M Y · H:i:s" }} UTC</p>
+        {% if last.after.status == 'published' %}
+          <a href="{{ channel_url }}/{{ last.after.message_id }}" target="_blank" rel="noopener">Published · View post ↗</a>
+        {% elif last.after.status == 'declined' %}<p>Telegram declined this post.</p>
+        {% else %}<p>Delivery unconfirmed. Check the channel before trying again.</p>{% endif %}
+        {% else %}<p>No posts requested from this panel yet.</p>{% endif %}
+      </div>
+    </section>
+  </div>
+</main>
+<script src="{% static 'portal/telegram_channel.js' %}" defer></script>
+{% endblock %}

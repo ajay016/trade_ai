@@ -108,6 +108,7 @@ MAILERS = {
     }
 }
 CAPACITY_TELEGRAM_BOT_TOKEN = os.environ.get('WEB_CAPACITY_TELEGRAM_BOT_TOKEN', '').strip()
+TELEGRAM_CHANNEL_BOT_TOKEN = os.environ.pop('WEB_TELEGRAM_CHANNEL_BOT_TOKEN', '').strip()
 DEFAULT_FROM_EMAIL = os.environ.get("WEB_FROM_EMAIL", "noreply@example.invalid")
 PASSWORD_RESET_TIMEOUT = 1800
 # Django admin uses HTML form posts: suppressing same-origin referrers can

@@ -1,3 +1,9 @@
+## P2 · Telegram welcome post
+
+[Channel service](../web/operations/telegram_channel.py) owns the fixed welcome, public destination, primary owner authorization, attempt revision, one-minute cooldown and Telegram result. Two callers share it, the [owner view](../web/portal/telegram_channel.py) and [operator command](../web/operations/management/commands/repost_telegram_welcome.py). The channel has its own optional web secret in [settings](../web/config/settings.py) and [the example environment](../web/.env.example).
+
+One owner screen uses [navigation](../web/portal/navigation.py), [route](../web/portal/urls.py), [template](../web/portal/templates/portal/telegram_channel.html), [CSS](../web/portal/static/portal/telegram_channel.css) and [confirmation](../web/portal/static/portal/telegram_channel.js). Zero customer screens or background jobs. A confirmed attempt writes one existing BillingAudit row with its result. No migration, existing row conversion, customer data, private alert routing or pin changes. [Service tests](../web/operations/test_telegram_channel.py), [Chromium](../web/portal/test_browser.py) and existing private notification tests cover the two callers and alert boundary. See [verification and outstanding checks](current_project_handoff.md) and [operator instructions](project_commands.md#p2--telegram-welcome-post).
+
 ## P3 isolated demo
 
 One local [desktop](../p3/desktop.py) and one [CLI](../p3/__main__.py) use

@@ -3,6 +3,7 @@ from . import views, trials, navigation, help_center
 from .legacy_console import console as legacy_console
 from .options import options
 from .telegram_login import connection as telegram_connection
+from .telegram_channel import channel
 from .capacity import dashboard as capacity_dashboard, notification_settings
 
 urlpatterns = [path("", views.home, name="home"), path("logout/", views.sign_out)]
@@ -74,6 +75,7 @@ urlpatterns += [path('controllers/hosting/guide/', connection_guide, name='hosti
 urlpatterns += [path('controllers/hosting/placement/<int:notice_id>/', placement_review, name='hosting-placement')]
 urlpatterns += [path('controllers/hosting/', hosting_overview, name='hosting-overview')]
 urlpatterns += [path('controllers/notifications/', notification_settings, name='notification-settings')]
+urlpatterns += [path('controllers/telegram-channel/', channel, name='telegram-channel')]
 urlpatterns += [path('controllers/capacity/', capacity_dashboard, name='capacity-alerts')]
 urlpatterns += [path('accounts/<uuid:account_id>/connection/', views.account_connection, name='account-connection')]
 urlpatterns += [path('accounts/<uuid:account_id>/partner-check/', views.account_partner_recheck, name='account-partner-recheck')]

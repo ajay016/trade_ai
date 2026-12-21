@@ -1,3 +1,9 @@
+## P2 · Owner Telegram welcome
+
+The primary owner can preview the fixed public welcome under **Connections & delivery → Telegram channel**. A dedicated optional bot sends a silent copy to @TradeHumOfficial after confirmation. Without it, the page opens a manual Telegram draft. Both the panel and CLI check owner authority, prevent replay and record attempt results. No changes to the original pin, customer alerts, trading, research or database schema.
+
+Local verification passed the Django system check and 19 isolated PostgreSQL tests, including simulated Telegram requests, CLI, denied roles, duplicate prevention, failure handling, existing private alerts and desktop/mobile Chromium flows. The first isolated database connection timed out. Running startup and tests in one session succeeded and the cluster shut down cleanly. No production deployment or live bot send was tested. Confirm the channel-only bot permission and verify the public post link during a planned live repost. See [commands](project_commands.md#p2--telegram-welcome-post) and [change impact](project_file_map.md#p2--telegram-welcome-post).
+
 ## 21 December 2026 · P3 first closed demo pair
 
 **Local PC** · Reconciled the operator's 06:11 UTC 0.05 lot pair from MT5

@@ -1,3 +1,7 @@
+## P2 · Public channel onboarding
+
+The [welcome message](project_commands.md#p2--telegram-welcome-post) is a manual owner action. It uses no research data, signal collector, execution worker or customer records. P1 research and P3 experiments are unchanged.
+
 ## 21 December · Separate P3 demo hypothesis
 
 Collect contemporaneous Exness Zero demo quotes and broker ticks separately

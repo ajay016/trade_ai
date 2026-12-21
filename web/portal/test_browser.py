@@ -22,6 +22,45 @@ from accounts.mfa import enroll_root
 @override_settings(DEBUG=True, REQUIRE_ROOT_MFA=False, REQUIRE_VERIFIED_EMAIL=False,
                    PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
 class TemplateBrowserTests(StaticLiveServerTestCase):
+    @override_settings(TELEGRAM_CHANNEL_BOT_TOKEN='channel-fixture')
+    def test_telegram_welcome_review(self):
+        from unittest.mock import patch
+        self.login('owner')
+        self.page.locator('#panel-navigation summary').filter(has_text='Connections & delivery').click()
+        self.page.locator('#panel-navigation').get_by_role('link', name='Telegram channel').click()
+        area = self.page.locator('main.channel-page')
+        expect(area.get_by_text('Welcome to TradeHum', exact=True)).to_be_visible()
+        with patch('operations.telegram_channel._send', return_value={'status':'published','message_id':42}) as send:
+            for width in (1440, 390, 320):
+                self.page.set_viewport_size({'width':width,'height':850})
+                self.assertTrue(area.evaluate('e=>e.scrollWidth<=e.clientWidth+1'), width)
+                area.get_by_role('button', name='Repost welcome message').click()
+                dialog = self.page.get_by_role('dialog')
+                expect(dialog).to_contain_text('@TradeHumOfficial')
+                dialog.get_by_role('button', name='Cancel').click()
+                expect(dialog).to_have_count(0)
+            send.assert_not_called()
+            area.get_by_role('button', name='Repost welcome message').click()
+            self.page.get_by_role('button', name='Publish now').click()
+            expect(area.get_by_role('status')).to_contain_text('Welcome message published')
+            expect(area.get_by_role('link', name='Published · View post')).to_have_attribute(
+                'href', 'https://t.me/TradeHumOfficial/42')
+            send.assert_called_once()
+        self.page.set_viewport_size({'width':1440,'height':850})
+
+    @override_settings(TELEGRAM_CHANNEL_BOT_TOKEN='')
+    def test_telegram_welcome_draft_on_mobile(self):
+        self.login('owner')
+        self.page.set_viewport_size({'width':360,'height':820})
+        self.go('/controllers/telegram-channel/')
+        area = self.page.locator('main.channel-page')
+        expect(area.get_by_role('link', name='Open draft in Telegram')).to_have_attribute(
+            'href', re.compile(r'^https://t\.me/TradeHumOfficial\?text=Welcome'))
+        expect(area.locator('form')).to_have_count(0)
+        area.locator('summary').click()
+        expect(area.locator('code')).to_have_text('WEB_TELEGRAM_CHANNEL_BOT_TOKEN')
+        self.assertTrue(area.evaluate('e=>e.scrollWidth<=e.clientWidth+1'))
+
     @override_settings(GUIDE_LINUX_IP='192.0.2.4', GUIDE_LINUX_HOST='ubuntu-example',
                        GUIDE_LINUX_HOST_KEY='SHA256:' + 'A'*43, GUIDE_WINDOWS_IP='192.0.2.5',
                        GUIDE_WINDOWS_HOST='win-example', GUIDE_WINDOWS_THUMBPRINT='a'*40)

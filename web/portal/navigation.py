@@ -52,6 +52,7 @@ OWNER_GROUPS = (
     )),
     ('Connections & delivery', (
         ('notifications', 'Notification settings', 'notification-settings'),
+        ('notifications', 'Telegram channel', 'telegram-channel'),
         ('notifications', 'Telegram connection', 'telegram-connection'),
         ('incidents', 'Message delivery rehearsal', 'signal-inbox'),
         ('profile', 'Email connection check', 'email-check'),
@@ -135,7 +136,8 @@ def panel_navigation(request):
         from team.services import primary
         # This flag only trims the menu. The owner actions recheck authority.
         if getattr(request.user, '_earlier_owner', None) is not False and not primary(request.user):
-            items = [item for item in items if item['url'] != reverse('team:directory')]
+            restricted = {reverse('team:directory'), reverse('telegram-channel')}
+            items = [item for item in items if item['url'] not in restricted]
     counts = owner_counts() if owner else {}
     if owner:
         queues = {reverse('trial-queue'): ('trials', 'pending trial requests'),

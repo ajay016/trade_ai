@@ -1,3 +1,36 @@
+## P2 · Telegram welcome post
+
+In VS Code open `trade_ai` and use the `web\.venv` interpreter. From the repository root, use `docker compose up -d web nginx` for the usual local workspace. Sign in as the primary owner and open **Connections & delivery → [Telegram channel](http://127.0.0.1:8000/controllers/telegram-channel/)**. Read the preview and follow the original post link to compare it. The preview is a fixed copy of the approved text. Later changes to the pin do not automatically change this text.
+
+With no bot configured, **Open draft in Telegram** opens the public channel with the text prepared for a Telegram user who can post there. Check the destination before sending. This manual workflow has no TradeHum delivery receipt. See [Telegram draft links](https://core.telegram.org/api/links#public-username-links).
+
+### Direct posting on the Linux web server
+
+1. Create a separate channel bot using [BotFather](https://t.me/BotFather). Give it only the **Post Messages** permission in @TradeHumOfficial. Leave the private alert bot and signal collector alone.
+2. Set `WEB_TELEGRAM_CHANNEL_BOT_TOKEN` privately in the web service environment. Keep it empty in development. During the normal web release run `.venv/bin/python web/manage.py collectstatic --noinput` in `/opt/tradehum` with the service environment loaded and restart the web service. No migration or Windows worker change is needed.
+3. Open [Telegram channel](https://tradehum.com/controllers/telegram-channel/) in the owner workspace. Choose **Repost welcome message** and check the public destination. **Cancel** leaves the channel alone. **Publish now** sends one public message without sound using [sendMessage](https://core.telegram.org/bots/api#sendmessage). Follow **View post** and verify the original pin remains.
+4. Check the last request before retrying. Telegram can accept a post even if the response is lost. No automatic retry runs. A refreshed page and a minute between requests protect against duplicate submissions.
+
+The equivalent command uses the same primary owner check, revision, cooldown and audit. From `/opt/tradehum` in the web service environment, replace the two placeholders below. Run the preview first. Only the second command publishes publicly.
+
+```sh
+.venv/bin/python web/manage.py repost_telegram_welcome --owner-id <primary-owner-id>
+.venv/bin/python web/manage.py repost_telegram_welcome --owner-id <primary-owner-id> --publish-revision <revision-from-preview>
+```
+
+### Local verification
+
+Use the [isolated test cluster](#customer-emails-before-advertising) and its loopback port. In a fresh PowerShell terminal at the repo root, these temporary settings point to that cluster and the installed Chromium test browser. The Django check validates configuration. The tests use simulated responses and cover the owner page, mobile layout, confirmation, CLI, failure handling and private alert isolation.
+
+```powershell
+$env:TRADEHUM_TEST_CLUSTER_PORT='45438'
+$env:PLAYWRIGHT_BROWSERS_PATH='C:\Users\ajayg\AppData\Local\ms-playwright'
+.\web\.venv\Scripts\python.exe -B web/manage.py check --settings=config.test_settings
+.\web\.venv\Scripts\python.exe -B web/scripts/test_product.py operations.test_telegram_channel operations.test_notifications portal.test_browser.TemplateBrowserTests.test_telegram_welcome_draft_on_mobile portal.test_browser.TemplateBrowserTests.test_telegram_welcome_review portal.test_browser.TemplateBrowserTests.test_owner_can_configure_capacity_alerts_on_desktop_and_mobile --parallel 2 -v 1
+```
+
+Expect a clean check and an OK test result. Stop the isolated cluster only if you started it for this run. The regular application database, real trading, billing and live channel are outside these tests.
+
 ## P3 local experiment
 
 Open [P3.cmd](../P3.cmd) or run `.\venv\Scripts\python.exe -m p3 report`
