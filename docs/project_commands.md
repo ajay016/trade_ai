@@ -108,6 +108,40 @@ Use two inboxes you control. Rehearse the capacity shortage on an isolated stagi
 4. On staging, sign up with the second inbox and settle a sandbox package that cannot yet fit. Leave the account form unopened. Expect one waiting email. Find the subscriber in **Servers & waiting customers**. Follow the [Connection guide](https://tradehum.com/controllers/hosting/guide/) on that environment to bring sufficient new capacity online. Check the subscriber’s own reserved count. A partially available package must keep waiting.
 5. Confirm one access email arrives and opens Add account after sign-in. If details were submitted earlier, check **Account setup requests** and the separate connection result instead. On the owner capacity page see **Hosting requests** for mail status. Queued means processing is outstanding. Accepted by mail server means the provider accepted the handoff. Verify the inbox and spam folder before advertising. Never blindly retry an unconfirmed send.
 
+## P1 S05.3 breakout versus trend
+
+**Local PC** · [Results](p1_s05_trend.md#results). Already run.
+VS Code, root trade_ai, select the existing venv interpreter in the
+status bar. Activated PowerShell. No MT5, .env, P2 or P3 steps.
+To verify saved evidence and recompute the comparison (no network):
+
+```powershell
+python -m trading_app.services.s05_trend inspect
+```
+
+Expect `S05.3 PARK_INSUFFICIENT_COVERAGE` and pooled counts
+`416 407 271 246 118 130 -4.88`. Park is a research decision, not an
+installation failure. The rates describe first moves, not profitable trades.
+
+Optional local checks (13 focused; 297 broader including those 13):
+
+```powershell
+python -m unittest tests.test_s05_trend -v
+python -m unittest tests.test_public_gold tests.test_s05_channels tests.test_s01_extension tests.test_s01_evidence tests.test_s01_comparison tests.test_entry_coverage tests.test_entry_timing tests.test_trade_groups tests.test_strategy_shapes tests.test_s05_structure tests.test_s05_stops tests.test_playbook_screen tests.test_source_retest tests.test_sweep_retest tests.test_s05_trend
+python -m pip check
+```
+
+Only for a fresh authorized local research setup missing this study:
+`python -m trading_app.services.s05_trend fetch` downloads/verifies
+72 public monthly pairs for 2010–15 only. With the verified archive
+and **no existing output**, `python -m trading_app.services.s05_trend run`
+creates `data\research\xauusd\s05_trend\gold-s05-3-01` once.
+Already exists → inspect. Catalog, integrity or capacity error → stop;
+check original files and dates, don't replace the series or delete evidence.
+Setup import error → check VS Code's selected interpreter and editable install.
+
+**Live server** · No steps. **Payment + email** · No steps.
+
 ## P1 R1c swing retest
 
 **Local PC only** · [Meaning and results](p1_sweep_retest.md#findings).

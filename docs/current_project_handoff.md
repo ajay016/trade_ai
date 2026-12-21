@@ -45,6 +45,28 @@ Open `../TradeHum-Media/Preview.html` beside the repository to play the ten 1080
 
 **Payment + email** · Final isolated run passed 224 tests, including simulated NOWPayments verification, no early reservation, duplicate and stale delivery protection, a disconnected server, owner UI and 1,000 customers competing for ten places. Windows denied 55438. The existing test cluster recovered on temporary loopback port 45438 and was stopped after testing. Local SMTP authentication passed with zero messages sent. Real inbox delivery and the production fleet have not been tested in this change.
 
+## P1 S05.3 breakout versus trend
+
+**Local PC · 21 December 2026.** Completed decision 1/3; **park S05.3**.
+[Results, sources and exact rules](p1_s05_trend.md) · [commands](project_commands.md#p1-s053-breakout-versus-trend)
+· [file map](project_file_map.md#p1-s053-breakout-versus-trend). Supersedes
+earlier “S05.3 next” notices. Isolated public 2010–15 backward check
+only. Lock 2c65f47, implementation 78ecffa (P1-only 4f56bcd / 7f3ad1a).
+Fetched 72 monthly pairs, verified reuse, ran and inspected ignored
+data/research/xauusd/s05_trend/gold-s05-3-01, report 7fdcfb62.
+Separate audit confirmed all 416 breaks against the unfiltered S05.2
+break detector. 271/407 representative signals matched; below 80% in
+all three blocks. Of 246 known pairs, 118 favorable first for the
+break vs 130 for trend (−4.88 pp); only one period improved. No inference
+of trading results, no training, no TEST access. 297 P1 tests passed
+including 13 new ones, pip check clean.
+
+**Next S06**, timing of M5 inside range vs mother range break after M15
+trend. Use existing 2016–25 development charts only. Then S07a and stop
+after three decisions including parks. See [plan](xauusd_research_plan.md#p1-s053-breakout-versus-trend).
+
+**Live server** · No changes or interaction with P2/P3. **Payment + email** · None.
+
 ## P1 R1c swing retest
 
 **Local PC · 21 December 2026.** [Findings and trade trace](p1_sweep_retest.md#findings)

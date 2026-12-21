@@ -19,6 +19,29 @@ P2 strategy changes.
 
 **Local PC** · Signup, pending trial and paid capacity notifications are implemented. **Live server** · Rollout and queue checks remain. **Payment + email** · Confirm receipt in controlled inboxes with a sandbox capacity rehearsal before promoting the service. [Test sequence](project_commands.md#customer-emails-before-advertising). Trading and research rules are unchanged.
 
+## P1 S05.3 breakout versus trend
+
+**Local PC · 21 December 2026.** Current P1 sequence, superseding the
+next-step references below. No new model or P1 trading permissions.
+
+1. **S05.3 complete, parked.** [Protocol and results](p1_s05_trend.md).
+   Fresh dates for this rule, backward check only. Matching failed the
+   80% minimum in each period. 118/246 favorable first vs 130/246 for
+   trend without the break. No consistent gain. Do not widen matching,
+   choose SHORT or retune on 2010–15.
+2. **S06 next.** Freeze and compare the smaller M5 inside-candle boundary
+   versus the enclosing mother boundary on identical M15-trend setups.
+   [Design and criteria](p1_entry_research.md#2-s06--does-waiting-for-the-bigger-break-pay):
+   existing 2016–19, 2020–22, Jan 2023–28 Dec 2025 development charts,
+   three M5 closes for the trigger only; preserve skip vs unknown.
+3. **S07a remaining.** Pre-London failed range break: immediate reclaim
+   vs one more confirmation. Stop after three decisions including parks.
+
+S01 4.3B–D requires separate ordered bid/ask coverage. Equal-risk costed
+replay only for justified candidates. 4.4 ML, 5 forward, 6 shadow gated.
+
+**Live server** · None. **Payment + email** · None.
+
 ## P1 R1c swing retest
 
 **Local PC · 21 December 2026. Done, parked.** [R1c](p1_sweep_retest.md)
