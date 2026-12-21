@@ -16246,4 +16246,6 @@ The two isolated regression batches documented in the guide passed 127 and 166 t
 
 **Local PC** — The browser regression reproduced a 515 px gap between the header and editor at 1897 px and 78 px at 1440 px. The member header, tabs, editor and save bar now share a centered column up to 1200 px wide. Chromium passed at 1897, 1440, 390 and 320 px, including editing and revoking write access. Inspected the desktop and phone captures. The default test cluster was unavailable, so the check used the isolated team cluster on port 45463, stopped afterward. Local Docker served the updated CSS with HTTP 200.
 
-**Live server** — Local change only. Verify the same alignment after the next release. **Payment + email** — Unchanged.
+**Live server · 21 December 2026** — Deployed `c919290` from a verified Git bundle after GitHub rejected the VPS SSH key. The transfer shell's `umask 077` also affected the pull. The web service could not read the updated Team base template. An unsigned check had followed a redirect to the login page and missed the 500. Restored mode 0644 on only the seven regular tracked files in this release. Verified 1,201 tracked web files readable as the service user, the centered permissions layout in signed-in Chrome and HTTP 200 in the server logs for directory, permissions and history. No restart required for the repair. Direct GitHub SSH access from the VPS remains unresolved. Follow the [release checks](project_commands.md#p2--team-roles-for-existing-customers).
+
+**Payment + email** — Unchanged.

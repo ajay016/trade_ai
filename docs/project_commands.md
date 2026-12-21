@@ -14817,6 +14817,16 @@ The [local verification section](team_management.md#local-verification) includes
 
 ## P2 · Team roles for existing customers
 
+For a Linux deployment, keep any private transfer mask scoped to the temporary file. Run the tracked checkout with its normal mask (`umask 022` for this installation). Before restarting the web service, run the following from `/opt/tradehum` as the checkout owner.
+
+```bash
+set -o pipefail
+git ls-files -z -- web/ | sudo -u tradehum .venv/bin/python -c 'import os,sys; files=[p for p in sys.stdin.buffer.read().split(b"\0") if p]; bad=[os.fsdecode(p) for p in files if not os.access(p,os.R_OK)]; print(len(files),"checked,",len(bad),"unreadable",bad[:10]); sys.exit(bool(bad) or not files)'
+sudo -u tradehum env PYTHONDONTWRITEBYTECODE=1 .venv/bin/python web/manage.py shell -c 'from django.template.loader import get_template; print([get_template("team/"+page+".html").template.name for page in ("base","directory","permissions","history")])'
+```
+
+Expect a nonempty inventory, zero unreadable paths and all four template names. If a read fails, review the changed paths and their parent directories. Avoid recursive permission changes. After deployment, confirm the signed-in owner can open [Team management](https://tradehum.com/workspace/team/), Permissions and Activity history without saving anything. A redirect to login only checks anonymous access.
+
 For a layout check, open [local Team management](http://127.0.0.1:8000/workspace/team/) as the primary owner and select **Permissions**. The member header and save bar should share both edges within the workspace. In the [isolated test environment](team_management.md#local-verification), use `python web/scripts/test_product.py team.test_browser --parallel 1` to check desktop and phone widths. The browser test writes `permissions-wide.png` under `data/product_platform/browser/team/`.
 
 The [team guide](team_management.md) covers the customer picker, separate invitations, changing grants and the isolated test commands. The owner can also use `python web/manage.py team_access promote --owner OWNER_EMAIL --customer CUSTOMER_PUBLIC_UUID` in the configured web environment. This acts on one verified customer and creates an active membership with no delegated permissions. It changes no password, sends no invitation and reserves no terminal. Use `team_access show` before making permission or suspension changes. A new installation needs the team app and trading migration 0012.
