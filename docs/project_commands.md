@@ -110,6 +110,59 @@ Use two inboxes you control. Rehearse the capacity shortage on an isolated stagi
 4. On staging, sign up with the second inbox and settle a sandbox package that cannot yet fit. Leave the account form unopened. Expect one waiting email. Find the subscriber in **Servers & waiting customers**. Follow the [Connection guide](https://tradehum.com/controllers/hosting/guide/) on that environment to bring sufficient new capacity online. Check the subscriber’s own reserved count. A partially available package must keep waiting.
 5. Confirm one access email arrives and opens Add account after sign-in. If details were submitted earlier, check **Account setup requests** and the separate connection result instead. On the owner capacity page see **Hosting requests** for mail status. Queued means processing is outstanding. Accepted by mail server means the provider accepted the handoff. Verify the inbox and spam folder before advertising. Never blindly retry an unconfirmed send.
 
+## P1 R2 source audit
+
+**Local PC** · [Rules and results](p1_source_audit.md). Already run.
+VS Code PowerShell at trade_ai with the existing venv activated. No MT5,
+configuration changes, account switching, download, P2/P3 commands or
+new ID required. To check the local published report and view results:
+
+```powershell
+python -m trading_app.services.source_audit inspect
+```
+
+Expect `R2_DEVELOPMENT_ONLY_NO_PROMOTION verified controls 908 TP1 5 share 60`.
+Example: V05_retest 133 signals, 126 fills, first 37/53/36 (TP1/SL/unknown),
+81 paired, −144.32/−14.34 USD. A dash means no comparison. Net 2/3 = same
+entries fully resolved for both groups. V24_break and channel_touch/wait
+are **not** source instructions. [All settings on identical entries](p1_source_audit.md#same-entries-across-all-target-settings)
+can differ from this CLI, which pairs only within the selected distance.
+
+Optional views. `--tp1` takes 4, 5, 6; `--percent` takes 60, 70. Side/period
+breakdowns are only available at the default 5/60. No data is rewritten.
+
+```powershell
+python -m trading_app.services.source_audit inspect --tp1 4 --percent 60
+python -m trading_app.services.source_audit inspect --tp1 4 --percent 70
+python -m trading_app.services.source_audit inspect --tp1 5 --percent 70
+python -m trading_app.services.source_audit inspect --tp1 6 --percent 60
+python -m trading_app.services.source_audit inspect --tp1 6 --percent 70
+python -m trading_app.services.source_audit inspect --side LONG
+python -m trading_app.services.source_audit inspect --side SHORT
+python -m trading_app.services.source_audit inspect --side early
+python -m trading_app.services.source_audit inspect --side later
+```
+
+Optional tests: first command is the focused subset of the second.
+Regression total = 323 + 29, not 26 + 323 + 29.
+
+```powershell
+python -m unittest tests.test_source_audit -v
+python -m unittest tests.test_public_gold tests.test_s05_channels tests.test_s01_extension tests.test_s01_evidence tests.test_s01_comparison tests.test_entry_coverage tests.test_entry_timing tests.test_trade_groups tests.test_strategy_shapes tests.test_s05_structure tests.test_s05_stops tests.test_playbook_screen tests.test_source_retest tests.test_sweep_retest tests.test_s05_trend tests.test_source_audit
+python -m unittest discover -s tests -p test_decision_episode_tick_outcomes.py
+python -m pip check
+```
+
+For reproducibility **only where R2 is absent** and the exact local R1,
+R1b, R1c, verified charts, daily reference and quote cache exist:
+`python -m trading_app.services.source_audit run` builds all plans once.
+Do **not** run again here. Output: `data/research/xauusd/source_retest/gold-r2-01`.
+A missing or changed parent must stop inspection. Preserve originals;
+check the working folder and local archives instead of deleting results.
+These private artifacts are not included in a Git clone.
+
+**Live server** · None. **Payment + email** · None.
+
 ## P1 S05.3 breakout versus trend
 
 **Local PC** · [Results](p1_s05_trend.md#results). Already run.

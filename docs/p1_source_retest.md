@@ -1,5 +1,11 @@
 # P1 · R1 source correction · 20 December 2026
 
+**Superseded for source attribution by [R2, one setup at a time](p1_source_audit.md).**
+This file documents the earlier runs, including the H1 map previously
+borrowed for V08, the extra V05 requirement and the tighter V26 return.
+Keep its numbers as controls. See [R2 pairs](p1_source_audit.md#entry-by-entry)
+for the new results with both target groups.
+
 **21 December: [R1c findings](p1_sweep_retest.md#findings) supersede the
 interpretation of V21_high and compare the two V01 clocks.** V21_high is
 the repeated previous-candle control, not an earlier swing. The V05 range
