@@ -74,6 +74,9 @@
 .tm-head>.tm-person>span {width:58px;height:58px;font-size:24px}
 .tm-person>div {min-width:0}
 .tm-empty {padding:48px 12px;text-align:center}
+/* Keep both member tabs on one centered column, including the sticky save bar. */
+.app .workspace main.tm:has(> .tm-tabs) {max-width:1200px;margin-inline:auto}
+.app .workspace .tm > form[data-editor] {max-width:none}
 .tm-tabs {margin-bottom:20px;gap:6px;border-bottom:1px solid var(--line);padding-bottom:12px}
 .tm-tabs a,.tm-index nav a {padding:10px 14px;border-radius:10px;color:var(--ink)}
 .tm-tabs a:hover,.tm-index nav a:hover {background:var(--desk-band)}

@@ -16241,3 +16241,9 @@ The two isolated regression batches documented in the guide passed 127 and 166 t
 **Live server** — No deployment, credential changes, production acceptance or live MT5 operations. After integration, apply migrations and rebuild the local Compose stack before deployment review.
 
 **Payment + email** — Simulated settlement, sandbox enrollment and in-memory invite tests only. No money, real emails or broker calls. The existing 17 December gateway incident remains open.
+
+## P2 · Team member layout
+
+**Local PC** — The browser regression reproduced a 515 px gap between the header and editor at 1897 px and 78 px at 1440 px. The member header, tabs, editor and save bar now share a centered column up to 1200 px wide. Chromium passed at 1897, 1440, 390 and 320 px, including editing and revoking write access. Inspected the desktop and phone captures. The default test cluster was unavailable, so the check used the isolated team cluster on port 45463, stopped afterward. Local Docker served the updated CSS with HTTP 200.
+
+**Live server** — Local change only. Verify the same alignment after the next release. **Payment + email** — Unchanged.

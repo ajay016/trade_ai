@@ -9485,3 +9485,5 @@ Local P2 verification uses a dedicated PostgreSQL cluster, browser profiles and 
 ## P2 · Customer membership in the team workspace
 
 This web change is isolated from P1 research. A delegated administrator may use one affiliated real Exness account alongside paid capacity. No P1 code, historical data, strategy, training, terminal, risk or order logic changes. [Team guide and test procedure](team_management.md).
+
+The P2 member layout check covers four browser widths and leaves P1 research unchanged. See the [verification record](current_project_handoff.md#p2--team-member-layout).

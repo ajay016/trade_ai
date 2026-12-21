@@ -43,6 +43,21 @@ class TeamBrowser(StaticLiveServerTestCase):
             a.set_viewport_size({"width":1440, "height":930})
             a.locator(".tm-table").get_by_text("Permissions").click()
             expect(a.locator(".tm-switch").first).to_be_visible()
+            for width in (1897, 1440, 390, 320):
+                with self.subTest(width=width):
+                    a.set_viewport_size({"width":width, "height":930})
+                    workspace = a.locator(".workspace").bounding_box()
+                    header = a.locator(".tm > .tm-head").bounding_box()
+                    left = header["x"] - workspace["x"]
+                    right = workspace["width"] - left - header["width"]
+                    self.assertAlmostEqual(left, right, delta=1)
+                    for selector in (".tm-tabs", ".tm-layout", ".tm-save"):
+                        box = a.locator(selector).bounding_box()
+                        self.assertAlmostEqual(box["x"], header["x"], delta=1, msg=selector)
+                        self.assertAlmostEqual(box["width"], header["width"], delta=1, msg=selector)
+                    if width == 1897:
+                        a.screenshot(path=str(folder/"permissions-wide.png"), animations="disabled")
+            a.set_viewport_size({"width":1440, "height":930})
             a.screenshot(path=str(folder/"permissions.png"))
             b.goto(self.live_server_url + url("home"))
             b.locator(".tm-grid").get_by_text("Windows terminal limits", exact=False).click()
