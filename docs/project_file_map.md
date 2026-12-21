@@ -6,7 +6,9 @@ signed portable setup. [Strategy](../p3/strategy.py) builds opposite requests
 with P2 checks and request formatting. [Execution](../p3/execution.py) owns
 one approved pair, reconciliation and limited protective closure.
 [Records](../p3/records.py) owns private SQLite observations, durable intents,
-the observation gate and cooldown. One optional local recorder process.
+the first-preview check, cooldown and locks for one local recorder plus
+one foreground command. Both desktop and CLI select 0.10 or 0.05 lots.
+Existing recordings and intents retain their original size and ledger.
 Zero customer screens, server jobs or existing P1 or P2 data migrations.
 [Tests](../tests/test_p3.py) and [operator guide](p3_demo.md).
 

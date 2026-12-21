@@ -7,7 +7,8 @@ import threading
 import tkinter as tk
 from tkinter import messagebox, ttk
 
-from .execution import APPROVAL
+from .execution import CONFIRMATIONS
+from .strategy import SIZES
 from .terminal import ENV, ROOT
 
 CREAM, DARK, MUTED = "#f3f1e6", "#14191c", "#515b59"
@@ -18,10 +19,11 @@ def details(data):
     """Show the quote time beside the proposed prices so they can't be mistaken for fills."""
     facts = data.get("last_preview", data)
     if not facts.get("plan"):
-        return json.dumps(data, indent=2)
+        return data.get("status") if set(data) == {"status"} else json.dumps(data, indent=2)
     costs = float(facts["pair_spread_usd"]) + float(facts["estimated_pair_fees_usd"])
+    title = "Recorded preview" if "last_preview" in data else "Current check"
     lines = [
-        f"Last preview   /   {facts['quote_at'][:19].replace('T', ' ')} UTC    ·    No order sent",
+        f"{title}   /   {facts['quote_at'][:19].replace('T', ' ')} UTC    ·    No order sent",
         f"{facts['symbol']}   ·   Balance ${float(facts['balance']):.2f}   ·   "
         f"Leverage 1:{facts['leverage']}   ·   Combined margin ${float(facts['combined_margin_usd']):.2f}",
         f"Pair spread ${float(facts['pair_spread_usd']):.2f}   +   "
@@ -34,8 +36,13 @@ def details(data):
                      f" {float(row['sl']):>13.3f} {float(row['tp']):>14.3f}")
     checks = facts.get("broker_checks", [])
     count = sum(c["check_passed"] for c in checks)
-    lines.extend(["", f"Broker checks passed   {count}/2",
-                  "   ·   ".join(facts["demo_blockers"]) or "Demo entry still requires approval."])
+    labels = {"P3 terminal Algo Trading disabled": "Click Show P3 MT5 to find the demo's Algo Trading switch.",
+              "P2_DEMO_BROKER_CHECK_REJECTED": "MT5 rejected an order check.",
+              "P2_DEMO_BROKER_RISK_LIMIT": "The estimated loss exceeds the P3 limit.",
+              "P2_DEMO_COMBINED_MARGIN_LIMIT": "Insufficient margin for both legs and estimated loss"}
+    reasons = dict.fromkeys(labels.get(x, x) for x in facts["demo_blockers"])
+    lines.extend(["", f"Individual MT5 checks passed   {count}/2",
+                  "\n".join(reasons) or "Demo entry still requires approval."])
     if data.get("shadow_previews"):
         lines.append(f"Previews {data['shadow_previews']}   ·   Completed pairs {data['completed']}"
                      f"   ·   Wins {data['winners']}   ·   Losses {data['losses']}")
@@ -98,7 +105,13 @@ class Monitor:
         self.button(footer, "Review one demo pair", "demo")
         self.button(footer, "Reconcile fills", "reconcile")
         self.button(footer, "Pause entries", "pause")
-        self.label(body, "Recording uses no orders. Closing this window leaves recording running.",
+        self.button(footer, "Show P3 MT5", "show")
+        self.label(footer, "Lots per side", MUTED, 9).pack(side="left", padx=5)
+        self.size = ttk.Combobox(footer, state="readonly", values=SIZES, width=6)
+        self.size.current(0)
+        self.size.pack(side="left")
+        self.size.bind("<<ComboboxSelected>>", lambda _: self.perform("check"))
+        self.label(body, "Recording runs independently. Each demo pair requires confirmation.",
                    MUTED, 9)
         self.render("Report shows the last recorded preview. Check connection reads current quotes.")
         self.refresh()
@@ -123,7 +136,7 @@ class Monitor:
         self.text.insert("end", text)
         self.text.configure(state="disabled")
 
-    def perform(self, action):
+    def perform(self, action, *, confirmed=False):
         if self.busy:
             return
         if action == "credentials":
@@ -135,36 +148,48 @@ class Monitor:
             self.show_report = True
             self.render("Reading latest report…")
             return
-        if action == "demo" and not messagebox.askyesno(
-            "Confirm one demo pair",
-            "Send one 0.10 lot BUY and one 0.10 lot SELL to the dedicated Exness demo?\n\n"
-            "Each planned stop is $10. Estimated fees for both are $2.20. Fills can differ. "
-            "P3 may close a confirmed unmatched position. No automatic repeat.",
-            default="no", parent=self.window
-        ):
-            return
+        lots = self.size.get()
+        review = action == "demo" and not confirmed
+        if review:
+            action = "check"
         self.busy = True
+        self.size.configure(state="disabled")
         self.show_report = action == "record"
         self.render("Checking…" if action != "demo" else "Checking demo order permissions…")
 
         def process():
             try:
                 if action == "record":
-                    subprocess.Popen([sys.executable, "-m", "p3", "record", "--seconds", "172800"],
+                    subprocess.Popen([sys.executable, "-m", "p3", "record", "--seconds", "172800",
+                                      "--lots", lots],
                                      cwd=ROOT, creationflags=subprocess.CREATE_NO_WINDOW)
-                    result = "Starting the separate recorder. Wait for RECORDING above."
+                    result = {"status": "Starting the separate recorder. Wait for RECORDING above."}
                 else:
-                    result = self.run(action, approval=APPROVAL if action == "demo" else None)
-                    result = details(result)
-                self.messages.put(result)
+                    token = CONFIRMATIONS[lots] if action == "demo" and confirmed else None
+                    result = self.run(action, approval=token, lots=lots)
+                self.messages.put((result, review))
             except Exception as exc:
-                self.messages.put(self.error(exc))
+                self.messages.put(({"status": self.error(exc)}, False))
         threading.Thread(target=process, daemon=False).start()
 
     def refresh(self):
         if not self.messages.empty():
-            self.render(self.messages.get())
+            result, review = self.messages.get()
+            self.render(details(result))
             self.busy = False
+            self.size.configure(state="readonly")
+            if review and not result["demo_blockers"]:
+                amount = result["plan"][0]["volume"]
+                if amount == self.size.get() and messagebox.askyesno(
+                    "Confirm one Exness demo pair",
+                    f"Send one {amount} lot BUY and one {amount} lot SELL on XAUUSD?\n\n"
+                    f"Combined margin estimate  ${float(result['combined_margin_usd']):.2f}\n"
+                    f"Estimated fees  ${float(result['estimated_pair_fees_usd']):.2f}\n"
+                    "Planned stop  $10 each. Actual fills and losses may differ.\n\n"
+                    "P3 may close an unmatched position. No automatic repeat.",
+                    default="no", parent=self.window
+                ):
+                    self.perform("demo", confirmed=True)
         running, eligible = False, False
         try:
             data = self.run("report")
@@ -175,10 +200,11 @@ class Monitor:
             count = data["fresh_seconds"]
             self.bar["value"] = count
             self.paused = data["entries_paused"]
-            eligible = (count >= data["required_seconds"] and not running and not self.paused
+            eligible = (data["shadow_previews"] > 0 and not self.paused
+                        and signal["status"] != "CONNECTING"
                         and data["last_status"] in {"CLOSED", "NO ORDERS"})
             self.status.configure(text="XAUUSD   /   " + signal["status"])
-            self.info.configure(text=f"Exness Zero demo    ·    {duration(count)} of 24 hours"
+            self.info.configure(text=f"Exness Zero demo    ·    Quote collection goal {duration(count)} / 24h"
                                 + "    ·    " + data["last_status"])
             self.latest.configure(text=signal.get("reason") or
                 f"Bid   {signal.get('bid','—')}     Ask   {signal.get('ask','—')}     "
@@ -192,7 +218,7 @@ class Monitor:
             self.info.configure(text=self.error(exc))
         self.buttons["pause"].configure(text="Resume entries" if self.paused else "Pause entries")
         for action, btn in self.buttons.items():
-            blocked = self.busy or (running and action in {"check", "record", "reconcile"})
+            blocked = self.busy or (running and action == "record")
             blocked |= (action == "demo" and not eligible) or (action == "stop" and not running)
             btn.configure(state="disabled" if blocked else "normal")
         self.window.after(2000, self.refresh)

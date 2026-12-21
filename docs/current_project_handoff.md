@@ -6,9 +6,14 @@ XAUUSD. At 05:38 UTC a 0.020 spread and $36.56 summed margin were observed.
 MT5 returned 0 for both 0.10 lot order checks. Algo Trading stayed disabled.
 Two short read-only captures completed. The separate 24-hour observation
 started at 05:44 UTC with a 48-hour wall limit. Recheck the current report.
-21 P3 and 73 related P2 offline tests passed. No orders sent. Real demo fills,
-fees, elapsed coverage, any profitability and automatic repetition remain
-unverified. New execution requires an explicit decision after monitoring.
+At 05:58 UTC MT5 reported leverage 1:500. Both individual checks passed at
+each size during recording. The P3 combined margin rule blocked 0.10 lots
+($146.38 against $100 free). At 0.05 lots ($73.18), only the terminal Algo
+Trading switch blocked entry. The 24 hours are now a coverage goal. One
+size-specific confirmation can start one pair after the first preview.
+25 P3 and 73 related P2 offline tests passed. The desktop showed RECORDING
+with review and checks available and duplicate recording disabled. No orders
+sent. Demo fills, actual fees, full coverage and profitability are unverified.
 
 **Live server** · Unchanged. **Payment + email** · Unchanged.
 

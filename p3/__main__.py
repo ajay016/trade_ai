@@ -4,12 +4,10 @@ import json
 import sys
 import time
 
-from trading_app.p2.storage.journal import WriterLock
-
-from .execution import APPROVAL, enter_once, reconcile
+from .execution import CONFIRMATIONS, enter_once, reconcile
 from .records import Records, observe
-from .strategy import Checks
-from .terminal import HOME, Blocked, connection, credentials, local, prepare, require
+from .strategy import SIZES, Checks
+from .terminal import Blocked, connection, credentials, prepare, require, show_terminal
 
 
 def publish(data):
@@ -17,7 +15,8 @@ def publish(data):
         print(json.dumps(data, indent=2), flush=True)
 
 
-def run(action, *, approval=None, seconds=86400, output=publish, stopped=lambda: False):
+def run(action, *, approval=None, seconds=86400, output=publish, stopped=lambda: False,
+        lots=SIZES[0]):
     records = Records()
     if action == "pause":
         records.halt.touch()
@@ -27,7 +26,8 @@ def run(action, *, approval=None, seconds=86400, output=publish, stopped=lambda:
         return {"status": "Recording stop requested. No positions changed."}
     if action == "report":
         return records.summary()
-    with WriterLock(local(HOME / "pilot.lock")):
+    require(lots in SIZES, "Invalid pilot size.")
+    with records.command(action) as attach_only:
         if action == "resume":
             records.halt.unlink(missing_ok=True)
             return {"status": "Pause removed. A new confirmation is required for every pair."}
@@ -35,10 +35,8 @@ def run(action, *, approval=None, seconds=86400, output=publish, stopped=lambda:
             prepare()
             return {"status": "P3 portable terminal verified"}
         if action == "record":
-            records.finish.unlink(missing_ok=True)
-            records.pulse("CONNECTING")
             try:
-                connected(action, records, seconds, output, stopped, approval)
+                connected(action, records, seconds, output, stopped, approval, lots, attach_only)
             except KeyboardInterrupt:
                 records.pulse("IDLE")
                 raise
@@ -47,18 +45,20 @@ def run(action, *, approval=None, seconds=86400, output=publish, stopped=lambda:
                 raise
             records.pulse("IDLE")
             return records.summary()
-        return connected(action, records, seconds, output, stopped, approval)
+        return connected(action, records, seconds, output, stopped, approval, lots, attach_only)
 
 
-def connected(action, records, seconds, output, stopped, approval):
+def connected(action, records, seconds, output, stopped, approval, lots, attach_only):
     login = credentials()
     if action == "demo":
-        require(approval == APPROVAL, "Confirm one demo pair first.")
+        require(approval == CONFIRMATIONS[lots], "Confirm one demo pair first.")
     prepare()
     import MetaTrader5 as mt5
-    with connection(login, mt5) as source:
+    with connection(login, mt5, attach_only=attach_only) as source:
         records.bind(source)
-        checks = Checks(source)
+        if action == "show":
+            return show_terminal()
+        checks = Checks(source, lots)
         if action == "check":
             facts, _, _ = checks.preview("check")
             return dict(status="DEMO VERIFIED", orders_sent=0, **facts)
@@ -95,10 +95,11 @@ def error(exc):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", nargs="?", default="desktop",
-                        choices=["prepare", "check", "record", "report", "pause",
+                        choices=["prepare", "check", "record", "report", "pause", "show",
                                  "demo", "reconcile", "desktop"])
     parser.add_argument("--seconds", type=int, default=86400)
     parser.add_argument("--confirm")
+    parser.add_argument("--lots", choices=SIZES, default=SIZES[0])
     args = parser.parse_args()
     if args.action == "desktop":
         from .desktop import show
@@ -106,7 +107,7 @@ def main():
         return 0
     try:
         require(1 <= args.seconds <= 172800, "Duration must be between 1 and 172800 seconds.")
-        publish(run(args.action, approval=args.confirm, seconds=args.seconds))
+        publish(run(args.action, approval=args.confirm, seconds=args.seconds, lots=args.lots))
         return 0
     except KeyboardInterrupt:
         return 130

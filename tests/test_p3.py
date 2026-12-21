@@ -1,7 +1,9 @@
 """All P3 tests are offline. No real terminal is initialized."""
 import json
+import sqlite3
 import tempfile
 import unittest
+from contextlib import closing
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -12,7 +14,7 @@ from trading_app.p2.storage.journal import WriterLock
 
 from p3.__main__ import error
 from p3.desktop import details
-from p3.execution import APPROVAL, enter_once, reconcile
+from p3.execution import APPROVAL, CONFIRMATIONS, enter_once, reconcile
 from p3.records import Records, observe
 from p3.strategy import MAGIC, Checks, pair
 from p3.terminal import EXE, Blocked, DemoSource, Login, connection, credentials
@@ -63,21 +65,84 @@ class Pilot(unittest.TestCase):
 
     def fill(self, request):
         side = request["type"]
+        volume = request["volume"]
         ticket = 10 + side
         self.positions[ticket] = Bag(identifier=ticket, ticket=ticket, type=side,
-                                     magic=MAGIC, symbol="XAUUSD", volume=.1,
+                                     magic=MAGIC, symbol="XAUUSD", volume=volume,
                                      sl=request["sl"], tp=request["tp"])
         self.deals[ticket] = Bag(ticket=ticket + 50, order=ticket, position_id=ticket, type=side,
                                  symbol="XAUUSD", magic=MAGIC, time_msc=self.tick.time_msc + side,
-                                 price=request["price"], entry=0, volume=.1, profit=0,
-                                 fee=0, commission=-1.1, swap=0, comment=request["comment"])
-        return Bag(retcode=10009, order=ticket, deal=ticket + 50, volume=.1)
+                                 price=request["price"], entry=0, volume=volume, profit=0,
+                                 fee=0, commission=-11*volume, swap=0, comment=request["comment"])
+        return Bag(retcode=10009, order=ticket, deal=ticket + 50, volume=volume)
 
     def submit(self):
-        with patch("p3.records.OBSERVATION_SECONDS", 0), patch.object(
-            self.store, "summary", return_value={"shadow_previews": 1, "fresh_seconds": 0}
-        ):
-            return enter_once(self.checks, self.store, APPROVAL)
+        with closing(sqlite3.connect(self.store.path)) as db, db:
+            db.execute("INSERT INTO previews VALUES (1,'{}')")
+        return enter_once(self.checks, self.store, APPROVAL)
+
+    def test_demo_while_recording_after_first_preview(self):
+        with self.store.command("record") as shared:
+            self.assertFalse(shared)
+            with self.assertRaises(Blocked), self.store.command("demo"):
+                self.fail("must not attach during startup")
+            start = self.now
+
+            def advance(seconds):
+                self.now += timedelta(seconds=seconds)
+                self.tick.time_msc = int(self.now.timestamp() * 1000)
+                if not self.m.order_send.called:
+                    with self.store.command("demo") as attached:
+                        self.assertTrue(attached)
+                        with self.assertRaises(RuntimeError), self.store.command("demo"):
+                            self.fail("concurrent entry")
+                        result = enter_once(self.checks, self.store, APPROVAL)
+                        self.assertEqual(result["status"], "OPEN")
+            result = observe(self.checks, self.store, 1, lambda data: None, lambda: False,
+                             monotonic=lambda: (self.now - start).total_seconds(), sleep=advance)
+            self.assertGreater(result["quote_changes"], 1)
+            self.assertLess(result["fresh_seconds"], 3)
+            self.assertEqual(self.m.order_send.call_count, 2)
+
+    def test_no_entry_on_disconnected_or_duplicate_recorder(self):
+        with self.store.command("record"):
+            self.store.pulse("RECORDING", quality="DISCONNECTED")
+            with self.assertRaises(Blocked), self.store.command("demo"):
+                self.fail("unhealthy recorder")
+            with self.assertRaises(RuntimeError), self.store.command("record"):
+                self.fail("duplicate recorder")
+            with self.store.command("reconcile") as shared:
+                self.assertTrue(shared)
+        self.m.order_send.assert_not_called()
+
+    def test_recorder_attach_does_not_submit_credentials(self):
+        with connection(self.login, self.m, clock=lambda: self.now, attach_only=True):
+            self.m.initialize.assert_called_once_with(str(EXE), portable=True, timeout=10000)
+        self.m.initialize.reset_mock()
+        self.m.initialize.return_value = False
+        with self.assertRaises(Blocked), connection(self.login, self.m, attach_only=True):
+            self.fail("must not retry with credentials")
+        self.assertEqual(self.m.initialize.call_count, 1)
+        self.m.login.assert_not_called()
+
+    def test_smaller_size_is_explicit_and_reconciles_after_restart(self):
+        self.m.order_calc_margin.side_effect = lambda side, symbol, size, price: size * 732
+        with self.assertRaises(Blocked):
+            self.submit()
+        with self.assertRaises(Blocked):
+            Checks(self.source, "0.20")
+        small = Checks(self.source, "0.05")
+        facts, legs, _ = small.preview("test")
+        self.assertEqual(Decimal(facts["estimated_pair_fees_usd"]), Decimal("1.10"))
+        self.assertEqual(Decimal(legs[0]["sl"]), Decimal("2998.02"))
+        self.assertEqual(Decimal(legs[0]["tp"]), Decimal("3002.29"))
+        with self.assertRaises(Blocked):
+            enter_once(small, self.store, APPROVAL)
+        self.m.order_send.assert_not_called()
+        result = enter_once(small, self.store, CONFIRMATIONS["0.05"])
+        self.assertEqual(result["status"], "OPEN")
+        self.assertEqual([r["volume"] for r in result["legs"]], [.05, .05])
+        self.assertEqual(reconcile(self.checks, self.store)["status"], "OPEN")
 
     def test_credentials_roundtrip_never_echo(self):
         path = self.folder / ".env"

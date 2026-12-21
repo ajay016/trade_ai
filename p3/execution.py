@@ -9,15 +9,18 @@ from trading_app.p2.demo.native_broker import signed
 from trading_app.p2.demo.quote_guard import require_fresh_snapshot
 from trading_app.p2.shadow.inputs import number
 
-from .strategy import MAGIC, VOLUME
+from .strategy import MAGIC, SIZES
 from .terminal import require
 
 APPROVAL = "EXNESS-DEMO-ONE-PAIR"
+CONFIRMATIONS = {"0.10": APPROVAL, "0.05": "EXNESS-DEMO-ONE-PAIR-005"}
 # These responses explicitly refused a request. A timeout is never a rejection.
 REFUSED = {10004, 10006, 10013, 10014, 10015, 10016, 10017, 10018, 10019, 10030}
 
 
 def _send(source, native):
+    volume = number(native["volume"], positive=True)
+    require(volume in map(Decimal, SIZES), "Invalid pilot size.")
     user = source.check_identity()
     terminal = source.module.terminal_info()
     require(user.trade_mode == 0 and user.trade_allowed and user.trade_expert
@@ -30,7 +33,7 @@ def _send(source, native):
         return {"status": "UNKNOWN"}
     code = result.retcode
     status = ("FILLED" if code == 10009 and result.deal and result.order
-              and signed(result.volume) == VOLUME
+              and signed(result.volume) == volume
               else "REJECTED" if code in REFUSED and not result.deal and not result.order
               else "UNKNOWN")
     return dict(status=status, code=code, deal=result.deal, order=result.order,
@@ -38,7 +41,7 @@ def _send(source, native):
 
 
 def enter_once(checks, records, approval):
-    require(approval == APPROVAL, "Explicit demo approval required.")
+    require(approval == CONFIRMATIONS[str(checks.volume)], "Confirm the selected demo size.")
     source = checks.source
     records.bind(source)
     state = records.admit(source)
@@ -86,6 +89,9 @@ def enter_once(checks, records, approval):
 
 def _leg(source, order, reply):
     m = source.module
+    # Reconcile the recorded size even if the operator selected a different one later.
+    volume = number(order["volume"], positive=True)
+    require(volume in map(Decimal, SIZES), "Unrecognized recorded volume.")
     if not reply or reply["status"] == "UNKNOWN":
         return {"status": "UNKNOWN"}
     if reply["status"] == "REJECTED":
@@ -98,17 +104,18 @@ def _leg(source, order, reply):
     require(fill.ticket == reply["deal"] and fill.order == reply["order"]
             and fill.magic == MAGIC and fill.comment == order["comment"]
             and fill.symbol == order["symbol"] and fill.entry == 0 and fill.type == order["type"]
-            and signed(fill.volume) == VOLUME and fill.position_id > 0,
+            and signed(fill.volume) == volume and fill.position_id > 0,
             "Unverified deal ownership. Inspect the P3 demo terminal.")
     sign = 1 if order["type"] == 0 else -1
-    info = dict(position=fill.position_id, fill_time_msc=fill.time_msc, price=fill.price,
+    info = dict(position=fill.position_id, volume=order["volume"],
+                fill_time_msc=fill.time_msc, price=fill.price,
                 slippage=str(sign * (signed(fill.price) - signed(order["price"]))))
     positions = m.positions_get(symbol=order["symbol"])
     require(positions is not None, "Unable to verify demo positions.")
     position = next((p for p in positions if p.identifier == fill.position_id), None)
     if position:
         require(position.magic == MAGIC and position.type == order["type"]
-                and position.symbol == order["symbol"] and signed(position.volume) == VOLUME,
+                and position.symbol == order["symbol"] and signed(position.volume) == volume,
                 "Position changed. Inspect the P3 demo terminal.")
         protected = all(signed(getattr(position, k)) == signed(order[k]) for k in ("sl", "tp"))
         return dict(info, status="OPEN" if protected else "UNPROTECTED", ticket=position.ticket)
@@ -121,7 +128,7 @@ def _leg(source, order, reply):
     del by_id[fill.ticket]
     close = next(iter(by_id.values()))
     require(close.entry == 1 and close.type != fill.type and close.symbol == fill.symbol
-            and close.position_id == fill.position_id and signed(close.volume) == VOLUME,
+            and close.position_id == fill.position_id and signed(close.volume) == volume,
             "Unexpected exit deal. Review the pilot.")
     # P/L from fills already contains the spread. Subtract no estimated costs here.
     net = sum(signed(getattr(d, k)) for d in deals for k in ("profit", "commission", "swap", "fee"))
@@ -174,11 +181,12 @@ def reconcile(checks, records, *, unwind=False):
                 pos = current[0]
                 require(pos.identifier == leg["position"] and pos.ticket == ticket
                         and pos.magic == MAGIC and pos.symbol == checks.settings.broker_symbol
-                        and signed(pos.volume) == VOLUME and pos.type in (0, 1),
+                        and signed(pos.volume) == signed(leg["volume"]) and pos.type in (0, 1),
                         "Refusing to manage an unverified position.")
                 quote = checks.quote_snapshot()
                 price = number(quote["bid" if pos.type == 0 else "ask"], positive=True)
                 request = dict(a["orders"][0], type=1 - pos.type, price=float(price),
+                               volume=leg["volume"],
                                position=ticket, comment="p3:exit:" + a["key"])
                 del request["sl"], request["tp"]
                 require(getattr(m.order_check(request), "retcode", None) == 0,

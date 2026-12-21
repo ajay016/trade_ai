@@ -1,7 +1,6 @@
 """A single, portable Exness demo profile owned exclusively by P3."""
 
 import json
-import os
 import re
 import shutil
 import time
@@ -121,8 +120,36 @@ class DemoSource(ProductMT5Source):
         return self.specification()
 
 
+def show_terminal():
+    """Bring only the already-running, path-verified P3 window forward."""
+    import ctypes
+    from ctypes import wintypes
+
+    from web.operations.mt5_directory import attached_process
+
+    user = ctypes.WinDLL("user32", use_last_error=True)
+    callback = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    windows = []
+    with attached_process(EXE) as process:
+        @callback
+        def find(hwnd, _):
+            pid = wintypes.DWORD()
+            user.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+            name = ctypes.create_unicode_buffer(128)
+            user.GetClassNameW(hwnd, name, len(name))
+            if pid.value == process.pid and name.value == "MetaQuotes::MetaTrader::5.00":
+                windows.append(hwnd)
+            return True
+
+        user.EnumWindows(find, 0)
+        require(len(windows) == 1 and process.poll() is None, "P3 MT5 window unavailable.")
+        user.ShowWindow(windows[0], 9)
+        user.SetForegroundWindow(windows[0])
+    return {"status": "Use Algo Trading on the dedicated P3 demo window, then Check connection."}
+
+
 @contextmanager
-def connection(login, module, clock=utcnow):
+def connection(login, module, clock=utcnow, *, attach_only=False):
     source = DemoSource(module, login, clock)
     try:
         # Never search for an installed terminal or fall back to a default login.
@@ -131,7 +158,12 @@ def connection(login, module, clock=utcnow):
                                      login=login.number, server=login.server,
                                      password=login.password)
 
-        if not attach():
+        if attach_only:
+            # Do not pass credentials to the recorder's terminal or run the
+            # discovery wizard. Verify both directories and the login below.
+            require(module.initialize(str(EXE), portable=True, timeout=10000),
+                    "Could not attach to the active P3 recorder.")
+        elif not attach():
             code = module.last_error()[0]
             module.shutdown()
             if code == -6:

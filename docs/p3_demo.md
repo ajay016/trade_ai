@@ -11,7 +11,7 @@ seconds, and the last preview has its own UTC timestamp.
    this file in Notepad. Enter values after the first equals sign without quotes.
    Keep it private. The template is [credentials.example](../p3/credentials.example).
    The active machine already has the file. Do not change the P1 or web environment.
-2. If the status is **RECORDING**, just watch the progress bar. Otherwise use
+2. If the status is **RECORDING**, leave the recorder running. Otherwise use
    **Check connection** for a fresh account, price and margin check and then
    **Record quotes**. The expected check reads **DEMO VERIFIED** in the CLI.
    The desktop reports the preview and the two broker checks. A disabled Algo
@@ -25,14 +25,23 @@ seconds, and the last preview has its own UTC timestamp.
    uses actual quotes with hypothetical order prices. It submits no orders.
    The separate MT5 tick stream can include quotes between samples. A gap in the
    live recording earns no progress from archived ticks.
-5. Once observation is complete, review the measured costs, account permissions
-   and margin before deciding whether to try a single demo pair. The recording
-   never enables Algo Trading or advances into execution on its own. There is no
-   connection to P1, Telegram, the TradeHum gateway or customer workers.
+5. You can review one demo pair as soon as the recorder has saved its first
+   preview. The 24 hours measure quote coverage. **Show P3 MT5** locates the
+   dedicated portable terminal. Verify the demo account and enable **Algo
+   Trading** only there if you want to try a pair. P3 never changes the switch.
+6. Pick **Lots per side**, then **Check connection**. Check the current
+   margin and any blockers. A recorded preview may use an earlier leverage or
+   a different size. P3 never reduces size or changes leverage on its own.
+7. **Review one demo pair** refreshes the checks. Confirm only if the size
+   and costs are as intended. Cancel sends nothing. Once submitted, **OPEN**
+   means at least one position remains. Use **Reconcile fills** after both
+   close to see **CLOSED** and the actual combined net. Recording continues
+   independently. There is no connection to P1, Telegram, the TradeHum
+   gateway or customer workers.
 
 ## Execution boundary
 
-The only pilot size is 0.10 lots per side on a dedicated USD hedging demo
+Choose 0.10 (default) or 0.05 lots per side on a dedicated USD hedging demo
 account. The opening balance for the first pilot must be $100. The controller
 checks identity and portable directories, quote freshness, symbol contract,
 volume increment, freeze and stop distances, permissions, margin and existing
@@ -44,7 +53,10 @@ preflight risk cap is $23. Actual fills and losses can differ.
 Each planned stop is $10. At the published [Exness Zero XAUUSD commission](https://get.exness.help/hc/en-us/articles/17854173039388-Commodities)
 of $5.50 per lot per side, four sides at 0.10 lot cost $2.20. The planned
 winning leg therefore needs $12.45 gross for $0.25 combined net after a $10
-loss. Prices round to the broker tick. Spread is embedded in the executable
+loss. At 0.05 lots the estimate is $1.10 in fees and $11.35 gross for the
+winning leg. Halving size doubles the price move to the same $10 stop, so
+compare the two experiments separately. Prices round to the broker tick.
+Spread is embedded in the executable
 prices. Recorded net uses broker deal profit, commission, fees and swaps.
 Actual commission and slippage remain unverified until fills are available.
 
@@ -73,14 +85,20 @@ interpreter. The local desktop and command line call the same controller.
 | Credentials | `notepad.exe .secrets\p3\.env` |
 | Provision or verify the signed executable | `.\venv\Scripts\python.exe -m p3 prepare` |
 | Check connection | `.\venv\Scripts\python.exe -m p3 check` |
+| Check the smaller pair | `.\venv\Scripts\python.exe -m p3 check --lots 0.05` |
+| Show P3 MT5 | `.\venv\Scripts\python.exe -m p3 show` |
 | Record quotes | `.\venv\Scripts\python.exe -m p3 record --seconds 172800` |
 | Report | `.\venv\Scripts\python.exe -m p3 report` |
 | Stop recording | `.\venv\Scripts\python.exe -m p3 stop` |
 | Pause or resume entries | `.\venv\Scripts\python.exe -m p3 pause` or `.\venv\Scripts\python.exe -m p3 resume` |
 | Reconcile fills | `.\venv\Scripts\python.exe -m p3 reconcile` |
-| Explicitly send one pair on the demo after all checks | `.\venv\Scripts\python.exe -m p3 demo --confirm EXNESS-DEMO-ONE-PAIR` |
+| Confirm one 0.10 lot demo pair | `.\venv\Scripts\python.exe -m p3 demo --lots 0.10 --confirm EXNESS-DEMO-ONE-PAIR` |
+| Confirm one 0.05 lot demo pair | `.\venv\Scripts\python.exe -m p3 demo --lots 0.05 --confirm EXNESS-DEMO-ONE-PAIR-005` |
 
-Only one connection command may run at once. Use Report during recording.
+One foreground controller can attach to the running recorder's terminal.
+It checks the terminal and account identity without submitting credentials
+again. Concurrent controllers and duplicate recorders are blocked. A stale or
+disconnected recorder blocks entry. Wait for fresh quotes before reviewing.
 If the signed build changes, verify its publisher and hash before reprovisioning.
 A different login, server, data directory or an unmarked installation is refused.
 Private records, credential file, executable, terminal logs and data stay under

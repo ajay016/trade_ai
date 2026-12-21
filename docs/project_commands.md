@@ -2,7 +2,9 @@
 
 Open [P3.cmd](../P3.cmd) or run `.\venv\Scripts\python.exe -m p3 report`
 from trade_ai. [Local controls, CLI equivalents and tests](p3_demo.md).
-The recorder only observes quotes. Every demo submission requires confirmation.
+During recording use `.\venv\Scripts\python.exe -m p3 check --lots 0.05`
+to check the smaller size without ordering. Use `show` to locate P3 MT5.
+Every demo pair requires its own confirmation. The recorder never trades.
 
 ## Private Telegram alerts
 

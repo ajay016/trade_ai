@@ -2,13 +2,13 @@
 
 import json
 import sqlite3
-from contextlib import closing
+from contextlib import ExitStack, closing, contextmanager
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 from trading_app.p2.shadow.inputs import fingerprint, number, timestamp
 from trading_app.p2.shadow.quote_capture import AccountInfoUnavailable
-from trading_app.p2.storage.journal import atomic_json, utcnow
+from trading_app.p2.storage.journal import WriterLock, atomic_json, utcnow
 
 from .strategy import START
 from .terminal import HOME, Blocked, local, require
@@ -28,6 +28,44 @@ class Records:
 
     def pulse(self, status, **values):
         atomic_json(self.heartbeat, dict(at=utcnow().isoformat(), status=status, **values))
+
+    def monitor(self):
+        if not self.heartbeat.is_file():
+            return {"status": "IDLE"}
+        value = json.loads(self.heartbeat.read_text(encoding="utf-8"))
+        if value["status"] in {"CONNECTING", "RECORDING"}:
+            age = (utcnow() - timestamp(value["at"])).total_seconds()
+            if not 0 <= age <= (45 if value["status"] == "RECORDING" else 150):
+                value["status"] = "STALE"
+        return value
+
+    @contextmanager
+    def command(self, action):
+        # The recorder owns the original session lock for its lifetime. A second
+        # client may attach to it but must never sign in or change the terminal.
+        session = local(self.directory / "pilot.lock")
+        control = local(self.directory / "operator.lock")
+        if action == "record":
+            with WriterLock(session):
+                with WriterLock(control):
+                    self.finish.unlink(missing_ok=True)
+                    self.pulse("CONNECTING")
+                yield False
+            return
+        with WriterLock(control), ExitStack() as stack:
+            try:
+                stack.enter_context(WriterLock(session))
+            except RuntimeError:
+                signal = self.monitor()
+                require(action in {"check", "demo", "reconcile", "resume", "show"}
+                        and signal["status"] == "RECORDING",
+                        "Wait for the P3 recorder to connect.")
+                if action == "demo":
+                    require(signal.get("quality") == "OK" and not self.finish.exists(),
+                            "Wait for fresh quotes from P3.")
+                yield True
+            else:
+                yield False
 
     def bind(self, source):
         user = source.check_identity()
@@ -69,18 +107,12 @@ class Records:
             has_feed = db.execute("SELECT 1 FROM sqlite_master WHERE name='feed'").fetchone()
             ticks = db.execute("SELECT COUNT(*) FROM feed").fetchone()[0] if has_feed else 0
             latest = db.execute("SELECT data FROM previews ORDER BY rowid DESC LIMIT 1").fetchone()
-        monitor = {"status": "IDLE"}
-        if self.heartbeat.is_file():
-            monitor = json.loads(self.heartbeat.read_text(encoding="utf-8"))
-            if (monitor["status"] in {"CONNECTING", "RECORDING"}
-                    and utcnow() - timestamp(monitor["at"]) > timedelta(
-                        seconds=45 if monitor["status"] == "RECORDING" else 150)):
-                monitor["status"] = "STALE"
+        monitor = self.monitor()
         history = self.read()["attempts"]
         net = [Decimal(a["net_usd"]) for a in history if a["status"] == "CLOSED"]
         return dict(
             quote_changes=n, broker_ticks=ticks, fresh_seconds=seconds,
-            required_seconds=OBSERVATION_SECONDS,
+            observation_goal_seconds=OBSERVATION_SECONDS,
             spread_min=low, spread_mean=round(avg, 6) if n else None, spread_max=high,
             shadow_previews=plans, completed=len(net), winners=sum(p > 0 for p in net),
             losses=sum(p < 0 for p in net), net_usd=str(sum(net)),
@@ -90,10 +122,10 @@ class Records:
         )
 
     def admit(self, source):
-        summary = self.summary()
         require(not self.halt.exists(), "Demo entries paused.")
-        require(summary["fresh_seconds"] >= OBSERVATION_SECONDS and summary["shadow_previews"],
-                "Complete 24 hours of fresh quote monitoring and a shadow preview first.")
+        with closing(sqlite3.connect(self.path)) as db:
+            require(db.execute("SELECT 1 FROM previews LIMIT 1").fetchone(),
+                    "Start recording and wait for the first demo preview.")
         state = self.read()
         attempts = state["attempts"]
         if attempts:

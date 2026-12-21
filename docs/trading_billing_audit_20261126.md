@@ -2,7 +2,7 @@
 
 | Rule | Enforcement | Remaining acceptance |
 | --- | --- | --- |
-| [P3 demo](p3_demo.md) | One local controller, one desktop, one CLI. Two guarded submission call sites for paired entry and emergency exit. Exact portable demo identity, explicit approval, durable intent, observation and risk checks. Zero product or billing callers. | Broker checks passed with no orders. Confirm real demo fills, commissions, slippage and closed positions only after approval. |
+| [P3 demo](p3_demo.md) | One local controller, one desktop, one CLI. Two guarded submission call sites for paired entry and emergency exit. Portable demo identity, size-specific approval, durable intent, first preview and fresh risk checks. One recorder can run alongside one controller. Zero product or billing callers. | Checked 0.10 and 0.05 lots during recording without orders. Confirm actual demo fills, commissions, slippage and closed positions only after approval. |
 
 ## 19 December · Customer access notifications
 
