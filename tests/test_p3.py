@@ -15,7 +15,7 @@ from trading_app.p2.storage.journal import WriterLock
 from p3.__main__ import error
 from p3.desktop import details
 from p3.execution import APPROVAL, CONFIRMATIONS, enter_once, reconcile
-from p3.records import Records, observe
+from p3.records import Records, entry_blocker, observe
 from p3.strategy import MAGIC, Checks, pair
 from p3.terminal import EXE, Blocked, DemoSource, Login, connection, credentials
 
@@ -130,7 +130,7 @@ class Pilot(unittest.TestCase):
         with self.assertRaises(Blocked):
             self.submit()
         with self.assertRaises(Blocked):
-            Checks(self.source, "0.20")
+            Checks(self.source, "0.30")
         small = Checks(self.source, "0.05")
         facts, legs, _ = small.preview("test")
         self.assertEqual(Decimal(facts["estimated_pair_fees_usd"]), Decimal("1.10"))
@@ -143,6 +143,44 @@ class Pilot(unittest.TestCase):
         self.assertEqual(result["status"], "OPEN")
         self.assertEqual([r["volume"] for r in result["legs"]], [.05, .05])
         self.assertEqual(reconcile(self.checks, self.store)["status"], "OPEN")
+
+    def test_020_requires_matching_approval_and_funds(self):
+        large = Checks(self.source, "0.20")
+        self.m.order_calc_margin.return_value = 146.27
+        self.m.order_check.return_value = Bag(retcode=10019)
+        facts, legs, _ = large.preview("test")
+        self.assertIn("MT5 reported insufficient funds", details(facts))
+        self.assertIn("P2_DEMO_COMBINED_MARGIN_LIMIT", facts["demo_blockers"])
+        self.assertEqual(Decimal(facts["estimated_pair_fees_usd"]), Decimal("4.40"))
+        self.assertEqual(Decimal(facts["estimated_risk_usd"]), Decimal("25.20"))
+        self.assertEqual(Decimal(legs[0]["sl"]), Decimal("2999.520"))
+        self.assertEqual(Decimal(legs[0]["tp"]), Decimal("3000.753"))
+        with closing(sqlite3.connect(self.store.path)) as db, db:
+            db.execute("INSERT INTO previews VALUES (1,'{}')")
+        with self.assertRaises(Blocked):
+            enter_once(large, self.store, CONFIRMATIONS["0.20"])
+        self.m.order_calc_margin.return_value = 36
+        self.m.order_check.return_value = Bag(retcode=0)
+        with self.assertRaises(Blocked):
+            enter_once(large, self.store, APPROVAL)
+        self.m.order_send.assert_not_called()
+        result = enter_once(large, self.store, CONFIRMATIONS["0.20"])
+        self.assertEqual(result["status"], "OPEN")
+        self.assertEqual([r["volume"] for r in result["legs"]], [.2, .2])
+        self.assertEqual(reconcile(self.checks, self.store)["status"], "OPEN")
+
+    def test_entry_blockers_do_not_disable_quotes(self):
+        last = dict(status="CLOSED", net_usd="0.25", created=self.now.isoformat())
+        self.assertIn("11:15:00 UTC", entry_blocker([last], self.now))
+        self.assertFalse(entry_blocker([last], self.now + timedelta(minutes=15)))
+        last["net_usd"] = "-1"
+        self.assertIn("next UTC day", entry_blocker([last], self.now + timedelta(hours=1)))
+        self.assertFalse(entry_blocker([last], self.now + timedelta(days=1)))
+        for state in ("REVIEW", "INTENT", "OPEN"):
+            last["status"] = state
+            self.assertTrue(entry_blocker([last], self.now))
+            self.assertTrue(Checks(self.source, "0.20").preview("check")[0]["plan"])
+        self.m.order_send.assert_not_called()
 
     def test_credentials_roundtrip_never_echo(self):
         path = self.folder / ".env"
@@ -264,7 +302,40 @@ class Pilot(unittest.TestCase):
         with patch("p3.execution.sleep"):
             self.assertEqual(self.submit()["status"], "OPEN")
         self.assertEqual(self.m.order_send.call_count, 2)
-        self.assertEqual(self.m.history_deals_get.call_args_list[0].kwargs["ticket"], 10)
+        self.assertEqual(self.m.history_deals_get.call_args_list[0].kwargs["ticket"], 60)
+
+    def test_recover_filled_pair_with_deal_ticket_only(self):
+        self.m.history_deals_get.side_effect = None
+        self.m.history_deals_get.return_value = None
+        with patch("p3.execution.sleep"):
+            self.assertEqual(self.submit()["status"], "REVIEW")
+        for i, ticket in enumerate((10, 11)):
+            self.positions.pop(ticket)
+            self.deals[ticket+100] = Bag(position_id=ticket, order=ticket+200, symbol="XAUUSD",
+                reason=4, type=1-i, ticket=ticket+100, entry=1, price=3000, volume=.1,
+                profit=(12.45, -10)[i], fee=0, swap=0, commission=0)
+
+        def by_deal(ticket=None, position=None):
+            if position:
+                return self.history(position=position)
+            return tuple(d for d in self.deals.values() if d.ticket == ticket) or None
+
+        self.m.history_deals_get.side_effect = by_deal
+        result = reconcile(self.checks, self.store)
+        self.assertEqual(result["status"], "CLOSED")
+        self.assertEqual(result["net_usd"], "0.25")
+        self.assertEqual(result["legs"][0]["gross_usd"], "12.45")
+        self.m.history_deals_get.side_effect = AssertionError("already settled")
+        self.assertEqual(reconcile(self.checks, self.store), result)
+        self.assertEqual(self.m.order_send.call_count, 2)
+
+    def test_mismatched_order_cannot_confirm_deal(self):
+        def wrong(**kw):
+            return (Bag(ticket=60, order=999),)
+        self.m.history_deals_get.side_effect = wrong
+        with patch("p3.execution.sleep"):
+            self.assertEqual(self.submit()["status"], "REVIEW")
+        self.assertEqual(self.m.order_send.call_count, 2)
 
     def test_one_reject_only_proved_leg_closed(self):
         def send(r):

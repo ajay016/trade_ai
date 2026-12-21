@@ -2,7 +2,9 @@
 
 Collect contemporaneous Exness Zero demo quotes and broker ticks separately
 for [the P3 pilot](p3_demo.md). A 0.020 spread in a short sample supplies no
-profitability evidence. Measure coverage for 24 hours while allowing a
+profitability evidence. First 0.05 lot pair closed +$0.25 after fees with
+53 ms between entries. One result cannot establish profitability. The 0.20
+preview failed MT5 margin checks at 1:500. Measure coverage for 24 hours while allowing a
 single approved pair after the first preview. Compare fill timing, actual
 commissions, net and slippage by size. No P1 model, dataset, holdout or
 P2 strategy changes.

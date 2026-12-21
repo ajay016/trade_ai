@@ -1,5 +1,6 @@
 """Local-only CLI and desktop launcher. Default action never places an order."""
 import argparse
+from contextlib import nullcontext
 import json
 import sys
 import time
@@ -7,7 +8,7 @@ import time
 from .execution import CONFIRMATIONS, enter_once, reconcile
 from .records import Records, observe
 from .strategy import SIZES, Checks
-from .terminal import Blocked, connection, credentials, prepare, require, show_terminal
+from .terminal import EXE, Blocked, connection, credentials, prepare, require, show_terminal
 
 
 def publish(data):
@@ -54,13 +55,21 @@ def connected(action, records, seconds, output, stopped, approval, lots, attach_
         require(approval == CONFIRMATIONS[lots], "Confirm one demo pair first.")
     prepare()
     import MetaTrader5 as mt5
-    with connection(login, mt5, attach_only=attach_only) as source:
+    guard = nullcontext()
+    if action == "sync":
+        # A background fill check must never relaunch a closed terminal.
+        from web.operations.mt5_directory import attached_process
+        guard = attached_process(EXE)
+    with guard, connection(login, mt5, attach_only=attach_only or action == "sync") as source:
         records.bind(source)
         if action == "show":
             return show_terminal()
         checks = Checks(source, lots)
         if action == "check":
             facts, _, _ = checks.preview("check")
+            reason = records.summary()["entry_blocker"]
+            if reason:
+                facts["demo_blockers"].append(reason)
             return dict(status="DEMO VERIFIED", orders_sent=0, **facts)
         if action == "record":
             return observe(checks, records, seconds, output, stopped,
@@ -73,7 +82,7 @@ def connected(action, records, seconds, output, stopped, approval, lots, attach_
                 time.sleep(1)
                 result = reconcile(checks, records)
             return result
-        if action == "reconcile":
+        if action in {"reconcile", "sync"}:
             return reconcile(checks, records)
         raise Blocked("Unknown action.")
 

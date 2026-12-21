@@ -145,7 +145,7 @@ def show_terminal():
         require(len(windows) == 1 and process.poll() is None, "P3 MT5 window unavailable.")
         user.ShowWindow(windows[0], 9)
         user.SetForegroundWindow(windows[0])
-    return {"status": "Use Algo Trading on the dedicated P3 demo window, then Check connection."}
+    return {"status": "Check Algo Trading on the dedicated P3 demo window, then use Preview BUY + SELL."}
 
 
 @contextmanager

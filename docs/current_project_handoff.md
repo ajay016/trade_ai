@@ -1,3 +1,18 @@
+## 21 December 2026 · P3 first closed demo pair
+
+**Local PC** · Reconciled the operator's 06:11 UTC 0.05 lot pair from MT5
+history. The documented order-ticket lookup returned error -2. The deal
+ticket worked and both IDs matched. BUY +$11.35, SELL −$10, commission
+$1.10, net +$0.25. The entries were 53 ms apart. Balance $100.25, no
+positions or pending orders. Recorder was idle. No new submission.
+At 1:500 the 0.20 lot checks returned 10019, 0.10 failed combined margin
+and 0.05 passed. P3 accepts the new size subject to full checks and its own
+explicit confirmation. 29 offline tests passed. Verified preview during
+cooldown and cancellation in the desktop with a fake controller. Broker
+execution at 0.20 and repeatability remain unverified. See [P3](p3_demo.md).
+
+**Live server** · Unchanged. **Payment + email** · Unchanged.
+
 ## 21 December 2026 · P3 isolated demo pilot
 
 **Local PC** · [Setup and controls](p3_demo.md). Verified the separate signed

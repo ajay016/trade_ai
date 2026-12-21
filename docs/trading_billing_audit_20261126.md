@@ -2,7 +2,7 @@
 
 | Rule | Enforcement | Remaining acceptance |
 | --- | --- | --- |
-| [P3 demo](p3_demo.md) | One local controller, one desktop, one CLI. Two guarded submission call sites for paired entry and emergency exit. Portable demo identity, size-specific approval, durable intent, first preview and fresh risk checks. One recorder can run alongside one controller. Zero product or billing callers. | Checked 0.10 and 0.05 lots during recording without orders. Confirm actual demo fills, commissions, slippage and closed positions only after approval. |
+| [P3 demo](p3_demo.md) | One local controller, one desktop, one CLI. Two guarded submission sites for paired entry and emergency exit. Separate preview and size-specific approval. First recorded preview, fresh margin and risk checks. Only 0.20 uses a $25.20 risk cap. Periodic fill checks verify both identifiers without submission. Zero product or billing callers. | Reconciled 0.05 demo pair +$0.25 net. MT5 blocked 0.20 at 1:500. Larger-size execution unverified. |
 
 ## 19 December · Customer access notifications
 

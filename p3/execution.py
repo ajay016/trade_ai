@@ -13,7 +13,8 @@ from .strategy import MAGIC, SIZES
 from .terminal import require
 
 APPROVAL = "EXNESS-DEMO-ONE-PAIR"
-CONFIRMATIONS = {"0.10": APPROVAL, "0.05": "EXNESS-DEMO-ONE-PAIR-005"}
+CONFIRMATIONS = {"0.10": APPROVAL, "0.05": "EXNESS-DEMO-ONE-PAIR-005",
+                 "0.20": "EXNESS-DEMO-ONE-PAIR-020"}
 # These responses explicitly refused a request. A timeout is never a rejection.
 REFUSED = {10004, 10006, 10013, 10014, 10015, 10016, 10017, 10018, 10019, 10030}
 
@@ -96,13 +97,17 @@ def _leg(source, order, reply):
         return {"status": "UNKNOWN"}
     if reply["status"] == "REJECTED":
         return {"status": "REJECTED"}
-    # MT5 filters by originating order here. Its separate deal ID proves the fill.
-    fills = m.history_deals_get(ticket=reply["order"])
-    if not fills or len(fills) != 1:
+    # Some MT5 builds resolve ticket= by deal ID, others by originating order.
+    # Both identifiers must match, even if a lookup returns an unrelated trade.
+    fill = None
+    for ticket in dict.fromkeys((reply["deal"], reply["order"])):
+        fills = m.history_deals_get(ticket=ticket) or ()
+        if len(fills) == 1 and fills[0].ticket == reply["deal"] and fills[0].order == reply["order"]:
+            fill = fills[0]
+            break
+    if fill is None:
         return {"status": "UNKNOWN"}
-    fill = fills[0]
-    require(fill.ticket == reply["deal"] and fill.order == reply["order"]
-            and fill.magic == MAGIC and fill.comment == order["comment"]
+    require(fill.magic == MAGIC and fill.comment == order["comment"]
             and fill.symbol == order["symbol"] and fill.entry == 0 and fill.type == order["type"]
             and signed(fill.volume) == volume and fill.position_id > 0,
             "Unverified deal ownership. Inspect the P3 demo terminal.")
@@ -133,6 +138,7 @@ def _leg(source, order, reply):
     # P/L from fills already contains the spread. Subtract no estimated costs here.
     net = sum(signed(getattr(d, k)) for d in deals for k in ("profit", "commission", "swap", "fee"))
     return dict(info, status="CLOSED", exit_price=close.price, reason=close.reason,
+                gross_usd=str(signed(fill.profit) + signed(close.profit)),
                 net_usd=str(net), commission=str(sum(signed(d.commission) for d in deals)))
 
 
@@ -142,6 +148,9 @@ def reconcile(checks, records, *, unwind=False):
     state = records.read()
     require(state["attempts"], "No demo pair to reconcile.")
     a = state["attempts"][-1]
+    if a["status"] == "CLOSED":
+        # An intermittent history outage must not undo an already proven close.
+        return {k: a[k] for k in ("status", "legs", "fill_gap_ms", "net_usd")}
     for attempt in range(11):
         legs = [_leg(source, order, reply)
                 for order, reply in zip(a["orders"], a["replies"], strict=True)]

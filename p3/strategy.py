@@ -11,7 +11,7 @@ from .terminal import Blocked, require
 D = Decimal
 START = D("100")
 VOLUME = D("0.10")
-SIZES = ("0.10", "0.05")
+SIZES = ("0.10", "0.05", "0.20")
 STOP = D("10")
 TARGET = D("0.25")
 # Published Exness Zero XAUUSD fee in USD per lot, per side. Confirm with actual deals.
@@ -58,10 +58,13 @@ def pair(snapshot, symbol, key, volume=VOLUME):
 class Checks(NativeChecks):
     def __init__(self, source, lots=SIZES[0]):
         super().__init__(source)
-        require(lots in SIZES, "Select 0.10 or 0.05 lots per side.")
+        require(lots in SIZES, "Select 0.05, 0.10 or 0.20 lots per side.")
         self.volume = D(lots)
         self.fees = FEE * self.volume * 4
-        self.settings = Policy(source.settings.broker_symbol, cost_buffer_usd=str(self.fees))
+        # At 0.20 the same two $10 stops imply $4.40 fees plus $0.80
+        # deviation allowance. Keep the original cap for both smaller sizes.
+        self.settings = Policy(source.settings.broker_symbol, cost_buffer_usd=str(self.fees),
+                               max_combined_risk_usd="25.20" if lots == "0.20" else "23")
 
     def native(self, request, snapshot):
         # Reuse P2's market request builder only. Never inherit its signal/ledger ownership.
@@ -108,6 +111,7 @@ class Checks(NativeChecks):
             bid=snap["bid"], ask=snap["ask"], quote_at=snap["quote_at"],
             spread=str(spread), pair_spread_usd=str(spread * 100 * self.volume * 2),
             estimated_pair_fees_usd=str(self.fees), combined_margin_usd=str(sum(margins)),
+            risk_limit_usd=self.settings.max_combined_risk_usd,
             free_margin_usd=snap["margin_free"], demo_blockers=blockers,
             plan=[{k: r[k] for k in ("side", "volume", "price", "sl", "tp")} for r in requests],
         )
@@ -121,6 +125,7 @@ class Checks(NativeChecks):
                 blockers.append("Fill or kill unavailable")
             else:
                 facts["broker_checks"] = result["checks"]
+                facts["estimated_risk_usd"] = result["broker_stop_risk_with_buffer_usd"]
                 blockers.extend(result["blockers"])
         if broker_check and blockers:
             raise Blocked(", ".join(blockers))

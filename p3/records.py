@@ -17,6 +17,22 @@ OBSERVATION_SECONDS = 24 * 3600
 INTERVAL = timedelta(minutes=15)
 
 
+def entry_blocker(attempts, now):
+    if not attempts:
+        return ""
+    last = attempts[-1]
+    if last["status"] != "CLOSED":
+        if last["status"] == "OPEN":
+            return "The last pair is open. Check fills after both positions close."
+        return "Waiting for MT5 to confirm the last pair. Use Check fills before another entry."
+    created = timestamp(last["created"])
+    if Decimal(last["net_usd"]) < 0 and now.date() <= created.date():
+        return "Loss recorded. New entries paused until the next UTC day."
+    if now < created + INTERVAL:
+        return f"15-minute cooldown. Next entry at {(created + INTERVAL):%H:%M:%S} UTC."
+    return ""
+
+
 class Records:
     def __init__(self, directory=HOME):
         self.directory = directory
@@ -57,7 +73,7 @@ class Records:
                 stack.enter_context(WriterLock(session))
             except RuntimeError:
                 signal = self.monitor()
-                require(action in {"check", "demo", "reconcile", "resume", "show"}
+                require(action in {"check", "demo", "reconcile", "sync", "resume", "show"}
                         and signal["status"] == "RECORDING",
                         "Wait for the P3 recorder to connect.")
                 if action == "demo":
@@ -97,7 +113,7 @@ class Records:
         atomic_json(self.ledger, value)
 
     def summary(self):
-        require(self.path.exists() and self.ledger.exists(), "Run Check connection first.")
+        require(self.path.exists() and self.ledger.exists(), "Run Preview BUY + SELL first.")
         with closing(sqlite3.connect(self.path)) as db:
             n, low, avg, high = db.execute(
                 "SELECT COUNT(*),MIN(spread),AVG(spread),MAX(spread) FROM quotes"
@@ -110,6 +126,16 @@ class Records:
         monitor = self.monitor()
         history = self.read()["attempts"]
         net = [Decimal(a["net_usd"]) for a in history if a["status"] == "CLOSED"]
+        last = history[-1] if history else {}
+        reason = entry_blocker(history, utcnow())
+        if self.halt.exists():
+            reason = "Entries paused. Click Resume entries to allow new pairs."
+        elif not plans:
+            reason = "Start recording to collect the first quote preview."
+        elif monitor["status"] == "CONNECTING":
+            reason = "The recorder is connecting."
+        elif monitor["status"] == "RECORDING" and monitor.get("quality") != "OK":
+            reason = "Waiting for a fresh quote."
         return dict(
             quote_changes=n, broker_ticks=ticks, fresh_seconds=seconds,
             observation_goal_seconds=OBSERVATION_SECONDS,
@@ -117,6 +143,8 @@ class Records:
             shadow_previews=plans, completed=len(net), winners=sum(p > 0 for p in net),
             losses=sum(p < 0 for p in net), net_usd=str(sum(net)),
             last_status=history[-1]["status"] if history else "NO ORDERS",
+            entry_blocker=reason,
+            last_pair={k: last[k] for k in ("status", "legs", "fill_gap_ms", "net_usd") if k in last},
             entries_paused=self.halt.exists(), monitor=monitor,
             last_preview=json.loads(latest[0]) if latest else {},
         )
@@ -128,15 +156,9 @@ class Records:
                     "Start recording and wait for the first demo preview.")
         state = self.read()
         attempts = state["attempts"]
-        if attempts:
-            last = attempts[-1]
-            require(last["status"] == "CLOSED", "Unresolved attempt. Run Reconcile first.")
-            require(source.clock() - timestamp(last["created"]) >= INTERVAL,
-                    "Wait 15 minutes between pairs.")
-            if Decimal(last["net_usd"]) < 0:
-                require(source.clock().date() > timestamp(last["created"]).date(),
-                        "Loss recorded. New pilot entries paused for this UTC day.")
-        else:
+        reason = entry_blocker(attempts, source.clock())
+        require(not reason, reason)
+        if not attempts:
             require(number(source.check_identity().balance) == START,
                     "Expected a $100 starting balance for this pilot.")
         return state
