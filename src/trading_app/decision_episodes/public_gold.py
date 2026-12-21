@@ -24,6 +24,10 @@ TREE_HASH = "8ffe9af012c80997a71559f7086812daf46823933ca350bb022067582da4985b"
 RAW = Path("data/raw/public/xauusd/dukascopy-m1-2016-2025-01")
 YEARS = range(2016, 2026)
 MONTHS = tuple(f"{y}-{m:02}" for y in YEARS for m in range(1, 13))
+# S05.3 is an independent, earlier snapshot. Never expand the original catalog.
+EARLY_RAW = RAW.parent/"dukascopy-m1-2010-2015-01"
+EARLY_MONTHS = tuple(f"{y}-{m:02}" for y in range(2010, 2016) for m in range(1, 13))
+EARLY_HASH = "fb7ab92cc505cfff21e53b9c58a957fe676be446800142b0e2cc4db15cf81ec4"
 SIDES = ("bid", "ask")
 SIZE_LIMIT = 3_000_000
 
@@ -35,8 +39,8 @@ def local(root, relative):
     return path
 
 
-def key(month, side):
-    if month not in MONTHS or side not in SIDES:
+def key(month, side, *, early=False):
+    if month not in (EARLY_MONTHS if early else MONTHS) or side not in SIDES:
         raise ValueError("unregistered gold month or price side")
     return f"xauusd/{side}/m1/xauusd_{side}_m1_{month.replace('-', '_')}.csv"
 
@@ -61,7 +65,7 @@ def download(url, limit):
         time.sleep(2 ** (attempt + 1))
 
 
-def catalog(folder, *, online=False):
+def catalog(folder, *, online=False, early=False):
     path = local(folder, "catalog.json")
     if path.exists():
         hashes = read_metadata(path)[0]
@@ -72,10 +76,13 @@ def catalog(folder, *, online=False):
         if tree["truncated"]:
             raise ValueError("incomplete source tree")
         indexed = {item["path"]: item["sha"] for item in tree["tree"]}
-        hashes = {key(m, s): indexed[key(m, s)] for m in MONTHS for s in SIDES}
+        selected = EARLY_MONTHS if early else MONTHS
+        names = [key(m, s, early=early) for m in selected for s in SIDES]
+        hashes = {name: indexed[name] for name in names}
     else:
         raise FileNotFoundError("missing catalog; run fetch first")
-    if hashlib.sha256(json.dumps(hashes, sort_keys=True).encode()).hexdigest() != TREE_HASH:
+    expected = EARLY_HASH if early else TREE_HASH
+    if hashlib.sha256(json.dumps(hashes, sort_keys=True).encode()).hexdigest() != expected:
         raise ValueError("unexpected public source snapshot")
     if not path.exists():
         with TemporaryDirectory(dir=folder) as work:
@@ -93,7 +100,8 @@ def check_blob(data, expected):
     return hashlib.sha256(data).hexdigest()
 
 
-def read_month(folder, month, hashes):
+def read_month(folder, month, hashes, *, early=False):
+    key(month, "bid", early=early)
     directory = local(folder, month)
     receipt = read_metadata(local(directory, "receipt.json"))[0]
     if (receipt["month"] != month or receipt["revision"] != REVISION
@@ -104,7 +112,7 @@ def read_month(folder, month, hashes):
         with gzip.open(local(directory, side+".csv.gz"), "rb") as stream:
             data = stream.read(SIZE_LIMIT + 1)
         meta = receipt["files"][side]
-        if len(data) > SIZE_LIMIT or check_blob(data, hashes[key(month, side)]) != meta["sha256"]:
+        if len(data) > SIZE_LIMIT or check_blob(data, hashes[key(month, side, early=early)]) != meta["sha256"]:
             raise ValueError("changed monthly content")
         if datetime.fromisoformat(meta["received_utc"]).tzinfo != UTC:
             raise ValueError("missing retrieval timestamp")
@@ -112,26 +120,27 @@ def read_month(folder, month, hashes):
     return receipt, pair
 
 
-def fetch(root, progress=print):
+def fetch(root, progress=print, *, early=False):
     """Each validated bid/ask pair is a resumable unit. Never replace an existing month."""
-    folder = local(root, RAW)
+    folder = local(root, EARLY_RAW if early else RAW)
+    selected = EARLY_MONTHS if early else MONTHS
     folder.mkdir(parents=True, exist_ok=True)
-    hashes = catalog(folder, online=True)
+    hashes = catalog(folder, online=True, early=early)
     saved = reused = 0
-    for index, month in enumerate(MONTHS, 1):
+    for index, month in enumerate(selected, 1):
         target = local(folder, month)
         if target.exists():
-            read_month(folder, month, hashes)
+            read_month(folder, month, hashes, early=early)
             reused += 1
             continue
         if shutil.disk_usage(folder).free < 2_000_000_000:
             raise OSError("less than 2 GB free; stop before downloading another month")
-        progress(f"{index}/{len(MONTHS)} requesting {month}")
+        progress(f"{index}/{len(selected)} requesting {month}")
         with TemporaryDirectory(dir=folder, prefix=".incoming-") as temp:
             work = Path(temp)
             files = {}
             for side in SIDES:
-                name = key(month, side)
+                name = key(month, side, early=early)
                 url = f"https://raw.githubusercontent.com/{SOURCE}/{REVISION}/{name}"
                 data = download(url, SIZE_LIMIT)
                 files[side] = dict(received_utc=datetime.now(UTC).isoformat(),
@@ -143,7 +152,7 @@ def fetch(root, progress=print):
             _write_json(work/"receipt.json", receipt)
             work.rename(target)
         saved += 1
-    return dict(saved=saved, reused=reused, months=len(MONTHS))
+    return dict(saved=saved, reused=reused, months=len(selected))
 
 
 def parse(data, month):
@@ -180,13 +189,13 @@ def clean(times, bid, ask, previous=None):
     return times[keep], bid[keep], stats, (times[-1], bid[-1, 3], ask[-1, 3])
 
 
-def months(root):
+def months(root, *, early=False):
     """Stream verified quotes; downstream research uses bid charts, never simulated fills."""
-    folder = local(root, RAW)
-    hashes = catalog(folder)
+    folder = local(root, EARLY_RAW if early else RAW)
+    hashes = catalog(folder, early=early)
     previous = None
-    for month in MONTHS:
-        receipt, pair = read_month(folder, month, hashes)
+    for month in (EARLY_MONTHS if early else MONTHS):
+        receipt, pair = read_month(folder, month, hashes, early=early)
         times, bid = parse(pair["bid"], month)
         ask_times, ask = parse(pair["ask"], month)
         if not np.array_equal(times, ask_times):
