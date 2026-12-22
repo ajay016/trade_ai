@@ -59,6 +59,27 @@ class Replay(unittest.TestCase):
         process_once(a.session, a.client)
         self.assertEqual([p.identifier for p in a.f.n.positions], original)
 
+    def test_details_then_another_open_and_two_scoped_exits(self):
+        from trading_app.p2.demo.account_messages import process_once
+        a = self.account()
+        a.f.m.raw.bid, a.f.m.raw.ask = 3610, 3610.2
+        a.send('OPEN NEW GOLD SELLS', 1)
+        a.send('NEW TRADE IDEA\n\nXAUUSD SELL 3610\n\nTP 1 3605\nTP 2 3604\nTP 3 3590'
+               '\n\nSL @ 3628\n\n' + DISCLAIMER + '.', 2)
+        self.assertEqual(self.report(a)['outcome'], 'PROVISIONAL_DETAILS_UPDATED')
+        first = [p.identifier for p in a.f.n.positions]
+        self.assertEqual(len(first), 2)
+        a.f.clock.sleep(6)
+        a.send('OPEN NEW GOLD SELLS\n\nLETS FIRE AGAIN', 3)
+        self.assertEqual(len(a.f.n.positions), 4)
+        process_once(a.session, a.client)
+        self.assertEqual(len(a.f.n.positions), 4)
+        a.f.m.raw.bid, a.f.m.raw.ask = 3608, 3608.2
+        a.send('Close + 10 pips profit', 4, 3)
+        self.assertEqual([p.identifier for p in a.f.n.positions], first)
+        a.send(SMALL_LOSS, 5, 2)
+        self.assertFalse(a.f.n.positions)
+
     def test_small_loss_reply_is_scoped_and_never_falls_back_to_survivor(self):
         a = self.account()
         a.send('OPEN GOLD SELLS', 1)

@@ -2,6 +2,8 @@
 
 ## 22 December · Separate interpretation from execution
 
+As of workflow 21, an unconditional OPEN gold call followed by FIRE or LET’S FIRE AGAIN yields one entry intent. The second line cannot open a position on its own. The independent model path remains restricted to verified management instructions. Unrecognized entries cannot be authorized by a model proposal.
+
 Some real messages generated a local proposal that failed the worker's independent source check. A proposal alone never authorizes an order. The reviewed multiline close, stop and extra-order cases now use the local workflow first. Fallback can verify additional side-specific closes and a protective move to entry with a compatible hold when the source accounts for every clause. A partial close without a quantity stays unexecuted. An independently explicit protection instruction can still proceed. Missing reply targets never authorize closing a different group. The owner can distinguish an unaccepted proposal in Signal history. See [replay and rollout checks](project_commands.md).
 
 ## December 17 · Interpreter deadline
