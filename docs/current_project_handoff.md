@@ -4,6 +4,8 @@
 
 Local migration 0001 and static collection succeeded. Django check, migration drift check and Compose validation passed. The final regression selection passed 187 tests on the isolated PostgreSQL cluster including Chromium at 320 through 1900 pixels. Regression fixes included alias conflicts, narrow-screen table width, Telegram HTML escaping and isolated website-policy fixtures. Docker Desktop was off. All 14 tagged destinations resolved on the public site, with the signed-out trial returning the expected login redirect. The live analytics route was still 404 at the pre-release check and Plink needed sign-in. Verify signed-in dashboard, static styling and anonymous source capture after release. Real payments and customer messages were not used.
 
+On 22 December 2026, verified the [public Telegram channel](https://t.me/s/TradeHumOfficial) after editing 14 website links in place. The bio, three pinned destinations and ten other posts match the link inventory. The public post text matched the originals after accounting for the tags. No new post, paid ad change or spend. Link tags are visible now. Production capture starts only once the Linux web release runs. Local Compose mounts the Django app in both the shared web configuration and the gateway's separate volume list.
+
 ## P2 · Owner Telegram welcome
 
 The primary owner can preview the fixed public welcome under **Connections & delivery → Telegram channel**. A dedicated optional bot sends a silent copy to @TradeHumOfficial after confirmation. Without it, the page opens a manual Telegram draft. Both the panel and CLI check owner authority, prevent replay and record attempt results. No changes to the original pin, customer alerts, trading, research or database schema.

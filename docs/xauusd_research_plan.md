@@ -2,6 +2,8 @@
 
 The [first-party conversion report](marketing_analytics.md) is confined to the web platform and public acquisition links. It consumes no strategy, Telegram signal, tick, worker or execution data. No P1 research step or holdout status changes. Check the handoff for rollout status.
 
+The 14 acquisition links are verified on the public channel. Linux rollout and live analytics checks remain with the web platform.
+
 ## P2 · Public channel onboarding
 
 The [welcome message](project_commands.md#p2--telegram-welcome-post) is a manual owner action. It uses no research data, signal collector, execution worker or customer records. P1 research and P3 experiments are unchanged.

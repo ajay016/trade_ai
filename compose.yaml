@@ -111,6 +111,7 @@ services:
       - ./web/portal:/opt/tradehum/web/portal:ro
       - ./web/reporting:/opt/tradehum/web/reporting:ro
       - ./web/team:/opt/tradehum/web/team:ro
+      - ./web/marketing:/opt/tradehum/web/marketing:ro
       - ./web/trading:/opt/tradehum/web/trading:ro
       - ./web/worker_gateway:/opt/tradehum/web/worker_gateway:ro
       - ./src/trading_app:/opt/tradehum/src/trading_app:ro
