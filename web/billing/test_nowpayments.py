@@ -299,9 +299,17 @@ class CryptoTests(TestCase):
         self.verify(item);self.invoice.refresh_from_db();self.assertIsNotNone(self.invoice.paid_at)
 
     def test_finished_duplicate_and_out_of_order_dont_extend_twice(self):
+        from marketing.models import Signup
+        from marketing.tracking import placement
+        from marketing.report import comparison
+        day = timezone.localdate()
+        Signup.objects.create(user=self.user, day=day,
+                              placement=placement(("telegram", "channel", "welcome", "pin_signup")))
         item=self.create();self.verify(item);self.sub.refresh_from_db();expiry=self.sub.paid_through
         self.verify(item);self.verify(item,payment_status='waiting');self.sub.refresh_from_db()
         self.assertEqual(self.sub.paid_through,expiry)
+        campaign = comparison((day, day)).get()
+        self.assertEqual((campaign.payers, campaign.revenue), (1, 100))
         self.assertEqual(CryptoPayment.objects.filter(credited=True).count(),1)
         self.assertEqual(CryptoEvent.objects.count(),1)
 

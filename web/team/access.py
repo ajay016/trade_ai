@@ -90,7 +90,7 @@ class TeamBoundary:
             return redirect("/login/")
         match = request.resolver_match
         if match.view_name in ("team:home", "team:feature", "team:command", "team:version",
-                               "profile-security"):
+                               "profile-security", "marketing:overview", "marketing:detail"):
             return
         if request.user.email_verified_at and personal_route(match):
             return

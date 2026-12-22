@@ -1,0 +1,24 @@
+{% load presentation %}
+<section class="tm-card ma-report" id="comparison">
+<div class="ma-heading"><h2>{% if group %}Link performance{% else %}Campaign comparison{% endif %} <span class="tm-badge">{{ paging.count }}</span></h2>
+ <div class="ma-size"><span>Rows</span>{% for size in sizes %}
+ {% if group %}<a href="{% querystring links_page_size=size links_page=1 %}#comparison"{% else %}<a href="{% querystring page_size=size page=1 %}#comparison"{% endif %} {% if size == paging.size %}aria-current="true"{% endif %}>{{ size }}</a>{% endfor %}</div></div>
+{% if rows %}
+<nav class="ma-sort" aria-label="Sort results">Sort by {% for label,h in headings %}<a href="{{ h.url }}#comparison">{{ label }} {% include 'marketing/arrow.html' %}</a>{% endfor %}</nav>
+<table class="ma-table">
+<thead><tr><th>#</th>{% for label,h in headings %}<th aria-sort="{{ h.direction }}"><a href="{{ h.url }}#comparison">{{ label }} {% include 'marketing/arrow.html' %}</a></th>{% endfor %}
+{% if not group %}<th>Spend</th><th>Cost / verified</th><th>Cost / payer</th>{% endif %}</tr></thead>
+<tbody>{% for row in rows %}
+<tr><td>{% row_number paging forloop.counter0 %}</td>
+<td>{% if group %}<strong>{{ row.content }}</strong>{% else %}<a class="ma-campaign" href="{% url 'marketing:detail' row.pk %}{% if query %}?{{ query }}{% endif %}">{{ row.name }} ↗</a><small>{{ row.get_source_display }} · {{ row.medium }}</small>{% endif %}</td>
+<td data-label="Visits">{{ row.visits }}</td><td data-label="Signups">{{ row.registrations }}</td>
+<td data-label="Verified">{{ row.verified }}</td><td data-label="Payers">{{ row.payers }}</td>
+<td data-label="Net USD"><b>{{ row.revenue|floatformat:2 }}</b></td>
+{% if not group %}
+<td data-label="Spend">{% if row.entries %}{{ row.spend|floatformat:"-4" }} {{ row.unit }}{% else %}—{% endif %}</td>
+<td data-label="Cost / verified">{% include "marketing/cost.html" with value=row.per_signup unit=row.unit %}</td>
+<td data-label="Cost / payer">{% include "marketing/cost.html" with value=row.per_payer unit=row.unit %}</td>
+{% endif %}</tr>{% endfor %}</tbody></table>
+{% include 'portal/pagination.html' with page_anchor='comparison' %}
+{% else %}<div class="ma-empty"><h3>No activity in this range</h3><p>Try a different date range or open a tagged link in a signed-out browser.</p></div>{% endif %}
+</section>

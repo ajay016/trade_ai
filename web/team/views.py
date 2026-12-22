@@ -241,7 +241,8 @@ def navigation(request):
     for key, rule, level in available(member):
         icon = {"Windows hosting":"controllers", "Trading operations":"trades",
                 "Plans & billing":"packages", "Workspace & delivery":"notifications"}.get(rule.group, "users")
-        items.append(dict(key=icon, group=rule.group, label=rule.label, url=reverse("team:feature", args=[key])))
+        url = reverse("marketing:overview") if key == "marketing" else reverse("team:feature", args=[key])
+        items.append(dict(key=icon, group=rule.group, label=rule.label, url=url))
     items.append(dict(key="profile", group="My account", label="Sign-in security", url=reverse("profile-security")))
     current = max((item for item in items if request.path.startswith(item["url"])),
                   key=lambda item: len(item["url"]), default={})
@@ -269,6 +270,9 @@ def version(request):
 @require_GET
 def feature(request, key):
     m = authorize(request, key)
+    if key == "marketing":
+        from marketing.views import overview
+        return overview(request)
     rule = FEATURES[key]
     write = m.level(key) == "write" and rule.actions
     paging = None
@@ -294,6 +298,8 @@ def feature(request, key):
 @require_http_methods(["GET", "POST"])
 def command(request, key, pk, verb):
     m = authorize(request, key)
+    if key == "marketing":
+        raise PermissionDenied  # Only the dedicated, audited spend form handles this permission.
     if m.level(key) != "write" or verb not in FEATURES[key].actions:
         raise PermissionDenied
     obj = target_for(key, pk)

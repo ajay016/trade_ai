@@ -30,6 +30,8 @@ PEOPLE = "email first_name last_name"
 SERVER = "name display_name"
 ACCOUNT = "account__label"
 FEATURES = {
+    "marketing": Feature(CUSTOMERS, "Marketing Analytics", "View aggregate conversions and revenue. Write access also allows recording ad spend.",
+        "marketing.Campaign", "source medium name", "name", ("spend",)),
     "customers": Feature(CUSTOMERS, "Customers", "Review registered customers and edit their display names.",
         "accounts.User", "email first_name last_name is_active date_joined", PEOPLE, ("edit-name",)),
     "access": Feature(CUSTOMERS, "Customer access", "Grant or remove a free account or sandbox tester access.",

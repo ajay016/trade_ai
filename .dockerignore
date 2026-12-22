@@ -8,6 +8,7 @@
 !web/portal/**
 !web/reporting/**
 !web/team/**
+!web/marketing/**
 !web/templates/**
 !web/tests/**
 !web/trading/**

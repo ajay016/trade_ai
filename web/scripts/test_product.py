@@ -21,7 +21,7 @@ env.update(DJANGO_SETTINGS_MODULE="config.test_settings", WEB_DB_HOST="127.0.0.1
 env.update(WEB_CRYPTO_PROVIDER='nowpayments', WEB_NOWPAYMENTS_ENABLED='0', WEB_NOWPAYMENTS_PUBLIC_URL='',
            WEB_NOWPAYMENTS_API_KEY='', WEB_NOWPAYMENTS_IPN_SECRET='', WEB_BILLING_EMAIL_ENABLED='0',
            WEB_IDENTITY_PUBLIC_URL='', EXN_API_BASE_URL='', EXN_API_KEY='', EXN_PRIVATE_KEY='')
-args = sys.argv[1:] or ["accounts", "billing", "trading", "reporting", "operations", "portal", "worker_gateway", "team", "tests"]
+args = sys.argv[1:] or ["accounts", "billing", "trading", "reporting", "operations", "portal", "worker_gateway", "team", "marketing", "tests"]
 env.update(OPENAI_API_KEY='', WEB_SIGNAL_FALLBACK_MODE='off')
 # Parallel workers clone the primary test database. A fresh release run must
 # never reuse or destroy the clones retained by a developer's --keepdb run.

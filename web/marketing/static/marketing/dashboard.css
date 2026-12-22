@@ -1,0 +1,98 @@
+.ma {display:grid;gap:16px;min-width:0;width:min(100%,1280px);margin:auto;grid-template-columns:minmax(0,1fr);font-variant-numeric:tabular-nums;container-type:inline-size}
+.ma section,.ma details{scroll-margin-top:96px}
+.ma .tm-back{margin:0}
+.ma-title,.ma-heading,.ma-line,.ma-size,.ma-filters{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.ma-title,.ma-heading,.ma-line{justify-content:space-between}
+.ma .ma-title h1{margin-bottom:0}
+.ma-filters{align-items:end}
+.ma .ma-filters.tm-card{padding:16px 20px;max-width:none;width:100%;margin:0}
+.app .tm .ma form,.app .tm .ma .ma-filters label,.app .tm .ma .ma-filters input{max-width:none}
+.app .tm .ma .ma-table tbody tr td{border-inline:0;border-radius:0}
+.ma-filters label{display:grid;gap:6px;min-width:0;flex:1 1 145px;font-size:12px;font-weight:600}
+.ma-filters label:nth-child(4){flex-grow:1.6}
+.ma-filters .tm-actions{padding-right:6px;gap:18px}
+.ma .ma-filters input,.ma .ma-filters select{height:42px;padding:8px 10px;font-weight:400}
+.ma .ma-filters select{padding-right:25px}
+.ma-summary,.ma-grid {display:grid;gap:16px;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)}
+.ma-summary{grid-template-columns:repeat(4,minmax(0,1fr));background:linear-gradient(115deg,#131719,#212829);padding:22px 0;border-radius:18px;color:#f9f8eb;gap:0}
+.ma-summary div{padding:0 clamp(14px,2.3cqw,32px)}
+.ma-summary div+div{border-left:1px solid #ffffff2b}
+.ma-summary span,.ma-summary small{font-size:13px;color:#c8cecb}
+.ma-summary strong{display:block;color:#fffef4;font-size:clamp(23px,2.8cqw,36px);letter-spacing:-.04em;line-height:1.12;margin:8px 0}
+.ma-summary div:last-child strong{color:var(--desk-on-dark-accent)}
+.ma-summary em{font-size:.55em;font-style:normal;letter-spacing:0}
+.ma h2{font-size:18px}
+.ma-stage{display:grid;grid-template-columns:minmax(110px,1fr) 3fr minmax(38px,auto);align-items:center;gap:14px;font-size:13px;margin-top:14px}
+.ma-stage b{text-align:right}
+.ma-stage meter{width:100%;height:10px;appearance:none;border:none;border-radius:20px;background:var(--desk-line);overflow:hidden}
+.ma-stage meter::-webkit-meter-bar{height:10px;border:0;border-radius:20px;background:transparent}
+.ma-stage meter::-webkit-meter-optimum-value{background:var(--desk-accent);border-radius:20px}
+.ma-stage meter::-moz-meter-bar{background:var(--desk-accent);border-radius:20px}
+.ma-trial>div{display:flex;gap:18px;margin:20px 0 18px}
+.ma-trial span{flex:1;color:var(--desk-muted);font-size:13px}
+.ma-trial span+span{padding-left:20px;border-left:1px solid var(--line)}
+.ma-trial b{display:block;font-size:26px;color:var(--ink);margin-bottom:6px}
+.ma .ma-note,.ma-trial p,.ma-help p,#spend p{font-size:13px}
+.ma .ma-note{margin:-3px 3px 3px}
+.ma-heading{margin-bottom:16px}
+.ma-size{gap:4px;font-size:12px}
+.ma-size span{margin-right:8px}
+.ma-size a{color:var(--ink);background:var(--desk-control);padding:8px 9px;border:1px solid var(--line);border-radius:9px}
+.ma-size a[aria-current]{background:#171b1c;color:#fff}
+.ma .ma-table{width:100%;min-width:0;table-layout:auto;border-collapse:collapse;font-size:13px;background:none;border:0}
+.ma .ma-table :is(th,td){border:0;background:none;padding:14px 8px;text-align:right;min-width:0}
+.ma .ma-table th{font-size:12px;background:var(--desk-band);color:var(--desk-muted);white-space:nowrap}
+.ma .ma-table th a{color:inherit}
+.ma .ma-table th:first-child{border-radius:10px 0 0 10px}
+.ma .ma-table th:last-child{border-radius:0 10px 10px 0}
+.ma .ma-table :is(th,td):nth-child(2){text-align:left;max-width:215px;overflow-wrap:anywhere}
+.ma .ma-table td{border-bottom:1px solid var(--line)}
+.ma .ma-table tr:last-child td{border:0}
+.ma .ma-table tr:hover td{background:var(--desk-band)}
+.ma .ma-table td:first-child{color:var(--desk-muted);width:30px}
+.ma .ma-table small{margin-top:4px}
+.ma .ma-campaign,.ma .ma-sort a,.ma .ma-line a{color:var(--desk-accent-ink)}
+.ma-sort{display:none}
+.ma-empty{text-align:center;padding:25px 0}
+.ma .ma-help summary{font-weight:650;cursor:pointer}
+.ma .ma-help p,#spend p,.ma .ma-help dl{margin-top:12px}
+.ma .ma-help dt{color:var(--ink);font-weight:600;margin-top:12px}
+.ma .ma-help code{font-size:12px;user-select:all}
+.ma .ma-help dd{margin-top:5px}
+.ma-line{padding:12px 0}
+.ma-line+.ma-line{border-top:1px solid var(--line)}
+#spend .ma-filters{margin:18px 0 12px}
+#spend .ma-heading{margin:16px 0 4px}
+#spend .ma-line>*{flex:1}
+#spend .ma-line>:last-child{text-align:right}
+#spend .ma-line>:first-child{flex:0 1 32px}
+@container (max-width:1040px){
+  .ma .ma-sort{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;margin:10px 0 16px}
+  .ma .ma-table,.ma .ma-table tbody{display:block}
+  .ma .ma-table thead{display:none}
+  .ma .ma-table tr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 10px;position:relative;padding:16px 0;border-top:1px solid var(--line)}
+  .ma .ma-table td{display:block;text-align:left;padding:0;border:none;overflow-wrap:anywhere}
+  .ma .ma-table td:nth-child(2){grid-column:1/-1;max-width:100%;padding-right:40px;font-size:15px}
+  .ma .ma-table td:first-child{position:absolute;top:16px;right:0;text-align:right}
+  .ma .ma-table td:first-child:before{content:"#"}
+  .ma .ma-table td[data-label]:before{display:block;content:attr(data-label);font-size:12px;color:var(--desk-muted);margin-bottom:4px}
+  .ma .ma-table tr:hover td{background:none}
+}
+@container (max-width:760px){
+  .ma-summary{grid-template-columns:1fr 1fr;row-gap:22px;padding:18px 0}
+  .ma-summary div:nth-child(3){border:0}
+  .ma-grid{grid-template-columns:minmax(0,1fr)}
+  .ma-filters label{flex:1 1 calc(50% - 10px)}
+  .ma-filters .tm-actions{width:100%}
+  .ma-summary span,.ma-summary small{font-size:12px}
+}
+@container (max-width:520px){
+  .ma .ma-table tr{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ma .ma-filters.tm-card{padding:14px}
+  .ma .ma-filters input,.ma .ma-filters select{font-size:13px;padding-left:5px}
+  .ma-filters label{flex-basis:132px}
+  .ma-stage{grid-template-columns:115px 1fr auto;gap:8px}
+  .ma-summary div{padding:0 11px}
+  .ma-summary strong{font-size:21px}
+  .ma .ma-title h1{font-size:24px}
+}

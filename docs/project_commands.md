@@ -1,3 +1,7 @@
+## P2 · Marketing Analytics
+
+See [tracking links, permissions, setup, checks and spend CLI](marketing_analytics.md). The website now needs the marketing app and migration 0001. Recreate the local web containers to mount the app. The campaign report and spend form are under Customer management. Ad budgets and Telegram alerts stay separate.
+
 ## P2 · Telegram welcome post
 
 In VS Code open `trade_ai` and use the `web\.venv` interpreter. From the repository root, use `docker compose up -d web nginx` for the usual local workspace. Sign in as the primary owner and open **Connections & delivery → [Telegram channel](http://127.0.0.1:8000/controllers/telegram-channel/)**. Read the preview and follow the original post link to compare it. The preview is a fixed copy of the approved text. Later changes to the pin do not automatically change this text.

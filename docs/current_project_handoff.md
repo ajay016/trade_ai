@@ -1,3 +1,9 @@
+## P2 · Marketing Analytics
+
+[Guide, commands and counting rules](marketing_analytics.md). Sidebar under Customer management. Primary owner access and optional team read/write grants. Attribution uses first known placement over 30 days, anonymous daily counters, and existing verified trial and receipt evidence. No P1, worker, execution, payment processing or delivery changes. The channel welcome template includes tagged links.
+
+Local migration 0001 and static collection succeeded. Django check, migration drift check and Compose validation passed. The final regression selection passed 187 tests on the isolated PostgreSQL cluster including Chromium at 320 through 1900 pixels. Regression fixes included alias conflicts, narrow-screen table width, Telegram HTML escaping and isolated website-policy fixtures. Docker Desktop was off. All 14 tagged destinations resolved on the public site, with the signed-out trial returning the expected login redirect. The live analytics route was still 404 at the pre-release check and Plink needed sign-in. Verify signed-in dashboard, static styling and anonymous source capture after release. Real payments and customer messages were not used.
+
 ## P2 · Owner Telegram welcome
 
 The primary owner can preview the fixed public welcome under **Connections & delivery → Telegram channel**. A dedicated optional bot sends a silent copy to @TradeHumOfficial after confirmation. Without it, the page opens a manual Telegram draft. Both the panel and CLI check owner authority, prevent replay and record attempt results. No changes to the original pin, customer alerts, trading, research or database schema.

@@ -1,3 +1,9 @@
+## P2 · Marketing Analytics
+
+[Measurement rules and commands](marketing_analytics.md). Two entry points in `web/marketing/tracking.py` cover nine public route names through middleware and one shared signup handler in `accounts.identity` for both web and API. `models.py` and migration 0001 add five tables. `report.py` reads existing verification, trials, settlement and adjustment records without writing to them. No prior customer is backfilled. No background task or trading path changes.
+
+Two admin screens in `marketing/views.py` use the marketing templates, dashboard stylesheet and team shell. `portal/navigation.py` and `team/{policy,access,views}.py` control discovery and grants. Two callers of `services.record_spend` are the campaign form and `marketing_spend`. One fixed public welcome template in `operations/telegram_channel.py` uses campaign tags. The Docker allowlist, local Compose mounts, Django config and product test runner include marketing. Regressions cover the registration, verification, trial and payment paths, two analytics views, team permissions, cost entry, link destinations, Telegram payload and browser layouts. See `marketing/tests.py`, `marketing/test_browser.py`, `billing/test_nowpayments.py` and `operations/test_telegram_channel.py`.
+
 ## P2 · Telegram welcome post
 
 [Channel service](../web/operations/telegram_channel.py) owns the fixed welcome, public destination, primary owner authorization, attempt revision, one-minute cooldown and Telegram result. Two callers share it, the [owner view](../web/portal/telegram_channel.py) and [operator command](../web/operations/management/commands/repost_telegram_welcome.py). The channel has its own optional web secret in [settings](../web/config/settings.py) and [the example environment](../web/.env.example).

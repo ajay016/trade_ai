@@ -127,6 +127,8 @@ def register(request, *, web_signup=False):
             user=User.objects.create_user(username,email,body["password"],is_active=False,signup_pending=True,
                                           first_name=first_name,last_name=last_name,country=country)
             AuthenticationAudit.objects.create(user=user,action="signup_requested")
+            from marketing.tracking import record_signup
+            record_signup(request, user)
             from operations.capacity import check_signup
             check_signup(user)
         if web_signup:

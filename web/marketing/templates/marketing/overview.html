@@ -1,0 +1,13 @@
+{% extends "marketing/base.html" %}
+{% block report %}
+{% include "marketing/rows.html" %}
+<section class="tm-card ma-help" id="links">
+ <h2>Track a campaign</h2>
+ <p>Add these tags to a public link. Use the same campaign name across platforms to compare them. Keep names short and leave out personal details.</p>
+ <dl>
+ <dt>Facebook ad</dt><dd><code>https://tradehum.com/register/?utm_source=facebook&amp;utm_medium=paid_social&amp;utm_campaign=launch&amp;utm_content=feed</code></dd>
+ <dt>Instagram ad</dt><dd><code>https://tradehum.com/register/?utm_source=instagram&amp;utm_medium=paid_social&amp;utm_campaign=launch&amp;utm_content=reel</code></dd>
+ <dt>Telegram channel</dt><dd><code>https://tradehum.com/register/?utm_source=telegram&amp;utm_medium=channel&amp;utm_campaign=welcome&amp;utm_content=pin_signup</code></dd></dl>
+ <p>Use <code>organic</code> for unpaid social posts. Short links like <code>?tg=pin_signup</code> in our channel use the same tags as the Telegram example. Channel links combine ad and organic visitors. Open a campaign above to see individual links and record spend.</p>
+</section>
+{% endblock %}

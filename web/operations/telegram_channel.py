@@ -21,7 +21,7 @@ TITLE = 'Welcome to TradeHum'
 BODY = (
     'Automate your gold trading on MT5 with customizable lot rules, trading controls and detailed performance reports.\n'
     'Start with a demo account and explore our free trial.\n'
-    '🌐 https://tradehum.com/\n'
+    '🌐 https://tradehum.com/?utm_source=telegram&utm_medium=channel&utm_campaign=welcome&utm_content=repost_home\n'
     'Trading involves risk. Returns are not guaranteed.'
 )
 ACTION = 'telegram_welcome'

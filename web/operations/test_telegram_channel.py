@@ -1,4 +1,5 @@
 import json
+from html import escape
 from datetime import timedelta
 from io import StringIO
 from unittest.mock import patch
@@ -86,7 +87,8 @@ class ChannelTests(TestCase):
         method, path, payload, headers = self.api.request.call_args.args
         self.assertEqual((method, path), ('POST', '/botchannel-fixture/sendMessage'))
         self.assertEqual(json.loads(payload), {'chat_id': '@TradeHumOfficial', 'parse_mode': 'HTML',
-            'text': f'<b>{TITLE}</b>\n{BODY}', 'disable_notification': True})
+            'text': f'<b>{TITLE}</b>\n{escape(BODY)}', 'disable_notification': True})
+        self.assertIn("utm_source=telegram&utm_medium=channel&utm_campaign=welcome&utm_content=repost_home", BODY)
         audit = BillingAudit.objects.get(action=ACTION)
         self.assertEqual(audit.actor, self.owner)
         self.assertEqual(audit.after, {'status': 'published', 'message_id': 42, 'channel': CHANNEL})

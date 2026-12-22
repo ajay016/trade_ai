@@ -1,0 +1,34 @@
+{% extends "marketing/base.html" %}{% load presentation %}
+{% block report %}
+<section class="ma-grid">
+  <div class="tm-card"><h2>Package payments</h2>
+    {% for label,count,value in breakdown %}<div class="ma-line"><span>{{ label }} · {{ count }}</span><b>USD {{ value|floatformat:2 }}</b></div>{% endfor %}
+  </div>
+  <div class="tm-card"><h2>Acquisition costs</h2>
+    <div class="ma-line"><span>Spend · {{ summary.entries|default:0 }} days entered</span><b>{% if summary.entries %}{{ summary.spend|floatformat:"-4" }} {{ summary.unit }}{% else %}—{% endif %}</b></div>
+    <div class="ma-line"><span>Per verified signup</span><b>{% include "marketing/cost.html" with value=summary.per_signup unit=summary.unit %}</b></div>
+    <div class="ma-line"><span>Per paying customer</span><b>{% include "marketing/cost.html" with value=summary.per_payer unit=summary.unit %}</b></div>
+  </div>
+</section>
+{% include "marketing/rows.html" %}
+<section class="tm-card" id="spend">
+<h2>Daily campaign spend</h2>
+{% if write %}
+<p>Enter the total spent on one date. This records a cost for analysis only.</p>
+<form method="post" action="#spend">
+ {% csrf_token %}
+ {% if form.errors %}<div class="tm-feedback error" role="alert">{{ form.non_field_errors }}{% for field in form %}{{ field.errors }}{% endfor %}</div>{% endif %}
+ <div class="ma-filters"><label>Date · UTC{{ form.day }}</label><label>Daily amount{{ form.amount }}</label><label>Currency{{ form.currency }}</label>
+ <button class="tm-btn primary">Save spend</button></div>
+ <label>{{ form.replace }} Replace the existing total for this date</label>
+</form>
+{% endif %}
+{% if entries %}
+<div class="ma-heading"><h3>Recorded days</h3>
+<div class="ma-size"><span>Rows</span>{% for size in sizes %}<a href="{% querystring spend_page_size=size spend_page=1 %}#spend" {% if size == history.size %}aria-current="true"{% endif %}>{{ size }}</a>{% endfor %}</div></div>
+<div class="ma-line"><strong>#</strong>{% for label,h in spend_headers %}<a href="{{ h.url }}#spend">{{ label }} {% include 'marketing/arrow.html' %}</a>{% endfor %}</div>
+{% for item in entries %}<div class="ma-line"><span>{% row_number history forloop.counter0 %}</span><span>{{ item.day|date:"d M Y" }}</span><b>{{ item.amount|floatformat:"-4" }} {{ item.currency }}</b></div>{% endfor %}
+{% include "portal/pagination.html" with paging=history page_anchor="spend" %}
+{% else %}<p>No spend recorded in this range.</p>{% endif %}
+</section>
+{% endblock %}
