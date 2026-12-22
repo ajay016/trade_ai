@@ -70,6 +70,38 @@ class GroupExecutionTests(TestCase):
         self.a.send('Close here around entry', 3)
         self.assertEqual(self.a.f.n.positions, [], self.controller.last_message_decision)
 
+    def test_three_leg_close_reply_after_older_reentry_parent_removed(self):
+        from trading_app.p2.schemas import MessageEventKind
+        self.setup_account('0.02')
+        a = self.a
+        # An older short call must never become the replacement price contract.
+        a.send('OPEN GOLD SELLS', 1)
+        a.send('Close this here', 2, 1)
+        self.assertFalse(a.f.n.positions)
+        a.f.clock.sleep(216)
+        a.f.m.raw.bid, a.f.m.raw.ask = 2995, 2995.2
+        a.send('NEW TRADE IDEA\nSELL GOLD @ 3000\nTP1: 2996\nTP2: 2990\nSL: 3018\n'
+               'Trade accordingly and only trade with money you can afford to LOSE', 3)
+        self.assertFalse(a.f.n.positions)
+        a.f.m.raw.bid, a.f.m.raw.ask = 2999.5, 2999.7
+        a.send('ENTER AGAIN', 4)
+        self.assertEqual(len(a.f.n.positions), 2, self.controller.last_message_decision)
+        a.send('Close this here', 5, 4)
+        self.assertFalse(a.f.n.positions)
+        self.controller.persist([a.f.event('', 3, kind=MessageEventKind.DELETE)])
+        a.f.m.raw.bid, a.f.m.raw.ask = 3000.8, 3001
+        a.send('Open gold buys', 6)
+        self.assertEqual(len(a.f.n.positions), 3, self.controller.last_message_decision)
+        a.f.clock.sleep(52)
+        a.send('NEW TRADE IDEA\nXAUUSD BUY 3001\nTP 1 3006\nTP 2 3007\nTP 3 3019\nSL @ 2996\n'
+               'Trade accordingly and only trade with money you can afford to LOSE.', 7)
+        self.assertEqual(self.controller.last_message_decision['outcome'], 'PROVISIONAL_DETAILS_UPDATED')
+        self.assertEqual(sorted(p.tp for p in a.f.n.positions), [3006, 3007, 3019])
+        a.f.clock.sleep(1221)
+        a.f.m.raw.bid, a.f.m.raw.ask = 3002, 3002.2
+        a.send('Close + 10 pips profit', 8, 7)
+        self.assertEqual(a.f.n.positions, [], self.controller.last_message_decision)
+
     def test_break_even_reply_after_unusable_sell_targets(self):
         self.setup_account('0.05')
         positions = self.open_short_call('OPEN NEW GOLD SELLS HERE')

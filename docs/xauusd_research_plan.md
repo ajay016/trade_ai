@@ -1,3 +1,7 @@
+## P2 · 22 December · Historical re-entry isolation
+
+The [close-reply incident](current_project_handoff.md) is a worker history defect. Local synthetic controller tests and read-only interpretation of retained observations are operational evidence only. P1 datasets, features, splits and holdout access are unchanged. Fresh broker verification remains pending worker rollout.
+
 ## P2 · Marketing Analytics
 
 The [first-party conversion report](marketing_analytics.md) is confined to the web platform and public acquisition links. It consumes no strategy, Telegram signal, tick, worker or execution data. No P1 research step or holdout status changes. Check the handoff for rollout status.

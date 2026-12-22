@@ -240,6 +240,8 @@ The optional MT5 update rule covers four launch and verification paths on the ex
 
 ## December 7 | Channel management and flat-account recovery
 
+22 December follow-up. A missing parent of an earlier ENTER AGAIN must never be reselected from a different message. Two historical consumers handle this boundary, workflow reconstruction and native ticket binding. Fresh entry proof still requires the original source. Approval, ownership, scope, freshness and duplicate controls remain in force. No new submission site or billing path. [Local reproduction and pending live verification](current_project_handoff.md).
+
 Verified the spread-wick stop and risk close on three connected demo positions. Simulated cases cover incomplete closure before a new entry, side-specific limit cancellation and individual protection retries. See the [incident follow-up](signal_loss_review_20261203_04.md#december-7-fixes-and-verification).
 
 ## December 7 | Interpretation routing

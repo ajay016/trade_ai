@@ -172,7 +172,15 @@ def restore_context(controller, workflow, event_record, *, records=None, details
             node.update(targets=[], reply=None)
     if record.get('provisional_entry') or record.get('context_entry'):
         if record.get('context_entry'):
-            from trading_app.p2.demo.context_entry import verify as verify_reentry
+            from trading_app.p2.demo.context_entry import missing_historical_contract, verify as verify_reentry
+            if missing_historical_contract(controller, record, source_key):
+                # Preserve the boundary. A reply or implicit instruction must
+                # never inherit an older surviving idea through this message.
+                workflow.state['ideas'].pop(mid, None)
+                node = workflow.state['nodes'].get(mid)
+                if node:
+                    node.update(targets=[], reply=None, invalidated=True)
+                return
             derived = verify_reentry(controller,record)
         else:
             derived = verify(controller, record)

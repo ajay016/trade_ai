@@ -45,11 +45,40 @@ def derive(controller, row):
     return dict(row,signal_parse=parsed,context_entry=saved)
 
 
-def verify(controller, record):
+def _instruction(controller, record):
     saved = record.get('context_entry',{})
     row = controller.journal.rows.get(saved.get('instruction_revision'))
     if (saved.get('version') != VERSION or not row or not is_reentry(row)
             or conflicting_management_revision(controller.journal,row)):
+        raise ValueError('P2_REENTRY_SOURCE_MISSING_OR_CHANGED')
+    return row
+
+
+def missing_historical_contract(controller, record, source_key):
+    """Identify an executed re-entry whose parent is no longer retained.
+
+    The engine and the original preflight must agree on the *same* instruction.
+    This is only for rebuilding management history, never for authorizing entry.
+    """
+    saved = record['context_entry']
+    if saved.get('source_revision') in controller.journal.rows:
+        return False
+    row = _instruction(controller, record)
+    check = row.get('demo_shadow', {})
+    if (not saved.get('source_revision') or row['key'] != source_key
+            or record.get('revision') != row['revision']
+            or check.get('status') != 'PASSED_REQUEST_CHECKS'
+            or check.get('settings_digest') != controller.settings.digest
+            or check.get('context_entry') != saved):
+        raise ValueError('P2_REENTRY_SOURCE_MISSING_OR_CHANGED')
+    return True
+
+
+def verify(controller, record):
+    saved = record.get('context_entry', {})
+    row = _instruction(controller, record)
+    # Never replace an erased parent with the next earlier Telegram message.
+    if saved.get('source_revision') not in controller.journal.rows:
         raise ValueError('P2_REENTRY_SOURCE_MISSING_OR_CHANGED')
     derived = derive(controller,row)
     if derived['context_entry'] != saved:

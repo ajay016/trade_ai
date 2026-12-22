@@ -35,6 +35,74 @@ class ContextEntryTests(TestCase):
             lambda:s.assert_state(4,2),s.message(5,'Close this here',1),lambda:s.assert_state(4,0)])
         self.assertEqual(f.decision(2)['outcome'],'CONTEXT_ENTRY_OPEN_PAIR')
 
+    def removed_contract(self, mid):
+        from trading_app.p2.schemas import MessageEventKind
+        return lambda: (self.f.event('', mid, kind=MessageEventKind.DELETE),)
+
+    def reentry_from_unfilled_contract(self):
+        s = self.s
+        s.price(2995, 2995.2)
+        return [self.h.details(1, None), lambda: s.assert_state(0, 0),
+                s.message(2, 'ENTER AGAIN', before=lambda: s.price(2999.5, 2999.7)),
+                lambda: s.assert_state(2, 2)]
+
+    def test_deleted_contract_of_settled_reentry_does_not_block_new_buy_details_and_close(self):
+        s, f = self.s, self.f
+        s.run_stream([
+            *self.reentry_from_unfilled_contract(), s.message(3, 'Close this here', 2),
+            lambda: s.assert_state(2, 0), self.removed_contract(1),
+            s.message(5, 'Open gold buys', before=lambda: s.price(3000.8, 3001)),
+            self.h.details(6, None, 'BUY'),
+            s.message(7, 'Close + 10 pips profit', 6, lambda: s.price(3002, 3002.2)),
+        ])
+        self.assertEqual(f.decision(5)['outcome'], 'PROVISIONAL_OPEN_PAIR')
+        self.assertEqual(f.decision(6)['outcome'], 'PROVISIONAL_DETAILS_UPDATED')
+        s.assert_state(4, 0)
+        before = len(f.calls)
+        f.c.persist([s.saved[7]])
+        self.assertEqual(len(f.calls), before)
+        s.assert_state(4, 0)
+
+    def test_deleted_contract_of_open_reentry_cannot_retarget_an_unrelated_close(self):
+        s, f = self.s, self.f
+        s.run_stream([
+            *self.reentry_from_unfilled_contract(), self.removed_contract(1),
+            s.message(4, 'Open gold buys', before=lambda: s.price(3000.8, 3001)),
+            self.h.details(5, None, 'BUY'),
+            s.message(6, 'Close + 10 pips profit', 5, lambda: s.price(3002, 3002.2)),
+        ])
+        self.assertEqual(f.decision(4)['outcome'], 'PROVISIONAL_OPEN_PAIR')
+        self.assertEqual(f.decision(5)['outcome'], 'PROVISIONAL_DETAILS_UPDATED')
+        s.assert_state(4, 2)
+        self.assertTrue(all(pos.type == 1 for pos in f.n.positions))
+
+    def test_missing_parent_keeps_entry_proof_strict_and_needs_exact_owned_scope(self):
+        from copy import deepcopy
+        from trading_app.p2.demo.context_entry import missing_historical_contract, verify
+        s, f = self.s, self.f
+
+        def check_proof():
+            rec = next(r for r in f.c.engine.read()['signals'].values() if r.get('context_entry'))
+            row = f.c.journal.rows[rec['revision']]
+            self.assertTrue(missing_historical_contract(f.c, rec, row['key']))
+            with self.assertRaisesRegex(ValueError, 'SOURCE_MISSING_OR_CHANGED'):
+                verify(f.c, rec)
+            self.assertFalse(f.c.proof_valid())
+            corrupted = deepcopy(rec)
+            corrupted['context_entry']['contract_digest'] = '0' * 64
+            with self.assertRaisesRegex(ValueError, 'SOURCE_MISSING_OR_CHANGED'):
+                missing_historical_contract(f.c, corrupted, row['key'])
+            with self.assertRaisesRegex(ValueError, 'SOURCE_MISSING_OR_CHANGED'):
+                missing_historical_contract(f.c, rec, row['key'] + '0')
+
+        s.run_stream([
+            *self.reentry_from_unfilled_contract(), self.removed_contract(1), check_proof,
+            s.message(3, 'Close this here'), s.message(4, 'Close this here', 1),
+            s.message(5, 'ENTER AGAIN', 1), lambda: s.assert_state(2, 2),
+            s.message(6, 'Close this here', 2), lambda: s.assert_state(2, 0),
+        ])
+        self.assertEqual(f.decision(5)['outcome'], 'P2_REENTRY_SOURCE_MISSING_OR_CHANGED')
+
     def test_missing_contract_does_not_guess(self):
         s,f=self.s,self.f
         s.run_stream([s.message(1,'ENTER AGAIN'),s.message(2,'OPEN GOLD SELLS'),

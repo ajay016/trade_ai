@@ -1,3 +1,15 @@
+## P2 · Close reply after a deleted re-entry source · 22 December
+
+In VS Code open the isolated `tradehum-reentry-fix` folder and select the sibling `trade_ai\venv\Scripts\python.exe` interpreter. PowerShell uses the working tree source and fake broker fixtures for this session. These tests do not require account access or environment file changes.
+
+```powershell
+$env:PYTHONPATH='src;tests'
+..\trade_ai\venv\Scripts\python.exe -B -m unittest -v test_p2_context_entry test_p2_trade_group_mode.GroupExecutionTests.test_three_leg_close_reply_after_older_reentry_parent_removed
+..\trade_ai\venv\Scripts\python.exe -B -m unittest -q test_p2_context_entry test_p2_management test_p2_workflow_binding test_p2_workflow_execution test_p2_group_capacity_deleted test_p2_provisional test_p2_controller_stream test_p2_trade_group_mode test_p2_account_controller test_p2_account_messages test_p2_linked_entries test_p2_ordinal_targets test_p2_management_without_entry_proof test_p2_explicit_entry_stop
+```
+
+The focused run should end with 13 tests and `OK`. The second command covers the full incident regression selection, including those 13. A failure on a new buy or its details with `P2_REENTRY_COMPLETE_CONTRACT_REQUIRED` reproduces the history fault. That error remains valid for a fresh re-entry with an incomplete contract. After an approved worker rollout, check Accounts → Signal history for a fresh details update and a confirmed close, then match the closed tickets under Trades & reports. Never replay the missed command.
+
 ## P2 · Marketing Analytics
 
 To verify the deployed version, [sign in](https://tradehum.com/login/) as the owner and open [Customer management → Marketing Analytics](https://tradehum.com/workspace/marketing/). An empty report is expected before the first measured visit. The filters show UTC dates. From a Linux administrator terminal, these read-only checks verify the release, applied migration, assets and anonymous redirect. Expect `[X] 0001_initial`, HTTP 200 for the CSS and HTTP 302 to login. The redirect alone does not verify an authenticated report.

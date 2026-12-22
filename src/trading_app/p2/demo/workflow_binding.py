@@ -81,14 +81,20 @@ def capture(controller, workflow, *, signal_key=None):
             originals = source_rows.get(request['signal_key'], [])
             deleted=deleted_reference(controller,workflow,request) if not originals else None
             if not originals and not deleted:raise ValueError('P2_BINDING_SOURCE_UNAVAILABLE')
-            if deleted:
-                # Operational identity comes from the native request plus a deletion
-                # tombstone, never from reconstructed Telegram text or parsed levels.
-                source_key,mid=deleted
-            else:
+            if originals:
                 original=min(originals,key=lambda r:r['observation']['observed_at'])
                 obs=original['observation']
                 if original['provider_id']!=workflow.provider or obs['chat_id']!=workflow.chat_id:continue
+                if record.get('context_entry'):
+                    from trading_app.p2.demo.context_entry import missing_historical_contract
+                    if missing_historical_contract(controller, record, original['key']):
+                        # The instruction survived, but its price contract did
+                        # not. Use the existing explicit-scope-only path for
+                        # owned tickets. Never infer levels or a new parent.
+                        deleted = original['key'], str(obs['message_id'])
+            if deleted:
+                source_key,mid=deleted
+            else:
                 idea=workflow.state['ideas'].get(str(obs['message_id']))
                 if not idea or idea.get('invalidated') or idea['source_key']!=original['key']:
                     raise ValueError('P2_BINDING_SOURCE_CHANGED')
