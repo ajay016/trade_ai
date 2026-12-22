@@ -1,5 +1,7 @@
 ## P2 · 22 December · Historical re-entry isolation
 
+Local listening and a fresh no-target decision were verified after restart. Windows VPS acceptance remains pending. Deployment evidence is separate from all strategy and broker performance research.
+
 The [close-reply incident](current_project_handoff.md) is a worker history defect. Local synthetic controller tests and read-only interpretation of retained observations are operational evidence only. P1 datasets, features, splits and holdout access are unchanged. Fresh broker verification remains pending worker rollout.
 
 ## P2 · Marketing Analytics

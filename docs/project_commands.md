@@ -1,5 +1,15 @@
 ## P2 · Close reply after a deleted re-entry source · 22 December
 
+For this specific Windows VPS, copy the previously verified `TradeHum-Update-7ae24f6.zip` from the parent directory of `trade_ai` to the VPS desktop without unpacking it. Paste the contents of the matching `TradeHum-Update-7ae24f6.txt` into Administrator PowerShell there. These private artifacts are outside Git. The supplied ZIP has SHA-256 `9516decb63c1996a16d81d5f4e6c60fedf80dd146973efd08d8cedd9379ed2bf`. The script verifies the two expected demo directories, old task and release, stages a separate generation and waits up to 20 minutes for the account processes to exit. Leave the window open at READY FOR RESTART. Coordinate a brief supervised pause only after readiness, with no commands in flight. Use the existing owner runtime controls and verify the new digest and both original demos before marking the rollout complete. Do not use the empty-server installer, re-pair the host or clear history. A timed-out wait leaves the update staged.
+
+To repeat the Windows tests from the separate worktree, point the temporary release variable at the exact published archive. The staging tests use a disposable scheduler fixture.
+
+```powershell
+$env:TRADEHUM_TEST_WORKER_RELEASE=(Resolve-Path -LiteralPath '..\trade_ai\data\product_platform\windows-release-19-7ae24f6\dec2bd0a69589336d505d2151b00b6f5d5babb5d9a34eebe4a44cec2873cc9fd.zip').Path
+$env:PYTHONPATH='deploy\windows'
+..\trade_ai\venv\Scripts\python.exe -B -m unittest -v test_worker_payload test_worker_setup test_worker_update test_worker_archive
+```
+
 In VS Code open the isolated `tradehum-reentry-fix` folder and select the sibling `trade_ai\venv\Scripts\python.exe` interpreter. PowerShell uses the working tree source and fake broker fixtures for this session. These tests do not require account access or environment file changes.
 
 ```powershell

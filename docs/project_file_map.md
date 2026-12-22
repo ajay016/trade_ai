@@ -1,5 +1,7 @@
 ## P2 · Re-entry history isolation · 22 December
 
+The deployment changes no further runtime files. The host-specific kit contains the existing `deploy/windows/Update-Worker.ps1`, `worker_boot.py`, update manifest and patched payload. See [worker procedure](project_commands.md) and [rollout evidence](current_project_handoff.md). Compare the full digest since the agent label is unchanged.
+
 `src/trading_app/p2/demo/context_entry.py` owns strict entry proof and missing-parent identity checks. Two management callers use that identity. `provisional.restore_context` keeps the unavailable contract out of language resolution. `workflow_binding.capture` requires a matching instruction and engine record before existing explicit-scope management may bind already owned tickets. `workflow_execution.context` rebuilds history without replaying commands. The controller entry gate still calls strict verification. No new callers, screens, jobs, settings or data migration. The local runtime and Windows workers both consume these modules. Owner and customer Signal history and Trades & reports retain their existing read paths.
 
 `tests/test_p2_context_entry.py` covers open and settled groups, duplicate delivery, proof mismatch and scope. `tests/test_p2_trade_group_mode.py` verifies three positions and delayed details with an exact close reply. See the [handoff](current_project_handoff.md) for the results and outstanding deployment.
