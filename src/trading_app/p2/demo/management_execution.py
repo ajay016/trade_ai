@@ -132,6 +132,25 @@ def refresh(broker):
 
 
 def prepare(broker,request,operation,key,deadline,*,record_rejections=False):
+    try:
+        return _prepare(broker, request, operation, key, deadline, record_rejections=record_rejections)
+    except ValueError as error:
+        # A TP can fill between ownership capture, evidence and positions_get.
+        # Only prepare is known unsent. Never infer closure from an absent
+        # position, or let a different leg's fill settle this frozen target.
+        expected = operation.get('expected_position') or {}
+        if (str(error) not in ('P2_MANAGEMENT_POSITION_NOT_OPEN', 'P2_MANAGEMENT_POSITION_UNCONFIRMED')
+                or not expected.get('position_id')):
+            raise
+        proof = broker.evidence(request)
+        if (proof.get('status') == 'CLOSED' and proof.get('history_verified') is True
+                and proof.get('client_key') == request['client_key']
+                and proof.get('position_id') == expected['position_id']):
+            raise ManagementPositionClosed('P2_MANAGEMENT_TARGET_CLOSED_BEFORE_SEND') from error
+        raise
+
+
+def _prepare(broker,request,operation,key,deadline,*,record_rejections=False):
     from trading_app.p2.demo.engine import confirmed
     broker.authorized(management=True)
     if not getattr(broker,'management_enabled',False):raise ValueError('P2_MANAGEMENT_NOT_APPROVED')

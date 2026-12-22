@@ -11,6 +11,7 @@
 <tbody>{% for row in rows %}<tr><td>{% row_number paging forloop.counter0 %}</td><td>{{ row.receipt.payload.message_id }} · {{ row.receipt.payload.kind|activity_label }}</td><td>{{ row.receipt.received_at|utcstamp }}</td><td><span class="badge">{{ row.state|activity_label }}</span></td>
 <td>{% if row.outcome == 'TRADING_PERMISSION_EXPIRED' %}{{ row.outcome|activity_label }}{% else %}{{ row.decision.outcome|activity_label }}{% endif %}{% if row.decision.reason %}<small>{{ row.decision.reason|activity_label }}</small>{% endif %}{% if request.user.is_superuser %}<details><summary>Technical details</summary><p>{{ row.decision.outcome }} · {{ row.decision.reason }}</p>{% for result in row.decision.management %}<div>{{ result }}</div>{% endfor %}</details>{% endif %}
 {% if request.user.is_superuser and row.receipt.fallback_review %}{% with review=row.receipt.fallback_review %}
+{% if review.state == 'proposal' and row.decision.outcome == 'NOT_PARSED_INITIAL_SIGNAL' %}<strong>AI suggested a trade update. The worker did not accept it. No instruction was sent.</strong>{% endif %}
 <details><summary>Channel interpretation · {{ review.explanation }}</summary>
 {% if review.model %}<p>{{ review.model }}{% if review.elapsed_ms != None %} · {{ review.elapsed_ms }} ms{% endif %}</p>{% endif %}
 {% for action in review.proposed_actions %}<p><strong>{{ action.label }}</strong><br>“{{ action.evidence }}”{% if action.condition %}<br>Condition · {{ action.condition }}{% endif %}</p>{% endfor %}

@@ -209,13 +209,17 @@ def bind(workflow, record, snapshot, settings, now):
             continue
         # Claims, incomplete entries, corrections and price conditions are not
         # executable commands. The future executor must explicitly support them.
-        extra_only = (op['action'] == 'CLOSE' and op['scope'] == 'SIDE' and op['side'] in ('BUY','SELL')
-                      and op.get('condition') in ('EXTRA_GROUPS_ONLY', 'EXTRA_ENTRY_REFERENCE'))
+        extra_only = (op['action'] == 'CLOSE' and op['side'] in ('BUY','SELL') and (
+            (op['scope'] == 'SIDE' and op.get('condition') in ('EXTRA_GROUPS_ONLY', 'EXTRA_ENTRY_REFERENCE'))
+            or (op['scope'] == 'CONTEXT' and len(link['targets']) == 1
+                and op.get('condition') == 'EXTRA_GROUPS_ONLY')))
         replied_extra = (op['action'] == 'MOVE_SL_TO_ENTRY' and op['scope'] == 'CONTEXT'
                          and op.get('condition') == 'REPLIED_EXTRA_ONLY'
                          and node.get('reply') is not None)
         if op['action'] not in ('CLOSE','AMEND_SL','AMEND_TP','MOVE_SL_TO_ENTRY','HOLD'):
             reason='CONTEXT_OR_DEPENDENCY_ONLY'
+        elif op.get('condition') == 'PARTIAL_VOLUME_UNSPECIFIED':
+            reason='PARTIAL_VOLUME_UNSPECIFIED'
         elif op.get('condition') not in (None,'CONFIRMED_TP1_CLOSE','BROKER_TP_HIT','ENTRY_REFERENCE','ENTRY_REFERENCE_AT_OR_BETTER','ENTRY_AT_OR_BETTER') and exit_band is None and not (extra_only or replied_extra):
             # Recognizing a conditional exit is not permission to drop its
             # trigger/tolerance. No new price or risk policy is inferred here.

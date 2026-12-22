@@ -61,7 +61,7 @@ def short_call(row, intent=None):
             return replace(entry, action='HEDGE')
     if (len(ops) == 1
             and ops[0].action in ('PRECURSOR', 'ADD') and ops[0].side in ('BUY', 'SELL')
-            and ops[0].condition != 'HEDGE_MISSING_COMPLETE_CONTRACT'):
+            and ops[0].condition not in ('HEDGE_MISSING_COMPLETE_CONTRACT', 'UNSPECIFIED_RISK_REDUCTION')):
         return ops[0]
     return None
 
@@ -83,7 +83,8 @@ def fresh(controller, row):
 
 def envelope(row, snapshot, settings, max_groups):
     """Freeze protection once. Never recompute a wider stop between allocations."""
-    op = short_call(row)
+    intent = understand(observation_from_row(row), row['provider_id'])
+    op = short_call(row, intent)
     if not op:
         raise ValueError('P2_PROVISIONAL_CALL_REQUIRED')
     tick = number(snapshot['tick_size'], positive=True)
@@ -105,6 +106,11 @@ def envelope(row, snapshot, settings, max_groups):
     def rounded(value, up):
         return (value/tick).to_integral_value(rounding=ROUND_CEILING if up else ROUND_FLOOR)*tick
     sl = rounded(entry-sign*distance, sign == 1)  # Round towards entry, never enlarge risk.
+    if op.condition == 'EXPLICIT_SHARED_STOP':
+        shared = number(intent.operations[0].price, positive=True)
+        if shared % tick or not 0 < sign * (entry - shared) <= sign * (entry - sl):
+            raise ValueError('P2_PROVISIONAL_SHARED_STOP_INVALID')
+        sl = shared
     distance = sign*(entry-sl)
     triple = snapshot.get('trades_per_group') == 3
     if triple:
@@ -538,7 +544,7 @@ def amend_details(controller, row, parsed, target):
     atomic_json(path(controller), state)
     controller.arm(require_entry_proof=False)
     try:
-        from trading_app.p2.demo.management_execution import ManagementPreflightRejected
+        from trading_app.p2.demo.management_execution import ManagementPreflightRejected, ManagementPositionClosed
         # An unsent timing failure belongs to its allocation, not the whole
         # account. Keep the alias and per-target result so later instructions
         # still address the right pair; never replay an expired detail batch.
@@ -552,6 +558,9 @@ def amend_details(controller, row, parsed, target):
                 checked_preview(lambda: controller.preview_management(
                     requests[item['client_key']], item['operation'], item['key'], deadline),
                     'DETAILS_PREVIEW_' + str(item['operation']['allocation']))
+            except ManagementPositionClosed:
+                saved['outcomes'][item['key']] = 'ALREADY_CLOSED'
+                atomic_json(path(controller),state)
             except ManagementPreflightRejected as error:
                 if str(error) not in ('P2_MANAGEMENT_EXPIRED','P2_MANAGEMENT_QUOTE_STALE'):raise
                 # A stale dry-run snapshot is rebuilt by manage's bounded retry.

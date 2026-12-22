@@ -12,7 +12,7 @@ from trading_app.p2.signals.parser import NUMBER, PROFILES, parse_observation
 from trading_app.p2.signals.workflow_phrases import reviewed_clause
 
 VERSION = 'channel-workflow-1'
-GRAMMAR_VERSION = 'channel-workflow-19'  # Separate from durable ledger schema version.
+GRAMMAR_VERSION = 'channel-workflow-20'  # Separate from durable ledger schema version.
 
 
 def digest(value):
@@ -90,7 +90,7 @@ def _parse_intent(event, provider, parsed):
     # Match the entire stop-and-add message. A connector inside a TP claim,
     # negation or conditional sentence cannot become an independent order.
     joined = '\n'.join(lines)
-    explicit_extra = re.fullmatch(r'OPENING ONE EXTRA GOLD (BUY|SELL) HERE AT (' + NUMBER + ')', joined)
+    explicit_extra = re.fullmatch(r'(?:OPENING ONE EXTRA|OPEN ONE MORE) GOLD (BUY|SELL) HERE AT (' + NUMBER + ')', joined)
     if explicit_extra:
         return Intent('INTERPRETED', (Operation('ADD', scope='NONE', side=explicit_extra[1],
                       price=explicit_extra[2], condition='MISSING_COMPLETE_CONTRACT'),), evidence=evidence)
@@ -102,10 +102,36 @@ def _parse_intent(event, provider, parsed):
     if close_extra:
         return Intent('INTERPRETED', (Operation('CLOSE', scope='SIDE', side=close_extra[1],
                       price=close_extra[2], condition='EXTRA_ENTRY_REFERENCE'),), evidence=evidence)
-    side_exit = re.fullmatch(r'CLOSE ALL GOLD (BUYS|SELLS) HERE!*\s*WITH SMALL LOSS', joined)
+    # A partial exit without a quantity cannot become a full exit. Preserve
+    # the independent stop instruction and report the unresolved portion.
+    protection = re.fullmatch(
+        r'(?:RUNNING \+ ?' + NUMBER + r' PIPS? PROFIT\n)?'
+        r'(?:(TAKE SOME PROFITS?(?: HERE)?)\n)?MOVE (ALL (?:YOUR )?(?:GOLD |XAUUSD )?|YOUR )?'
+        r'(?:SLS?|STOP[- ]?LOSS(?:ES)?) (?:BACK )?TO (?:ENTRY|BREAKEVEN)'
+        r'(?:(?:\n| AND )RIDE IT OUT RISK[- ]FREE)?', joined)
+    if protection:
+        ops = (Operation('CLOSE', condition='PARTIAL_VOLUME_UNSPECIFIED',
+                         evidence_line=lines.index(protection[1])),) if protection[1] else ()
+        scope = 'BASKET' if (protection[2] or '').startswith('ALL ') else 'CONTEXT'
+        return Intent('INTERPRETED', ops + (Operation('MOVE_SL_TO_ENTRY', scope=scope,
+                      evidence_line=next(i for i, line in enumerate(lines) if line.startswith('MOVE '))),),
+                      evidence=evidence)
+    if joined in ('BUY TRADE ACTIVATED ✅', 'SELL TRADE ACTIVATED ✅'):
+        # A provider's activation report cannot create a missing limit fill.
+        return Intent('INTERPRETED', (Operation('CLAIM', scope='NONE', condition='ACTIVATION_REPORTED'),),
+                      evidence=evidence)
+    risk_note = re.fullmatch(r'OPEN EXTRA GOLD (BUYS|SELLS)\nLESS RISK ONLY [0-9]+ PIPS? FROMM? HERE', joined)
+    if risk_note:
+        # Retain a new entry boundary even when there is no defined instruction
+        # for converting "less risk" to a quantity or a broker stop price.
+        return Intent('INTERPRETED', (Operation('ADD', scope='NONE', side='BUY' if risk_note[1]=='BUYS' else 'SELL',
+                      condition='UNSPECIFIED_RISK_REDUCTION'),), evidence=evidence)
+    side_exit = re.fullmatch(r'(?:NOPE\.{3} WEAK REACTION\n)?CLOSE (?:ALL )?GOLD (BUYS|SELLS)'
+                             r"(?: HERE)?!*\s+WITH SMALL LOSS(?:\nI DON'T LIKE IT)?", joined)
     if side_exit:
         return Intent('INTERPRETED', (Operation('CLOSE', scope='SIDE',
-                      side='BUY' if side_exit[1]=='BUYS' else 'SELL'),), evidence=evidence)
+                      side='BUY' if side_exit[1]=='BUYS' else 'SELL',
+                      evidence_line=int(joined.startswith('NOPE'))),), evidence=evidence)
     if joined == 'IF A TP HITS\nMOVE YOUR SL BACK TO ENTRY DIRECTLY':
         return Intent('INTERPRETED', (Operation('MOVE_SL_TO_ENTRY', condition='BROKER_TP_HIT'),), evidence=evidence)
     limit_note = re.fullmatch(r'MOVE ALL GOLD STOPLOSSES TO (' + NUMBER +
@@ -140,6 +166,16 @@ def _parse_intent(event, provider, parsed):
             Operation('CLOSE', condition='PARTIAL_VOLUME_UNSPECIFIED'),
             Operation('MOVE_SL_TO_ENTRY', condition='REPLIED_EXTRA_ONLY', evidence_line=2),
         ), evidence=evidence)
+    protected_extra = re.fullmatch(r'OPEN EXTRA GOLD (BUYS|SELLS)\nKEEP ALL SL AT (' + NUMBER +
+                                   r")(?: SO IT'S RISK FREE)?", joined)
+    if protected_extra:
+        # Confirm the existing basket's stop first. The new leg must also use
+        # this stop instead of the normal temporary distance.
+        return Intent('INTERPRETED', (
+            Operation('AMEND_SL', scope='BASKET', price=protected_extra[2], evidence_line=1),
+            Operation('ADD', scope='NONE', side='BUY' if protected_extra[1]=='BUYS' else 'SELL',
+                      condition='EXPLICIT_SHARED_STOP'),
+        ), reason='STOP_THEN_ADD', evidence=evidence)
     basket_add = re.fullmatch(r'OPEN EXTRA GOLD (BUYS|SELLS) FUCK IT\nMOVE ALL SL TO (' + NUMBER
                               + r')\nBIG DROP ONCOMING', joined)
     prior_basket = re.fullmatch(r'MOVE ALL GOLD STOPLOSSES TO (' + NUMBER

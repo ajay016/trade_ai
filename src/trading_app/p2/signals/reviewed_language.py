@@ -64,6 +64,8 @@ def lines_for_workflow(lines):
         return ['CLOSE HERE']
     if len(lines) == 2:
         first, second = lines
+        if first in ('CLOSE AROUND ENTRY', 'CLOSE AT ENTRY') and second == 'WAIT FOR MY SIGN':
+            return [first]
         if re.fullmatch(r'CLOSE [+-] ?[0-9]+ PIPS?', first) and second == 'WAIT FOR NEW ENTRY':
             return ['CLOSE HERE']
         if re.fullmatch(r'OPEN EXTRA GOLD (?:BUYS|SELLS)', first) and second == 'FIRE':
@@ -180,9 +182,13 @@ def extra_clause(line,lines,number):
     if target:return [dict(action='AMEND_TP',allocation=target[1],price=target[2])]
     if line == 'MOVE ALL SL TO ENTRY':
         return [dict(action='MOVE_SL_TO_ENTRY', scope='BASKET')]
-    extra = re.fullmatch(r'CLOSE EXTRA GOLD (BUYS|SELLS) HERE WITH [+] ?' + number + r' PIPS? PROFIT', line)
+    extra = re.fullmatch(r'CLOSE (?:THE )?EXTRA GOLD (BUYS?|SELLS?) HERE'
+                         r'(?: WITH [+] ?' + number + r' PIPS?(?: PROFIT)?)?', line)
     if extra:
-        return [dict(action='CLOSE', scope='SIDE', side='BUY' if extra[1]=='BUYS' else 'SELL',
+        # A singular extra must resolve to the replied/latest idea and pass
+        # the add-on ownership check. It must never sweep the entire side.
+        return [dict(action='CLOSE', scope='SIDE' if extra[1].endswith('S') else 'CONTEXT',
+                     side='BUY' if extra[1].startswith('BUY') else 'SELL',
                      condition='EXTRA_GROUPS_ONLY')]
     close=re.fullmatch(r'CLOSE (?:ALL )?GOLD (BUYS|SELLS)(?: ALSO)?(?: (?:HERE )?(AT|AROUND) ENTRY)?',line)
     if close:return [dict(action='CLOSE',scope='SIDE',side='BUY' if close[1]=='BUYS' else 'SELL',condition='ENTRY_AT_OR_BETTER' if close[2] else None)]

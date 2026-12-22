@@ -34,11 +34,25 @@ def check(broker, request, operation, key, deadline):
     state = store.read()
     totals = store.exposure(state)
     proposed = {}
+    seen = set()
     for item in batch['operations']:
         client = item['client_key']
-        if client not in requests or client in proposed:
+        if client not in requests or client in seen:
             raise ValueError('P2_PROVISIONAL_AMENDMENT_INTENT_REQUIRED')
+        seen.add(client)
         proof = evidence.get(client, {})
+        if proof.get('state') == 'CLOSED' and proof.get('verified') is True:
+            # A TP may have settled a sibling after the detail batch was frozen.
+            # Both the reservation ledger and this exact broker position must agree.
+            closed = broker.evidence(requests[client])
+            expected = item['operation'].get('expected_position', {}).get('position_id')
+            if (not expected or closed.get('status') != 'CLOSED' or closed.get('history_verified') is not True
+                    or closed.get('client_key') != client or closed.get('position_id') != expected):
+                raise ValueError('P2_PROVISIONAL_POSITION_UNRESOLVED')
+            if client == request['client_key']:
+                from .management_execution import ManagementPositionClosed
+                raise ManagementPositionClosed('P2_MANAGEMENT_TARGET_CLOSED_BEFORE_SEND')
+            continue
         if proof.get('state') != 'OPEN' or proof.get('verified') is not True:
             raise ValueError('P2_PROVISIONAL_POSITION_UNRESOLVED')
         r = requests[client]

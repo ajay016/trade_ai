@@ -79,13 +79,17 @@ def reviewed_action(text):
                          r"(?:wanna|want to) risk(?: it)?", clause)
     if close:
         return Operation("CLOSE")
-    side_close = re.fullmatch(r"(?:square|flatten|unwind) (?:all |those |the )?(longs|shorts|buys|sells)(?: here| now)?", clause)
+    side_close = re.fullmatch(r"(?:square|flatten|unwind|exit|close out|get out of) "
+                              r"(?:all |those |the )?(?:gold |xauusd )?(longs|shorts|buys|sells)"
+                              r"(?: here| now)?(?: with small loss)?", clause)
     if side_close:
         side = "BUY" if side_close[1] in {"buys", "longs"} else "SELL"
         return Operation("CLOSE", scope="SIDE", side=side)
     if re.fullmatch(r"(?:flatten|exit|square) (?:this|the) (?:trade|position|group)(?: here| now)?", clause):
         return Operation("CLOSE")
-    stop = re.fullmatch(r"(?:slide|shift|tighten) (?:the |our )?(?:stop|sl) to (entry|breakeven|[0-9]{1,8}(?:\.[0-9]{1,4})?)", clause)
+    stop = re.fullmatch(r"(?:slide|shift|tighten|bring|adjust) (?:the |our |your )?"
+                        r"(?:stop|stop[- ]?loss|sl) (?:back )?to "
+                        r"(entry|breakeven|[0-9]{1,8}(?:\.[0-9]{1,4})?)", clause)
     if stop:
         if stop[1] in {"entry", "breakeven"}:
             return Operation("MOVE_SL_TO_ENTRY")
@@ -94,13 +98,39 @@ def reviewed_action(text):
     return None
 
 
-def agreed_intent(text, proposal):
-    op = reviewed_action(text)
-    if not op:
-        return None
-    expected = dict(action={"CLOSE":"close", "AMEND_SL":"move_sl", "MOVE_SL_TO_ENTRY":"move_sl_to_entry"}[op.action],
+def _expected(op, evidence):
+    return dict(action={"CLOSE":"close", "AMEND_SL":"move_sl", "MOVE_SL_TO_ENTRY":"move_sl_to_entry", "HOLD":"hold"}[op.action],
                     side=op.side.lower() if op.side else "unspecified", scope="all_gold" if op.scope == "BASKET" else "all_on_side" if op.side else "trade_group",
-                    allocation="all_open", price=op.price, condition=None, evidence=text.strip())
-    if proposal != {"outcome":"proposal", "actions":[expected]}:
+                    allocation="all_open", price=op.price, condition=None, evidence=evidence)
+
+
+def agreed_intent(text, proposal):
+    """Independently account for every line, including non-order context.
+
+    Model evidence can quote a clause. It cannot choose which surrounding
+    lines to omit. Admit only a single reviewed instruction or a protective
+    stop paired with a compatible hold on the same trade group.
+    """
+    op = reviewed_action(text)
+    if op and proposal == {"outcome":"proposal", "actions":[_expected(op, text.strip())]}:
+        return Intent("INTERPRETED", (op,), reason="FALLBACK_VERIFIED", evidence=(text,))
+    lines = tuple(x.strip() for x in text.splitlines() if x.strip())
+    if not 2 <= len(lines) <= 3:
         return None
-    return Intent("INTERPRETED", (op,), reason="FALLBACK_VERIFIED", evidence=(text,))
+    index = int(bool(re.fullmatch(r"running \+ ?[0-9]+ pips? profit[.!]*", lines[0], re.I)))
+    op = reviewed_action(lines[index])
+    if not op or op.action != "MOVE_SL_TO_ENTRY" or op.scope != "CONTEXT":
+        return None
+    rest = lines[index+1:]
+    if rest and (len(rest) != 1 or not re.fullmatch(r"ride it out risk[- ]free[.!]*", rest[0], re.I)):
+        return None
+    from dataclasses import replace
+    ops = (replace(op, evidence_line=index),)
+    if proposal not in ({"outcome":"proposal", "actions":[_expected(op, quote)]}
+                        for quote in (text.strip(), lines[index])):
+        hold = Operation("HOLD", evidence_line=index+1)
+        if not rest or proposal != {"outcome":"proposal", "actions":[
+                _expected(op, lines[index]), _expected(hold, rest[0])]}:
+            return None
+        ops += (hold,)
+    return Intent("INTERPRETED", ops, reason="FALLBACK_VERIFIED", evidence=lines)

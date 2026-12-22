@@ -81,6 +81,18 @@ class FallbackServiceTests(OpenSessionFixtures, TestCase):
         self.client.force_login(self.a.owner)
         self.assertNotContains(self.client.get(url), "Channel interpretation")
 
+    def test_declined_proposal_is_visible_only_to_the_owner(self):
+        from .models import LiveSignalDelivery
+        self.publish(1, text=TEXT)
+        self.assertEqual(self.observe(), "proposal")
+        LiveSignalDelivery.objects.filter(account=self.a).update(
+            state="done", decision={"outcome": "NOT_PARSED_INITIAL_SIGNAL", "reason": "MISSING_SIGNAL_ENVELOPE"})
+        url = f"/accounts/{self.a.pk}/signals/"
+        self.client.force_login(self.root)
+        self.assertContains(self.client.get(url), "AI suggested a trade update")
+        self.client.force_login(self.a.owner)
+        self.assertNotContains(self.client.get(url), "AI suggested a trade update")
+
     def test_no_http_in_claim_and_newer_receipt_invalidates_running_result(self):
         self.publish(1,text=TEXT)
         def receiving(*args):
@@ -158,6 +170,26 @@ class FallbackServiceTests(OpenSessionFixtures, TestCase):
         self.observe()
         with override_settings(SIGNAL_FALLBACK_MODE="execute", SIGNAL_FALLBACK_ACCOUNTS=set()):
             self.assertNotIn("fallback_proposal", self.take())
+
+    @override_settings(SIGNAL_FALLBACK_MODE="execute", SIGNAL_FALLBACK_ACCOUNTS={"*"})
+    def test_multiline_stop_and_hold_have_to_agree_with_the_complete_source(self):
+        stop, hold = "Shift your stop back to entry.", "Ride it out risk free."
+        text = f"Running + 30 pips profit!\n\n{stop}\n\n{hold}"
+        actions = [dict(RESULT['actions'][0], action=kind, scope="trade_group",
+                        side="unspecified", evidence=line)
+                   for kind, line in (("move_sl_to_entry", stop), ("hold", hold))]
+        self.api.return_value = dict(outcome="proposal", actions=actions)
+        self.publish(1, text=text)
+        self.assertEqual(self.observe(), "proposal")
+        self.assertEqual(self.take()["fallback_proposal"], self.api.return_value)
+
+    @override_settings(SIGNAL_FALLBACK_MODE="execute", SIGNAL_FALLBACK_ACCOUNTS={"*"})
+    def test_recognized_stop_with_partial_clause_does_not_wait_for_ai(self):
+        self.publish(1, text="Running + 30 pips profit!\n\nTake some profits here.\n\n"
+                             "Move SL back to entry.\n\nRide it out risk free.")
+        self.assertEqual(self.take()["status"], "CLAIMED")
+        self.assertEqual(self.observe(), "local_parser")
+        self.api.assert_not_called()
 
     def test_all_active_routes_can_act_even_with_duplicate_capture(self):
         import uuid

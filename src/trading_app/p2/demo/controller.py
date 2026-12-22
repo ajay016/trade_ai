@@ -452,6 +452,9 @@ class DemoController(ShadowRecorder):
                 if revision == row['revision'] and self.clock() < deadline:
                     management = intent
             if management.status=='INTERPRETED' and getattr(self.broker,'management_enabled',False):
+                if any(op.condition == 'UNSPECIFIED_RISK_REDUCTION' for op in management.operations):
+                    self.record_decision(row, 'P2_ENTRY_RISK_REDUCTION_UNSPECIFIED')
+                    continue
                 try:
                     from trading_app.p2.demo.corrected_entries import prepare
                     corrected=prepare(self,row)
