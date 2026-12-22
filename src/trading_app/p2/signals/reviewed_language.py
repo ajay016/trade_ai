@@ -68,7 +68,10 @@ def lines_for_workflow(lines):
             return [first]
         if re.fullmatch(r'CLOSE [+-] ?[0-9]+ PIPS?', first) and second == 'WAIT FOR NEW ENTRY':
             return ['CLOSE HERE']
-        if re.fullmatch(r'OPEN EXTRA GOLD (?:BUYS|SELLS)', first) and second == 'FIRE':
+        # The second line is emphasis, never an independent re-entry.
+        # Only drop it when the entire first line is an unconditional call.
+        if (re.fullmatch(r'OPEN (?:NEW |EXTRA )?GOLD (?:BUYS|SELLS)', first)
+                and re.fullmatch(r"(?:LET'?S )?FIRE(?: AGAIN)?", second)):
             return [first]
         if re.fullmatch(r'MOVE ALL (?:GOLD )?SL TO [0-9]+(?:[.][0-9]+)?', first) and second == 'BIG DROP ONCOMING':
             return [first]

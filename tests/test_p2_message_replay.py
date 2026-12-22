@@ -39,6 +39,26 @@ class Replay(unittest.TestCase):
                 for bad in ('Do not ' + text, text + '\nOnly if price clears 3600', 'Wait until tomorrow\n' + text):
                     self.assertFalse(understand(event(bad), PROVIDER).operations, bad)
 
+    def test_emphasis_on_new_entry_is_one_call_and_never_a_standalone_signal(self):
+        text = "OPEN NEW GOLD SELLS\n\nLETS FIRE AGAIN"
+        a = self.account()
+        for call, note in (("OPEN NEW GOLD SELLS", "LETS FIRE AGAIN"),
+                           ("OPEN NEW GOLD BUYS", "Let’s fire again!"),
+                           ("OPEN EXTRA GOLD BUYS", "FIRE")):
+            msg = event(call + "\n\n" + note)
+            self.assertEqual(route(msg, PROVIDER), 'local_parser')
+            self.assertEqual(understand(msg, PROVIDER).operations, understand(event(call), PROVIDER).operations)
+        for invalid in ("LETS FIRE AGAIN", "Don't " + text, text + " IF WE DROP",
+                        text + "\nWait for confirmation", "OPEN NEW GOLD SELLS IF READY\nFIRE"):
+            self.assertFalse(understand(event(invalid), PROVIDER).operations, invalid)
+        a.send(text, 1)
+        self.assertEqual(self.report(a)['outcome'], 'PROVISIONAL_OPEN_PAIR')
+        self.assertEqual(len(a.f.n.positions), 2)
+        original = [p.identifier for p in a.f.n.positions]
+        from trading_app.p2.demo.account_messages import process_once
+        process_once(a.session, a.client)
+        self.assertEqual([p.identifier for p in a.f.n.positions], original)
+
     def test_small_loss_reply_is_scoped_and_never_falls_back_to_survivor(self):
         a = self.account()
         a.send('OPEN GOLD SELLS', 1)
