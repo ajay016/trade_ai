@@ -1,5 +1,7 @@
 ## P2 · Marketing Analytics
 
+The [Linux release verification](current_project_handoff.md) covers the two protected views, all 14 public Telegram placements and three HTTPS source checks. The web service handles tracking synchronously. Celery, the gateway, trading and payment processors require no new analytics job.
+
 [Measurement rules and commands](marketing_analytics.md). Two entry points in `web/marketing/tracking.py` cover nine public route names through middleware and one shared signup handler in `accounts.identity` for both web and API. `models.py` and migration 0001 add five tables. `report.py` reads existing verification, trials, settlement and adjustment records without writing to them. No prior customer is backfilled. No background task or trading path changes.
 
 Two admin screens in `marketing/views.py` use the marketing templates, dashboard stylesheet and team shell. `portal/navigation.py` and `team/{policy,access,views}.py` control discovery and grants. Two callers of `services.record_spend` are the campaign form and `marketing_spend`. One fixed public welcome template in `operations/telegram_channel.py` uses campaign tags. The Docker allowlist, local Compose mounts, Django config and product test runner include marketing. Regressions cover the registration, verification, trial and payment paths, two analytics views, team permissions, cost entry, link destinations, Telegram payload and browser layouts. See `marketing/tests.py`, `marketing/test_browser.py`, `billing/test_nowpayments.py` and `operations/test_telegram_channel.py`.

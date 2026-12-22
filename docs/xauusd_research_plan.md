@@ -2,7 +2,7 @@
 
 The [first-party conversion report](marketing_analytics.md) is confined to the web platform and public acquisition links. It consumes no strategy, Telegram signal, tick, worker or execution data. No P1 research step or holdout status changes. Check the handoff for rollout status.
 
-The 14 acquisition links are verified on the public channel. Linux rollout and live analytics checks remain with the web platform.
+The 14 acquisition links are verified on the public channel and the Linux web release. Marketing Analytics went live on 22 December 2026. Signal and gateway processes continued running throughout the rollout.
 
 ## P2 · Public channel onboarding
 

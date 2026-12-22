@@ -1,5 +1,15 @@
 ## P2 · Marketing Analytics
 
+To verify the deployed version, [sign in](https://tradehum.com/login/) as the owner and open [Customer management → Marketing Analytics](https://tradehum.com/workspace/marketing/). An empty report is expected before the first measured visit. The filters show UTC dates. From a Linux administrator terminal, these read-only checks verify the release, applied migration, assets and anonymous redirect. Expect `[X] 0001_initial`, HTTP 200 for the CSS and HTTP 302 to login. The redirect alone does not verify an authenticated report.
+
+```bash
+cd /opt/tradehum
+git log -1 --oneline
+sudo -u tradehum .venv/bin/python -B web/manage.py showmigrations marketing
+curl -sS -o /dev/null -w '%{http_code}\n' https://tradehum.com/static/marketing/dashboard.css
+curl -sS -o /dev/null -w '%{http_code} %{redirect_url}\n' https://tradehum.com/workspace/marketing/
+```
+
 See [tracking links, permissions, setup, checks and spend CLI](marketing_analytics.md). The website now needs the marketing app and migration 0001. Recreate the local web containers to mount the app. The campaign report and spend form are under Customer management. Ad budgets and Telegram alerts stay separate.
 
 After a Telegram edit, compare each website URL in the [public channel](https://t.me/s/TradeHumOfficial) with `TELEGRAM_LINKS` in `web/marketing/tracking.py`. The public view can lag behind Desktop. Use `docker compose config --quiet` to check local Compose without displaying private environment settings.
