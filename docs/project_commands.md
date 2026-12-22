@@ -1,6 +1,10 @@
-## P2 · 22 December 2026 · Current Windows update and message replay
+## P2 · 22 December 2026 · Windows update complete
 
-**Use only the cbc1002 kit. It replaces fd4b5ec and 7ae24f6.** It applies only to the existing enrolled Windows VPS starting at the known earlier release. Run one kit only.
+**No further restart or installation is needed.** The VPS reported the published cbc1002 digest at 18:10:45 UTC. Both demos resumed listening and reporting. For the next live check, compare a new management instruction with the broker record for each account. See the [handoff](current_project_handoff.md).
+
+### Historical installation record for this VPS only
+
+The cbc1002 kit replaced fd4b5ec and 7ae24f6. The initial attempt timed out after staging while the demos were busy. The operator used the separate `TradeHum-Resume-cbc1002.txt` to restart the staged task during a supervised pause. These steps are retained for audit only.
 
 1. Copy `TradeHum-Update-cbc1002.zip` from the directory above `trade_ai` to the Windows VPS Desktop without extracting it. The outer ZIP hash is `bca13ff4898b263e49d7ee2ff9dd339efaeb98cea61d99e087c343fd4a5e2ffc`.
 2. Paste the complete matching `TradeHum-Update-cbc1002.txt` into Windows PowerShell as Administrator on that VPS. Leave MT5 running. At **READY FOR RESTART**, leave PowerShell open and notify the operator. The script waits up to 20 minutes. An identity or hash mismatch means stop and verify the task, archives and assignments. A timeout leaves the release staged.

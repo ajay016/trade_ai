@@ -2,13 +2,17 @@
 
 **Local PC.** The 15:04:41 UTC message 24479 arrived with an explicit new sell call and a second line saying LETS FIRE AGAIN. The previous workflow treated it as unsupported. Workflow 21 accepts the complete two-line call once. Emphasis alone, conditions and negations remain non-executable. Local demo revision 33 renewed its lease and reported listening with the same two protected positions. The supervised local interpreter also restarted. Local main contains the P2 merge. The P1 changes remain local.
 
-**Live server.** GitHub and Linux received runtime commit `cbc1002`. Checks passed, the idle interpreter restarted, ten services were active and both HTTPS checks returned 200. Linux and local read-only replay of ten original receipts gave identical results for nine trade messages and one non-instruction. The two Windows demos were still on the old worker last checked. **Use only the combined cbc1002 kit** in [project commands](project_commands.md), with digest `42f7c4a213dd15157476e1c8d9ab2fa5100beb2b9b5b4efbb9b1a13eb3d6fd86`. Linux and Windows builds matched byte for byte. Earlier kit names below are historical. Do not treat a published release as installed or resend prior signals.
+**Live server.** GitHub and Linux received runtime commit `cbc1002`. Checks passed, the idle interpreter restarted, ten services were active and both HTTPS checks returned 200. Linux and local read-only replay of ten original receipts gave identical results for nine trade messages and one non-instruction.
+
+**Windows VPS verified.** On 22 December the two demos paused at 18:10:28 UTC. At 18:10:45 UTC the worker reported the running digest `42f7c4a213dd15157476e1c8d9ab2fa5100beb2b9b5b4efbb9b1a13eb3d6fd86`, matching the Linux release. Both running states were restored at 18:10:46. Both accounts were listening by 18:11:35. At 18:13:09 both had fresh heartbeats, active leases and two new broker reports each. The open SELL ticket, volume, SL and TP for each account matched its pre-restart snapshot. No pending commands or incoming receipts were observed through that check. The [update instructions](project_commands.md) are historical. Do not rerun the kit or resend signals.
 
 **Tests.** The simulated account opened two groups, attached explicit protection to the first, suppressed a duplicate, closed the second on the +10 pips reply and closed the first via a separate reply to its details. All 14 replay tests passed, including that sequence. The broader run included 319 and 380 passing tests before adding the last standalone sequence regression. The final archive passed 39 checks from extracted imports and ten Windows setup tests. The 54 web checks included two browser tests. The owner-only warning was verified with synthetic data on both deployed and local templates, with no broker calls.
 
 **Receipt audit at 15:17 UTC.** Since 00:00 UTC each VPS demo received 94 distinct text message IDs, counting the first text-bearing new or edit delivery per ID. Both had 27 decisions blocked by the older re-entry error. These included three closes, ten target reports with a move-to-entry clause, six entries, five adds, two stop changes and one short entry call. Of 51 previously unparsed messages, workflow 21 newly classified ten, including one activation report and a size-ambiguous request. This does not imply 37 executable orders. Decisions are historical, and broker effects require independent evidence.
 
-**Payment + email.** No changes. Windows activation and an independently observed broker response to a new management message are still pending.
+**Payment + email.** No changes.
+
+**Next live check.** Compare the next naturally arriving management instruction with each account decision and the corresponding broker record. No new management signal arrived during verification.
 
 ## P2 · 22 December 2026 · Trade updates and the Windows handoff
 

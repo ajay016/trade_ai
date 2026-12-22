@@ -1,10 +1,10 @@
 ## P2 · 22 December · Management recognition
 
-Local simulated management and the Linux receipt replay passed for the observed examples. The native local demo is on workflow 21. A second line of emphasis on an unconditional gold entry was reproduced, fixed and tested for duplicate delivery. The Windows VPS still needs release verification and a fresh management event checked against broker evidence. No P1 dataset, model or strategy result changed. [Handoff](current_project_handoff.md) and [test steps](project_commands.md).
+Local simulated management and the Linux receipt replay passed for the observed examples. The native local demo is on workflow 21. A second line of emphasis on an unconditional gold entry was reproduced, fixed and tested for duplicate delivery. The Windows VPS reported the matching release and both demos resumed listening with unchanged protection. A fresh management event still needs comparison with broker evidence. No P1 dataset, model or strategy result changed. [Handoff](current_project_handoff.md) and [test steps](project_commands.md).
 
 ## P2 · 22 December · Historical re-entry isolation
 
-Local listening and a fresh no-target decision were verified after restart. Windows VPS acceptance remains pending. Deployment evidence is separate from all strategy and broker performance research.
+Local listening and a fresh no-target decision were verified after restart. The later workflow 21 rollout on the Windows VPS is verified. Deployment evidence is separate from all strategy and broker performance research.
 
 The [close-reply incident](current_project_handoff.md) is a worker history defect. Local synthetic controller tests and read-only interpretation of retained observations are operational evidence only. P1 datasets, features, splits and holdout access are unchanged. Fresh broker verification remains pending worker rollout.
 
