@@ -1,3 +1,42 @@
+## P2 · 22 December 2026 · Current Windows update and message replay
+
+**This replaces the 7ae24f6 kit below.** It applies only to the existing enrolled Windows VPS starting at the known earlier release. Do not install the two kits in sequence.
+
+1. Copy `TradeHum-Update-fd4b5ec.zip` from the directory above `trade_ai` to the Windows VPS Desktop without extracting it. The outer ZIP hash is `026a2717b4519adca0a6feabbe73f6c8c9c4e28c06c85e73efc0ea59e5f17ce8`.
+2. Paste the complete matching `TradeHum-Update-fd4b5ec.txt` into Windows PowerShell as Administrator on that VPS. Leave MT5 running. At **READY FOR RESTART**, leave PowerShell open and notify the operator. The script waits up to 20 minutes. An identity or hash mismatch means stop and verify the task, archives and assignments. A timeout leaves the release staged.
+3. The operator verifies both assigned demos, current reports and position protection, confirms no commands in flight and coordinates a supervised drain via the existing account controls. Never re-pair, kill terminals or delete their history. Check the new live release before restoring the previous running states. The payload digest is `0c988b48270f23bf89bcdee87310fb87cc04c11a64b697ba86adddd8a9ee2b06`. Agent 1.9 by itself is inconclusive.
+4. Confirm both leases, fresh broker reports and protective levels. Check the next naturally arriving instruction in Signal history against broker evidence. A proposal, a receipt or a running process alone cannot establish that the broker acted.
+
+### Local test without orders
+
+Open `trade_ai` in VS Code and select `venv\Scripts\python.exe`. In a new PowerShell terminal the temporary import path makes the project and test fixtures available to Python. No environment file changes are needed. For the quick check run only the replay module.
+
+```powershell
+$env:PYTHONPATH='src;tests'
+.\venv\Scripts\python.exe -B -m unittest -v test_p2_message_replay
+```
+
+Expect 12 tests and OK. They use a temporary journal and fake MT5. For the wider checks use a fresh terminal. The first suite covers parsing, reply ownership and controller behavior. The second covers native checks, retries, recovery and execution fixtures.
+
+```powershell
+$env:PYTHONPATH='src;tests'
+.\venv\Scripts\python.exe -B -m unittest -q test_p2_message_replay test_p2_account_messages test_p2_fallback_demo test_p2_fallback_route test_p2_trade_group_mode test_p2_provisional test_p2_workflow test_p2_entry_exits test_p2_dec11_signal_repairs test_p2_reviewed_eight_days test_p2_price_target_sequences test_p2_context_entry test_p2_management test_p2_weekly_workflow test_p2_group_capacity_deleted test_p2_management_precision test_p2_exit_conditions test_p2_remaining_workflow test_p2_workflow_binding
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+.\venv\Scripts\python.exe -B -m unittest -q test_p2_management_execution test_p2_management_unsent_stream test_p2_management_unsent test_p2_management_retry test_p2_management_without_entry_proof test_p2_management_audit test_p2_amendment_latency test_p2_entry_stop_recovery test_p2_linked_entries test_p2_account_controller test_p2_compound_exit_sequence test_p2_workflow_execution test_p2_workflow_activation test_p2_december_management test_p2_ordinal_targets test_p2_partial_manual test_p2_product_fix_parity test_p2_native_groups test_p2_native_broker test_p2_controller_stream test_p2_three_groups test_p2_first_signal
+```
+
+Expect 318 and 380 tests with OK. In a separate terminal, when the [disposable PostgreSQL cluster](product_platform_commands.md) is running, verify API routing, per-account fallback decisions and delivery with the web interpreter. The runner creates a unique test database with external services disabled.
+
+```powershell
+.\web\.venv\Scripts\python.exe web/scripts/test_product.py operations.test_fallback_api operations.test_fallback_service operations.test_live_signals --parallel 1 -v 1
+```
+
+Expect 52 tests with OK. If the cluster is unavailable, check the local test cluster on port 55438. Do not point the tests at the application database. To repeat the 10 installer checks from the isolated worktree, use the Windows test block below with this updated first line.
+
+```powershell
+$env:TRADEHUM_TEST_WORKER_RELEASE=(Resolve-Path -LiteralPath '..\trade_ai\data\product_platform\windows-release-19-fd4b5ec\0c988b48270f23bf89bcdee87310fb87cc04c11a64b697ba86adddd8a9ee2b06.zip').Path
+```
+
 ## P2 · Close reply after a deleted re-entry source · 22 December
 
 For this specific Windows VPS, copy the previously verified `TradeHum-Update-7ae24f6.zip` from the parent directory of `trade_ai` to the VPS desktop without unpacking it. Paste the contents of the matching `TradeHum-Update-7ae24f6.txt` into Administrator PowerShell there. These private artifacts are outside Git. The supplied ZIP has SHA-256 `9516decb63c1996a16d81d5f4e6c60fedf80dd146973efd08d8cedd9379ed2bf`. The script verifies the two expected demo directories, old task and release, stages a separate generation and waits up to 20 minutes for the account processes to exit. Leave the window open at READY FOR RESTART. Coordinate a brief supervised pause only after readiness, with no commands in flight. Use the existing owner runtime controls and verify the new digest and both original demos before marking the rollout complete. Do not use the empty-server installer, re-pair the host or clear history. A timed-out wait leaves the update staged.

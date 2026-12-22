@@ -1,5 +1,9 @@
 # OpenAI fallback for unfamiliar channel instructions
 
+## 22 December · Separate interpretation from execution
+
+Some real messages generated a local proposal that failed the worker's independent source check. A proposal alone never authorizes an order. The reviewed multiline close, stop and extra-order cases now use the local workflow first. Fallback can verify additional side-specific closes and a protective move to entry with a compatible hold when the source accounts for every clause. A partial close without a quantity stays unexecuted. An independently explicit protection instruction can still proceed. Missing reply targets never authorize closing a different group. The owner can distinguish an unaccepted proposal in Signal history. See [replay and rollout checks](project_commands.md).
+
 ## December 17 · Interpreter deadline
 
 One review recorded 19,172 ms elapsed with 8.603 seconds of freshness remaining at receipt. Per-operation timeouts can accumulate. The old record does not identify which network stage stalled. The interpreter now reuses an asynchronous HTTP connection pool. A monotonic deadline covers connection, request, response headers and all body reads together. The parser and database recheck freshness. The original ten-second message window and nine-second maximum API budget remain in force. A timeout releases the review, records no proposal and never triggers a replay. Provider delays remain possible.

@@ -1,3 +1,7 @@
+## P2 · 22 December · Management recognition
+
+Local simulated management and the Linux receipt replay passed for the observed examples. The native local demo is on workflow 20. The Windows VPS still needs release verification and a fresh management event checked against broker evidence. No P1 dataset, model or strategy result changed. [Handoff](current_project_handoff.md) and [test steps](project_commands.md).
+
 ## P2 · 22 December · Historical re-entry isolation
 
 Local listening and a fresh no-target decision were verified after restart. Windows VPS acceptance remains pending. Deployment evidence is separate from all strategy and broker performance research.

@@ -1,3 +1,10 @@
+## P2 · 22 December · Gold management instructions
+
+- The worker owns the decision. In `src/trading_app/p2/signals`, `reviewed_language.py` and `workflow.py` interpret whole messages. `fallback.py` independently checks action, evidence, side and scope before accepting a model proposal. The gateway interpreter and per-account worker use these rules.
+- In `src/trading_app/p2/demo`, `context_entry.py` isolates unavailable old sources. `controller.py`, `workflow_binding.py` and `provisional.py` constrain replies, additional entries and protection. `amendment_risk.py` and `management_execution.py` reconcile exact closed positions during amendments. No order path was added.
+- One shared Signal history page uses `web/portal/activity_copy.py` and `web/portal/templates/portal/signal_history.html`. Both audiences receive clearer decision labels. Only the owner sees the additional proposal explanation. No database migration, redelivery, billing change or new job.
+- `tests/test_p2_message_replay.py` covers simulated account sessions, malformed inputs, ownership, stop changes and broker races. `web/operations/test_fallback_service.py` tests interpreter routing. See [commands](project_commands.md) and [live acceptance](current_project_handoff.md).
+
 ## P2 · Re-entry history isolation · 22 December
 
 The deployment changes no further runtime files. The host-specific kit contains the existing `deploy/windows/Update-Worker.ps1`, `worker_boot.py`, update manifest and patched payload. See [worker procedure](project_commands.md) and [rollout evidence](current_project_handoff.md). Compare the full digest since the agent label is unchanged.
