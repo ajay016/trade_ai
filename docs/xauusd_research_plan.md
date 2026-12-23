@@ -2,7 +2,7 @@
 
 **Local PC.** Workflow 22 recognizes the two missed sell instructions, preserving the owner-selected fill-or-better condition. Saved messages were compared in memory and broker actions were simulated. No P1 research, P3 or trading policy changes.
 
-**Live server.** The next step is a supervised local and VPS worker rollout with matching gateway code, followed by a fresh per-account decision and broker report check. No historical signal should be sent. [Handoff](current_project_handoff.md).
+**Live server.** Linux and Windows workflow 22 rollout verified for both hosted demos. The local PC worker is separate. Compare a new conditional exit with broker deals, watch heartbeat freshness and investigate the unrelated stop wording in 24616 offline. Never resend historical instructions. [Handoff](current_project_handoff.md).
 
 **Payment + email.** Unchanged.
 

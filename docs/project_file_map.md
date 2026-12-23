@@ -1,12 +1,14 @@
 ## P2 · 23 December · Conditional gold close
 
+Linux and the enrolled VPS now run `9a2d571` and its matching workflow 22 worker. The existing `web/operations/runtime_controls.py` stop and start operations handled the two demos. The release report, account activity and broker snapshots verified the switch. [Deployment evidence and separate stop-message finding](current_project_handoff.md).
+
 - `src/trading_app/p2/signals/reviewed_language.py` separates the complete directive from reviewed reasons. `workflow.py` records workflow 22. `fallback.py` checks the original price condition, action, side, allocation, scope and evidence.
 - `web/operations/fallback_service.py` checks candidate management wording before claim. The shared account session repeats the source check. No changes to order submission, target binding, publication deadlines, storage or UI.
 - `tests/test_p2_message_replay.py` covers edited and repeated replies, three allocations, independent groups, expiry and rejection of altered meaning. `tests/test_p2_fallback_demo.py` exercises both simulated account modes. `web/operations/test_fallback_service.py` covers direct delivery and checked model routing. See [test instructions](project_commands.md).
 
 ## P2 · 22 December · Gold management instructions
 
-The enrolled Windows VPS runs workflow 21. The one-time `TradeHum-Resume-cbc1002.txt` helper was outside Git. The existing runtime controls handled the supervised pause and restoration. See the [release and reporting checks](current_project_handoff.md).
+The previous Windows VPS release used workflow 21. The one-time `TradeHum-Resume-cbc1002.txt` helper was outside Git. The existing runtime controls handled the supervised pause and restoration. See the [release and reporting checks](current_project_handoff.md).
 
 - The worker owns the decision. In `src/trading_app/p2/signals`, `reviewed_language.py` and `workflow.py` interpret whole messages. `fallback.py` independently checks action, evidence, side and scope before accepting a model proposal. The gateway interpreter and per-account worker use these rules.
 - In `src/trading_app/p2/demo`, `context_entry.py` isolates unavailable old sources. `controller.py`, `workflow_binding.py` and `provisional.py` constrain replies, additional entries and protection. `amendment_risk.py` and `management_execution.py` reconcile exact closed positions during amendments. No order path was added.

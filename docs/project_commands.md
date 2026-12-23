@@ -15,7 +15,7 @@ $env:PYTHONPATH='deploy\windows'
 .\venv\Scripts\python.exe -B -m unittest -q test_worker_payload test_worker_setup test_worker_update test_worker_archive
 ```
 
-**Live server.** Offline artifact only. The file name is the verified SHA-256. Workflow 22 changes only the three signal modules inside the previous Windows payload. Deploy the matching Linux code and reload the interpreter and delivery processes. Coordinate a supervised local and Windows update with no in-flight commands. Verify the reported worker digest, accounts, leases, positions, stops, fresh reports and the next fresh command. A waiting decision means the quote has not qualified. Check broker deals for an actual fill. Never replay the old trade or install the historical kit below.
+**Live server.** Update complete for Linux and the enrolled Windows VPS. The file name above is the verified SHA-256. The host-specific update kit for `9a2d571` was used once and is outside Git. Do not repeat installation or resend an old signal. Check [Windows hosting](https://tradehum.com/controllers/hosting/) for the running release and [Accounts](https://tradehum.com/accounts/) for fresh status and reports. Compare the next new conditional exit in Signal history with actual broker deals. Waiting for a price does not establish a fill. The local PC worker is a separate rollout.
 
 **Payment + email.** No changes or setup.
 
