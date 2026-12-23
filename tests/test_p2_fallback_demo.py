@@ -37,6 +37,21 @@ class FallbackScenarios:
         self.deliver(acct,job)
         self.assertEqual(len(acct.f.n.sends), calls)
 
+    def test_reviewed_side_exit_cannot_become_an_unconditional_market_close(self):
+        from trading_app.p2.demo.workflow_execution import poll_conditions
+        from trading_app.p2.signals.fallback import route
+        from test_p2_fallback_route import event, PROVIDER
+        acct = self.account()
+        text = "Exit gold buys now around entry.\n\nLet’s wait patiently for gold to move."
+        self.assertEqual(route(event(text), PROVIDER), 'candidate')
+        acct.f.m.raw.bid, acct.f.m.raw.ask = 2999, 2999.2
+        job = dict(acct.job(text, 2, 1), fallback_proposal=proposal(text, condition="around entry"))
+        self.assertEqual(self.deliver(acct, job)['outcome'], 'MANAGEMENT_WAITING_PRICE')
+        self.assertEqual(len(acct.f.n.positions), 2)
+        acct.f.m.raw.bid, acct.f.m.raw.ask = 3002, 3002.2
+        poll_conditions(acct.session.controller)
+        self.assertFalse(acct.f.n.positions)
+
     def test_unreviewed_clause_condition_and_mismatched_side_fail_closed(self):
         acct = self.account()
         for mid, text in enumerate(("Square those longs here if gold breaks 3000",

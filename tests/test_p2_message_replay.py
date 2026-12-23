@@ -14,6 +14,8 @@ SMALL_LOSS = "Nope… weak reaction.\n\nClose gold sells with small loss.\n\nI d
 PROTECT = ("Running + 30 pips profit!\n\nTake some profits here.\n\n"
            "Move SL back to entry.\n\nRide it out risk free.")
 AROUND = "Close around entry\n\nWait for my sign"
+WAIT_FOR_GOLD = "Close gold sells now around entry.\n\nLet’s wait patiently for gold to move."
+RISK_CLOSE = WAIT_FOR_GOLD + " I don’t like how it’s moving now.\n\nDon’t wanna take a big risk here."
 EXTRA = "Close extra gold sell here\n\n+ 100 pips profit"
 SHARED = "Open extra gold sells\n\nKeep all sl at 3591 so it’s risk free"
 DISCLAIMER = "Trade accordingly and only trade with money you can afford to LOSE"
@@ -28,6 +30,117 @@ class Replay(unittest.TestCase):
 
     def report(self, a):
         return a.client.acknowledge.call_args.args[1]['decision']
+
+    def test_conditional_side_close_with_explanations_preserves_the_full_message(self):
+        for text in (WAIT_FOR_GOLD, RISK_CLOSE, RISK_CLOSE.replace('’', "'").replace('\n\n', ' '),
+                     RISK_CLOSE.replace('move. I', 'move.\nI').replace('sells', 'buys'),
+                     'CLOSE ALL GOLD SELLS NOW AT ENTRY', 'Close gold buys around entry now.',
+                     'Close gold sells now around entry.'):
+            with self.subTest(text=text):
+                msg = event(text, reply_to=2)
+                self.assertEqual(route(msg, PROVIDER), 'local_parser')
+                result = understand(msg, PROVIDER)
+                op, = result.operations
+                self.assertEqual((op.action, op.side, op.scope, op.condition, op.allocation),
+                                 ('CLOSE', 'BUY' if 'BUYS' in text.upper() else 'SELL',
+                                  'SIDE', 'ENTRY_AT_OR_BETTER', 'OPEN'))
+                self.assertEqual(result.evidence, tuple(x for x in text.splitlines() if x))
+
+    def test_exit_notes_do_not_authorize_other_instructions(self):
+        for text in ('Do not ' + RISK_CLOSE, 'If gold falls\n' + WAIT_FOR_GOLD,
+                     RISK_CLOSE + '\nOnly if it hits 3600', WAIT_FOR_GOLD + ' Unless I say otherwise.',
+                     RISK_CLOSE.replace('now around entry', 'now around entry between 3603 and 3605'),
+                     RISK_CLOSE.replace('Close gold sells', 'Open gold buys'),
+                     'Close gold sells now around entry?\n' + WAIT_FOR_GOLD.split('\n\n')[1],
+                     RISK_CLOSE.replace('big risk', 'big risk if the spread drops'),
+                     RISK_CLOSE.split('\n\n', 1)[1], RISK_CLOSE + '\nActually keep it open'):
+            with self.subTest(text=text):
+                self.assertFalse(understand(event(text), PROVIDER).operations)
+
+    def test_ai_cannot_drop_or_change_an_entry_condition(self):
+        from test_p2_fallback_demo import proposal
+        for text in (WAIT_FOR_GOLD, RISK_CLOSE, RISK_CLOSE.replace('Close', 'Exit')):
+            result = proposal(text, side='sell', condition='around entry')
+            self.assertEqual(agreed_intent(text, result).operations,
+                             understand(event('Close gold sells around entry'), PROVIDER).operations)
+            for change in (dict(side='buy'), dict(scope='all_gold'), dict(allocation='tp1'),
+                           dict(condition=None), dict(condition='at entry'), dict(price='3605'),
+                           dict(action='move_sl'), dict(evidence=text.splitlines()[0])):
+                action = dict(result['actions'][0], **change)
+                self.assertIsNone(agreed_intent(text, dict(result, actions=[action])))
+            for bad in ('Do not ' + text, text + '\nUnless it drops', text + '\nHold the sells',
+                        text.replace('now', 'with small loss', 1), text + '\nBad volume now' * 32,
+                        text.replace('now', 'no\u200bw', 1)):
+                self.assertIsNone(agreed_intent(bad, proposal(bad, side='sell', condition='around entry')))
+
+    def test_entry_qualifier_does_not_allow_a_late_close(self):
+        from trading_app.p2.demo.workflow_execution import poll_conditions
+        a = self.account()
+        a.send('OPEN GOLD SELLS', 1)
+        a.f.m.raw.bid, a.f.m.raw.ask = 3004, 3004.2
+        a.send(RISK_CLOSE, 2, 1)
+        self.assertEqual(self.report(a)['outcome'], 'MANAGEMENT_WAITING_PRICE')
+        sends = len(a.f.calls)
+        a.f.clock.sleep(301)
+        a.f.m.raw.bid, a.f.m.raw.ask = 2999, 2999.2
+        poll_conditions(a.session.controller)
+        self.assertEqual(len(a.f.n.positions), 2)
+        self.assertEqual(len(a.f.calls), sends)
+
+    def test_conditional_close_reply_waits_for_the_actual_fill_then_exits_three_legs_once(self):
+        from trading_app.p2.demo.account_messages import process_once
+        from trading_app.p2.demo.workflow_execution import poll_conditions
+        g = groups.GroupExecutionTests()
+        g.setup_account('0.02')
+        self.addCleanup(g.doCleanups)
+        a = g.a
+        # The real reply came 89 minutes after the details. The default
+        # synthetic controller expires after an hour, unlike a continuous host.
+        g.controller.expires_at = None
+        a.f.m.raw.bid, a.f.m.raw.ask = 3603.121, 3603.321
+        a.send('OPEN GOLD SELLS', 1)
+        a.f.clock.sleep(52)
+        a.send('NEW TRADE IDEA\n\nXAUUSD SELL 3605\n\nTP 1 3601\nTP 2 3600\nTP 3 3590'
+               '\n\nSL @ 3620\n\n' + DISCLAIMER + '.', 2)
+        self.assertEqual(self.report(a)['outcome'], 'PROVISIONAL_DETAILS_UPDATED')
+        a.f.clock.sleep(5365)
+        a.f.m.raw.bid, a.f.m.raw.ask = 3607.108, 3607.308
+        from dataclasses import replace
+        from trading_app.p2.schemas import MessageEventKind
+        initial = a.f.event(WAIT_FOR_GOLD, 3, reply_to_message_id=2)
+        short = replace(initial, kind=MessageEventKind.EDIT, edited_at=initial.observed_at)
+        g.controller.persist([short])
+        self.assertEqual(g.controller.last_message_decision['outcome'], 'MANAGEMENT_WAITING_PRICE')
+        a.f.clock.sleep(47)
+        a.send(RISK_CLOSE, 4, 2)
+        self.assertEqual(self.report(a)['outcome'], 'MANAGEMENT_WAITING_PRICE')
+        self.assertEqual(len(a.f.n.positions), 3)
+        g.controller.persist([a.f.event('', 3, kind=MessageEventKind.DELETE)])
+        a.f.m.raw.bid, a.f.m.raw.ask = 3603, 3603.2
+        poll_conditions(g.controller)
+        self.assertEqual(len(a.f.n.positions), 3)
+        a.f.m.raw.bid, a.f.m.raw.ask = 3602.921, 3603.121
+        poll_conditions(g.controller)
+        self.assertFalse(a.f.n.positions)
+        sends = len(a.f.calls)
+        poll_conditions(g.controller)
+        process_once(a.session, a.client)
+        self.assertEqual(len(a.f.calls), sends)
+
+    def test_qualified_exit_cannot_jump_to_another_group(self):
+        a = self.account()
+        a.send('OPEN GOLD SELLS', 1)
+        a.send('OPEN GOLD SELLS', 2)
+        self.assertEqual(len(a.f.n.positions), 4)
+        other = [p.identifier for p in a.f.n.positions[2:]]
+        a.f.m.raw.bid, a.f.m.raw.ask = 2999, 2999.2
+        a.send(RISK_CLOSE, 3, 99)
+        a.send(RISK_CLOSE.replace('sells', 'buys'), 4, 1)
+        self.assertEqual(len(a.f.n.positions), 4)
+        a.send(RISK_CLOSE, 5, 1)
+        self.assertEqual([p.identifier for p in a.f.n.positions], other, self.report(a))
+        a.send(RISK_CLOSE, 6, 1)
+        self.assertEqual([p.identifier for p in a.f.n.positions], other)
 
     def test_no_network_round_trip_for_reviewed_forms(self):
         for text in (SMALL_LOSS, PROTECT, AROUND, EXTRA, SHARED, 'Move SL back to entry\n\nRide it out risk free',

@@ -6,6 +6,28 @@ not removed. Size annotations remain annotations, never an owner-policy override
 import re
 
 
+# A change of paragraph does not change the meaning of these explanations.
+# Unknown sentences must never strip a qualification from an exit.
+_EXIT_NOTE = re.compile(
+    r"(?:LET'?S WAIT (?:PATIENTLY )?FOR GOLD TO MOVE"
+    r"|I (?:DON'?T|DO NOT) LIKE HOW (?:IT'?S|GOLD IS) MOVING(?: NOW)?"
+    r"|(?:I )?(?:DON'?T|DO NOT) (?:WANNA|WANT TO) TAKE A (?:BIG )?RISK(?: HERE)?"
+    r"|NO NEED TO RISK MORE|BAD VOLUME NOW)"
+)
+
+
+def entry_exit_parts(lines):
+    """Separate a complete entry-relative exit from reviewed non-order reasons."""
+    if not lines or len(lines) > 32 or ' ENTRY' not in lines[0]:
+        return None
+    sentences = re.split(r'(?<![.!])[.!]+ +|\n', '\n'.join(lines))
+    if not all(_EXIT_NOTE.fullmatch(note) for note in sentences[1:]):
+        return None
+    # NOW starts the existing price check. It cannot cancel the entry condition.
+    match = re.fullmatch(r'(.+?) (?:NOW |HERE )?((?:AT|AROUND) ENTRY)(?: NOW)?', sentences[0])
+    return match.groups() if match else None
+
+
 def size_note(line):
     return re.sub(r'\b(?:LOTSZIE|LOTSOZE|LOTSIXE)\b', 'LOTSIZE', line)
 
@@ -41,6 +63,11 @@ def management_wording(lines):
 
 
 def lines_for_workflow(lines):
+    exit_parts = entry_exit_parts(lines)
+    if exit_parts and re.fullmatch(r'CLOSE (?:ALL )?GOLD (?:BUYS|SELLS)(?: ALSO)?', exit_parts[0]):
+        # Reuse the same side, reply resolution and execution rules as the
+        # original CLOSE GOLD SELLS AROUND ENTRY form.
+        return [' '.join(exit_parts)]
     if (len(lines) == 2 and lines[0] == 'IF YOU HAVE BALLS'
             and re.fullmatch(r'OPEN MORE GOLD (BUYS|SELLS)', lines[1])):
         return [lines[1]]

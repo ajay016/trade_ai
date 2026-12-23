@@ -234,6 +234,8 @@ Reviewed the customer registration API and HTTPS form, the billing tick and work
 
 ## December 7 | Close here around entry
 
+23 December follow-up · Workflow 22 accepts NOW in a complete side-specific gold exit with reviewed reasons. NOW does not override the fill or expiry. A matched reply cannot select another group. Unknown qualifications, opposing sides, altered conditions and late prices are covered by [regressions](project_commands.md). The two execution-path checks are the delivery service and account session. The interpreter self-check is a third, diagnostic caller. Zero new broker submission sites, billing consumers or screens. One shared Signal history screen was regression tested. No backfill. Deployment and fresh broker evidence remain open.
+
 December 8 follow-up: simulated worker execution and gateway delivery cover the [six audited messages and broken reply link](signal_audit_20261207_08.md#december-8-repair). Native ownership, stop confirmation, sizing, freshness, and broker target checks continue to apply.
 
 Telegram 22972 exposed missing HERE wording in the shared conditional-exit parser. The routing and worker regressions exercise a group-scoped close at each leg’s entry or better, with an existing deadline. See the [December 7 handoff](current_project_handoff.md).

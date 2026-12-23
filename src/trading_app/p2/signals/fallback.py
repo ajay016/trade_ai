@@ -1,10 +1,12 @@
 """Local routing and source checks for the read-only channel interpreter."""
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from datetime import UTC, date, datetime, time, timedelta
 import re
+import unicodedata
 
 from trading_app.p2.schemas import CaptureMode, MessageEventKind, MessageObservation
 from .parser import PROFILES, parse_observation
+from .reviewed_language import entry_exit_parts
 from .workflow import Intent, Operation, digest, understand
 
 
@@ -61,6 +63,14 @@ def route(event, provider, *, now=None):
     return "candidate"
 
 
+_SIDE_EXIT = (r"(?:square|flatten|unwind|exit|close out|get out of) "
+              r"(?:all |those |the )?(?:gold |xauusd )?(longs|shorts|buys|sells)")
+
+
+def _close_side(noun):
+    return Operation("CLOSE", scope="SIDE", side="BUY" if noun in {"buys", "longs"} else "SELL")
+
+
 def reviewed_action(text):
     """The fallback admits only complete, independently verifiable management clauses."""
     clause = text.strip().rstrip(".!").strip().lower()
@@ -79,12 +89,9 @@ def reviewed_action(text):
                          r"(?:wanna|want to) risk(?: it)?", clause)
     if close:
         return Operation("CLOSE")
-    side_close = re.fullmatch(r"(?:square|flatten|unwind|exit|close out|get out of) "
-                              r"(?:all |those |the )?(?:gold |xauusd )?(longs|shorts|buys|sells)"
-                              r"(?: here| now)?(?: with small loss)?", clause)
+    side_close = re.fullmatch(_SIDE_EXIT + r"(?: here| now)?(?: with small loss)?", clause)
     if side_close:
-        side = "BUY" if side_close[1] in {"buys", "longs"} else "SELL"
-        return Operation("CLOSE", scope="SIDE", side=side)
+        return _close_side(side_close[1])
     if re.fullmatch(r"(?:flatten|exit|square) (?:this|the) (?:trade|position|group)(?: here| now)?", clause):
         return Operation("CLOSE")
     stop = re.fullmatch(r"(?:slide|shift|tighten|bring|adjust) (?:the |our |your )?"
@@ -98,10 +105,32 @@ def reviewed_action(text):
     return None
 
 
-def _expected(op, evidence):
+def _expected(op, evidence, *, condition=None):
     return dict(action={"CLOSE":"close", "AMEND_SL":"move_sl", "MOVE_SL_TO_ENTRY":"move_sl_to_entry", "HOLD":"hold"}[op.action],
                     side=op.side.lower() if op.side else "unspecified", scope="all_gold" if op.scope == "BASKET" else "all_on_side" if op.side else "trade_group",
-                    allocation="all_open", price=op.price, condition=None, evidence=evidence)
+                    allocation="all_open", price=op.price, condition=condition, evidence=evidence)
+
+
+def reviewed_entry_exit(text):
+    """Require a complete side instruction and preserve the original qualifier."""
+    if len(text) > 8192 or 'entry' not in text.lower():
+        return None
+    if any(unicodedata.category(c).startswith('C') and c not in '\r\n\t' for c in text):
+        return None
+    lines = [line.strip().upper().replace('’', "'").rstrip('.!') for line in text.splitlines() if line.strip()]
+    parts = entry_exit_parts(lines)
+    if not parts:
+        return None
+    command, condition = parts
+    # Explicit gold exits normally take the local route. Other already-reviewed
+    # side verbs still require a fresh model proposal and the shorter deadline.
+    clause = command.lower()
+    side = (re.fullmatch(r'close (?:all )?gold (buys|sells)(?: also)?', clause)
+            or re.fullmatch(_SIDE_EXIT, clause))
+    match = re.search(r'\b(?:at|around) entry\b', text, re.I)
+    if not side or not match or match[0].upper() != condition:
+        return None
+    return replace(_close_side(side[1]), condition='ENTRY_AT_OR_BETTER'), match[0]
 
 
 def agreed_intent(text, proposal):
@@ -111,6 +140,13 @@ def agreed_intent(text, proposal):
     lines to omit. Admit only a single reviewed instruction or a protective
     stop paired with a compatible hold on the same trade group.
     """
+    conditional = reviewed_entry_exit(text)
+    if conditional:
+        op, condition = conditional
+        expected = _expected(op, text.strip(), condition=condition)
+        if proposal == {"outcome": "proposal", "actions": [expected]}:
+            return Intent("INTERPRETED", (op,), reason="FALLBACK_VERIFIED", evidence=(text,))
+        return None
     op = reviewed_action(text)
     if op and proposal == {"outcome":"proposal", "actions":[_expected(op, text.strip())]}:
         return Intent("INTERPRETED", (op,), reason="FALLBACK_VERIFIED", evidence=(text,))
@@ -124,7 +160,6 @@ def agreed_intent(text, proposal):
     rest = lines[index+1:]
     if rest and (len(rest) != 1 or not re.fullmatch(r"ride it out risk[- ]free[.!]*", rest[0], re.I)):
         return None
-    from dataclasses import replace
     ops = (replace(op, evidence_line=index),)
     if proposal not in ({"outcome":"proposal", "actions":[_expected(op, quote)]}
                         for quote in (text.strip(), lines[index])):

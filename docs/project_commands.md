@@ -1,4 +1,25 @@
-## P2 · 22 December 2026 · Windows update complete
+## P2 · 23 December 2026 · Test the conditional gold close
+
+**Local PC.** Open `trade_ai` in VS Code, select `venv\Scripts\python.exe`, then use a PowerShell terminal. The temporary Python path loads the project and its simulated trading fixtures. This check covers the exact text, a price above entry, a qualifying price, expiry, duplicate delivery, a second SELL group and both simulated account modes.
+
+```powershell
+$env:PYTHONPATH='src;tests'
+.\venv\Scripts\python.exe -B -m unittest -q test_p2_message_replay test_p2_fallback_demo test_p2_fallback_route
+```
+
+Expect 39 tests and OK. Import errors usually mean the wrong folder, interpreter or path. The two larger Python commands below now run 328 and 380 tests. The isolated web command runs 56 tests, including two browser tests. No real MT5, payment, email or model calls are needed. All three suites passed. The 39 focused tests also passed from the extracted Windows package. The 10 installer tests passed using mock task scheduling and disposable folders.
+
+```powershell
+$env:TRADEHUM_TEST_WORKER_RELEASE=(Resolve-Path -LiteralPath 'data\product_platform\windows-release-19-entry22\92bff6f0b967d6c67e2212563626bf1573e9a4b8b0ff7c2970fe9070eb5ffd84.zip').Path
+$env:PYTHONPATH='deploy\windows'
+.\venv\Scripts\python.exe -B -m unittest -q test_worker_payload test_worker_setup test_worker_update test_worker_archive
+```
+
+**Live server.** Offline artifact only. The file name is the verified SHA-256. Workflow 22 changes only the three signal modules inside the previous Windows payload. Deploy the matching Linux code and reload the interpreter and delivery processes. Coordinate a supervised local and Windows update with no in-flight commands. Verify the reported worker digest, accounts, leases, positions, stops, fresh reports and the next fresh command. A waiting decision means the quote has not qualified. Check broker deals for an actual fill. Never replay the old trade or install the historical kit below.
+
+**Payment + email.** No changes or setup.
+
+## P2 · 22 December 2026 · Historical Windows update
 
 **No further restart or installation is needed.** The VPS reported the published cbc1002 digest at 18:10:45 UTC. Both demos resumed listening and reporting. For the next live check, compare a new management instruction with the broker record for each account. See the [handoff](current_project_handoff.md).
 

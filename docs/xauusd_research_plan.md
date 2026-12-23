@@ -1,3 +1,11 @@
+## P2 · 23 December · Entry-relative gold exits
+
+**Local PC.** Workflow 22 recognizes the two missed sell instructions, preserving the owner-selected fill-or-better condition. Saved messages were compared in memory and broker actions were simulated. No P1 research, P3 or trading policy changes.
+
+**Live server.** The next step is a supervised local and VPS worker rollout with matching gateway code, followed by a fresh per-account decision and broker report check. No historical signal should be sent. [Handoff](current_project_handoff.md).
+
+**Payment + email.** Unchanged.
+
 ## P2 · 22 December · Management recognition
 
 Local simulated management and the Linux receipt replay passed for the observed examples. The native local demo is on workflow 21. A second line of emphasis on an unconditional gold entry was reproduced, fixed and tested for duplicate delivery. The Windows VPS reported the matching release and both demos resumed listening with unchanged protection. A fresh management event still needs comparison with broker evidence. No P1 dataset, model or strategy result changed. [Handoff](current_project_handoff.md) and [test steps](project_commands.md).

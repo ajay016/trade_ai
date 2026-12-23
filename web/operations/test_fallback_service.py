@@ -184,6 +184,28 @@ class FallbackServiceTests(OpenSessionFixtures, TestCase):
         self.assertEqual(self.take()["fallback_proposal"], self.api.return_value)
 
     @override_settings(SIGNAL_FALLBACK_MODE="execute", SIGNAL_FALLBACK_ACCOUNTS={"*"})
+    def test_gold_exit_with_rationale_routes_immediately_without_model(self):
+        text = ("Close gold sells now around entry.\n\nLet’s wait patiently for gold to move. "
+                "I don’t like how it’s moving now.\n\nDon’t wanna take a big risk here.")
+        self.publish(1, text=text)
+        job = self.take()
+        self.assertEqual(job["status"], "CLAIMED")
+        self.assertEqual(job["payload"]["text"], text)
+        self.assertNotIn("fallback_proposal", job)
+        self.assertEqual(self.observe(), "local_parser")
+        self.api.assert_not_called()
+
+    @override_settings(SIGNAL_FALLBACK_MODE="execute", SIGNAL_FALLBACK_ACCOUNTS={"*"})
+    def test_ai_side_exit_requires_the_original_entry_condition(self):
+        text = "Unwind gold sells now around entry.\n\nLet’s wait patiently for gold to move."
+        self.api.return_value = dict(outcome="proposal", actions=[
+            dict(RESULT["actions"][0], side="sell", condition="around entry", evidence=text)])
+        self.publish(1, text=text)
+        self.assertEqual(self.take()["status"], "EMPTY")
+        self.assertEqual(self.observe(), "proposal")
+        self.assertEqual(self.take()["fallback_proposal"], self.api.return_value)
+
+    @override_settings(SIGNAL_FALLBACK_MODE="execute", SIGNAL_FALLBACK_ACCOUNTS={"*"})
     def test_recognized_stop_with_partial_clause_does_not_wait_for_ai(self):
         self.publish(1, text="Running + 30 pips profit!\n\nTake some profits here.\n\n"
                              "Move SL back to entry.\n\nRide it out risk free.")

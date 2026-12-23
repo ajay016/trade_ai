@@ -9,7 +9,9 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
-from trading_app.p2.signals.fallback import agreed_intent, gold_weekend_closed, model_text, observation, reviewed_action, route
+from trading_app.p2.signals.fallback import (
+    agreed_intent, gold_weekend_closed, model_text, observation, reviewed_action, reviewed_entry_exit, route,
+)
 from trading_app.p2.signals.workflow import understand
 from .fallback_api import propose, FallbackFailure
 from .models import LiveSignalReceipt, SignalFallbackReview, SignalFallbackService
@@ -74,7 +76,7 @@ def fallback_delivery(receipt, now):
     if payload["kind"] != "new" or payload["capture_mode"] != "LIVE_CAPTURE":
         return {}
     body = payload.get('text') or ''
-    if not MANAGEMENT_CUE.search(body) and not reviewed_action(body):
+    if not MANAGEMENT_CUE.search(body) and not reviewed_action(body) and not reviewed_entry_exit(body):
         return {}
     event = observation(payload, receipt.chat_id)
     deadline = min(receipt.received_at, event.published_at) + WINDOW

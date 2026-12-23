@@ -1,4 +1,14 @@
-## P2 · 22 December 2026 · Current release cbc1002
+## P2 · 23 December 2026 · Conditional gold close · Workflow 22
+
+**Local PC.** The 10:58:47 UTC edit and the 10:59:34 UTC new message both replied to the same trade details. Telegram delivered both. The saved model proposals correctly described a SELL close around entry. Workflow 21 could not parse NOW plus the explanation, and the model check did not admit the quoted price condition. The demo recorded no management action. The last snapshot before the longer message showed three SELL fills at 3603.121 and a current price of 3607.308. This snapshot cannot establish the tick at receipt or a subsequent fill.
+
+Workflow 22 recognizes the complete instruction with reviewed commentary immediately, including edits. A reply keeps its trade group. The existing rule checks the ask against each SELL fill or the bid against each BUY fill until expiry. It never treats NOW as permission to close at any price. The fallback also checks the full evidence and quoted price condition. Of 2,500 local receipts, only the two messages and one duplicate changed outcome in the comparison. The deletion stayed non-executable. Neither the old messages nor any test order went to an account.
+
+**Live server.** This is an offline fix. The existing Linux services and running Windows workers still need a coordinated rollout and separate verification. Do not replay old messages. The offline package in `data/product_platform/windows-release-19-entry22` preserves the cbc1002 archive contents except the three signal modules. See [commands and acceptance](project_commands.md).
+
+**Payment + email.** No changes. No data migration, P1 changes, risk changes or new environment values.
+
+## P2 · 22 December 2026 · Previous release cbc1002
 
 **Local PC.** The 15:04:41 UTC message 24479 arrived with an explicit new sell call and a second line saying LETS FIRE AGAIN. The previous workflow treated it as unsupported. Workflow 21 accepts the complete two-line call once. Emphasis alone, conditions and negations remain non-executable. Local demo revision 33 renewed its lease and reported listening with the same two protected positions. The supervised local interpreter also restarted. Local main contains the P2 merge. The P1 changes remain local.
 

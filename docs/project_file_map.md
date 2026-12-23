@@ -1,3 +1,9 @@
+## P2 · 23 December · Conditional gold close
+
+- `src/trading_app/p2/signals/reviewed_language.py` separates the complete directive from reviewed reasons. `workflow.py` records workflow 22. `fallback.py` checks the original price condition, action, side, allocation, scope and evidence.
+- `web/operations/fallback_service.py` checks candidate management wording before claim. The shared account session repeats the source check. No changes to order submission, target binding, publication deadlines, storage or UI.
+- `tests/test_p2_message_replay.py` covers edited and repeated replies, three allocations, independent groups, expiry and rejection of altered meaning. `tests/test_p2_fallback_demo.py` exercises both simulated account modes. `web/operations/test_fallback_service.py` covers direct delivery and checked model routing. See [test instructions](project_commands.md).
+
 ## P2 · 22 December · Gold management instructions
 
 The enrolled Windows VPS runs workflow 21. The one-time `TradeHum-Resume-cbc1002.txt` helper was outside Git. The existing runtime controls handled the supervised pause and restoration. See the [release and reporting checks](current_project_handoff.md).
