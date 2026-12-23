@@ -49,6 +49,25 @@ class CryptoTests(TestCase):
         with patch('billing.nowpayments.api',return_value=self.receipt(item,**values)):
             return verify_payment(item.pk,'101',event_digest='a'*64)
 
+    @override_settings(META_PIXEL_ID="123456789")
+    def test_measurement_requires_the_verified_production_receipt(self):
+        from marketing.models import Signup
+        from marketing.tracking import placement
+        self.user.email_verified_at = timezone.now()
+        self.user.save()
+        Signup.objects.create(user=self.user, day=timezone.localdate(),
+                              placement=placement(("facebook", "paid_social", "offer", "feed")))
+        self.client.force_login(self.user)
+        self.client.post("/ad-privacy/", {"choice": "allow"})
+        item = self.create()
+        self.assertEqual(self.client.get("/ad-measurement/").status_code, 204)
+        self.verify(item)
+        self.verify(item)
+        events = self.client.get("/ad-measurement/").context["events"]
+        self.assertEqual(len(events), 1)
+        self.assertEqual(events[0]["name"], "Purchase")
+        self.assertEqual(events[0]["data"], {"value": "100.00", "currency": "USD"})
+
     def test_create_reuse_and_server_owned_amount(self):
         item=self.create()
         with patch('billing.nowpayments.api') as call:

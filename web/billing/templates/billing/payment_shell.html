@@ -25,6 +25,7 @@
     </div>
     {% for message in messages %}<p class="notice" role="status">{{ message }}</p>{% endfor %}
     {% block document %}{% endblock %}
+    {% if ad_measure %}{% include "marketing/choice.html" %}{% endif %}
   </main>
 </body>
 </html>

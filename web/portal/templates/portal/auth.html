@@ -13,6 +13,7 @@
 <h1 id="access-heading">{% if auth_page == 'login' %}Welcome back.{% else %}{{ title }}{% endif %}</h1>
 <p class="auth-intro">{% if auth_page == 'login' %}Closing a tab keeps you signed in. On a shared device, use Sign out when you finish.{% elif auth_page == 'register' %}Create your login, verify your email, then choose a package from your workspace.{% elif auth_page == 'forgot-password' %}Enter your account email. We’ll send you a reset link.{% elif auth_page == 'resend-verification' %}Enter your email to request a new verification link.{% elif auth_page == 'reset-password' %}Choose a strong, unique password for your account.{% else %}{% if fields %}You’re opening this link in a different browser. Enter your signup password once to verify your email and continue signing in.{% else %}Confirm your email to continue into TradeHum.{% endif %}{% endif %}</p>
 {% if error %}<div role="alert" class="error errornote">{{ error }}</div>{% endif %}
+{% if auth_page == 'register' %}{% include "marketing/choice.html" %}{% endif %}
 {% if auth_page == 'register' or auth_page == 'login' and request.session.preferred_offer %}{% include 'billing/partner_notice.html' %}{% endif %}
 <form method="post" class="auth-fields{% if auth_page == 'register' %} signup-fields{% endif %}">{% csrf_token %}
 {% for f in fields %}<div class="auth-field">

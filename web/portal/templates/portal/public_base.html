@@ -114,6 +114,7 @@
 {% endwith %}
 
 <main id="main">
+  {% if ad_landing %}{% include "marketing/choice.html" %}{% endif %}
   {% block flash_messages %}{% if messages or workspace_url and panel_billing.renewal_reminder %}<div class="wrap site-messages">
     {% if workspace_url and panel_billing.renewal_reminder %}<p class="site-message" role="status">{{ panel_billing.renewal_message }} <a href="{{ panel_billing.url }}"><u>View subscription</u></a></p>{% endif %}
     {% for message in messages %}<p class="site-message" role="{% if message.level >= 40 %}alert{% else %}status{% endif %}">{{ message }}</p>{% endfor %}</div>{% endif %}{% endblock %}
@@ -158,7 +159,7 @@
     <div class="footer__base">
       
       <span>© <span data-year>2026</span> TradeHum</span>
-      <nav aria-label="Legal policies" class="legal-links"><a href="{% url 'website-terms' %}">Terms &amp; conditions</a><a href="{% url 'website-privacy' %}">Privacy</a><a href="{% url 'website-refunds' %}">Refunds</a></nav>
+      <nav aria-label="Legal policies" class="legal-links"><a href="{% url 'website-terms' %}">Terms &amp; conditions</a><a href="{% url 'website-privacy' %}">Privacy</a>{% if ad_choice %}<a href="{% url 'ad-privacy' %}">Ad privacy</a>{% endif %}<a href="{% url 'website-refunds' %}">Refunds</a></nav>
       <span>Exness and MetaTrader are trademarks of their owners.</span>
     </div>
   </div>

@@ -23,6 +23,7 @@
       if (card && !current.isEqualNode(card)) {
         current.replaceWith(card);
         document.title = card.querySelector('h1').textContent + ' · TradeHum';
+        if (card.dataset.tone === 'success') document.dispatchEvent(new Event('tradehum:payment-confirmed'));
       }
     } catch {
       // A temporary network failure leaves the last verified result visible.

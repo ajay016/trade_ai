@@ -25,6 +25,7 @@ SECRET_KEY = os.environ.get("WEB_SECRET_KEY", "")
 if len(SECRET_KEY) < 32 or SECRET_KEY.startswith("replace-"):
     raise ImproperlyConfigured("Set WEB_SECRET_KEY (at least 32 random characters) in web/.env")
 DEBUG = os.environ.get("WEB_DEBUG", "0") == "1"
+META_PIXEL_ID = os.environ.get("WEB_META_PIXEL_ID", "").strip()
 # The local Compose installer selects the Windows development checkout only.
 # Never use a recent test-worker heartbeat to change a production scheduler.
 if os.environ.get("WEB_LOCAL_COMPOSE") == "1" and not DEBUG:
@@ -64,7 +65,8 @@ MIDDLEWARE = [
 ROOT_URLCONF = "config.urls"
 TEMPLATES = [{"BACKEND": "django.template.backends.django.DjangoTemplates", "DIRS": [BASE_DIR / "templates"], "APP_DIRS": True,
               "OPTIONS": {"context_processors": ["django.template.context_processors.request", "portal.navigation.panel_navigation",
-              "django.contrib.auth.context_processors.auth", "django.contrib.messages.context_processors.messages"]}}]
+              "django.contrib.auth.context_processors.auth", "django.contrib.messages.context_processors.messages",
+              "marketing.pixel.preferences"]}}]
 WSGI_APPLICATION = "config.wsgi.application"
 ASGI_APPLICATION = "config.asgi.application"
 AUTH_USER_MODEL = "accounts.User"

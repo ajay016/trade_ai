@@ -41,6 +41,10 @@ Expect 54 tests with OK, including two headless browser tests. They require the 
 $env:TRADEHUM_TEST_WORKER_RELEASE=(Resolve-Path -LiteralPath '..\trade_ai\data\product_platform\windows-release-19-cbc1002\42f7c4a213dd15157476e1c8d9ab2fa5100beb2b9b5b4efbb9b1a13eb3d6fd86.zip').Path
 ```
 
+## Website · 23 December 2026 · Meta measurement
+
+See [Marketing Analytics](marketing_analytics.md#verify-in-vs-code) for the web checks, consent flow, isolated browser suite and activation requirements. For a website-only release from /opt/tradehum run `.venv/bin/python web/manage.py collectstatic --noinput` and `systemctl restart tradehum_web` after verifying the revision and migration state.
+
 ## Historical procedure · 7ae24f6 · Superseded, do not install
 
 For this specific Windows VPS, copy the previously verified `TradeHum-Update-7ae24f6.zip` from the parent directory of `trade_ai` to the VPS desktop without unpacking it. Paste the contents of the matching `TradeHum-Update-7ae24f6.txt` into Administrator PowerShell there. These private artifacts are outside Git. The supplied ZIP has SHA-256 `9516decb63c1996a16d81d5f4e6c60fedf80dd146973efd08d8cedd9379ed2bf`. The script verifies the two expected demo directories, old task and release, stages a separate generation and waits up to 20 minutes for the account processes to exit. Leave the window open at READY FOR RESTART. Coordinate a brief supervised pause only after readiness, with no commands in flight. Use the existing owner runtime controls and verify the new digest and both original demos before marking the rollout complete. Do not use the empty-server installer, re-pair the host or clear history. A timed-out wait leaves the update staged.

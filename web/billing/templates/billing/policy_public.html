@@ -6,6 +6,10 @@
 {% if policy.slug != 'exness-partner' %}<div class="page-index"><nav class="policy-nav" aria-label="Company pages">{% for item in links %}<a href="{{ item.url }}" {% if item.slug == policy.slug %}aria-current="page"{% endif %}>{{ item.label }}</a>{% endfor %}</nav></div>{% endif %}
 <div class="policy-layout">
   <article class="policy-prose" aria-label="{{ title }}">{{ body|safe }}
+    {% if policy.slug == 'privacy' and ad_choice %}
+      <h2>Optional ad measurement</h2>
+      <p>If you allow it, the Meta Pixel helps us measure visits, verified signups and package purchases. Read about the information shared with Meta or withdraw your choice in <a href="{% url 'ad-privacy' %}">Ad privacy settings</a>.</p>
+    {% endif %}
     {% if operator %}<section class="policy-contact"><h2>Contact the operator</h2><p>{{ operator.name }} · {{ operator.country }}</p><a href="mailto:{{ operator.email }}">{{ operator.email }}</a></section>
     {% elif policy.slug != 'about' and policy.slug != 'exness-partner' %}<section class="policy-contact"><h2>Operator contact</h2><p>TradeHum’s public contact details are awaiting publication.</p></section>{% endif %}
   </article>

@@ -2,6 +2,10 @@
 
 Local simulated management and the Linux receipt replay passed for the observed examples. The native local demo is on workflow 21. A second line of emphasis on an unconditional gold entry was reproduced, fixed and tested for duplicate delivery. The Windows VPS reported the matching release and both demos resumed listening with unchanged protection. A fresh management event still needs comparison with broker evidence. No P1 dataset, model or strategy result changed. [Handoff](current_project_handoff.md) and [test steps](project_commands.md).
 
+## Website · 23 December 2026
+
+Optional Facebook conversion measurement is isolated to the website. No changes to P1 research, collection, signals, terminal workers or order handling.
+
 ## P2 · 22 December · Historical re-entry isolation
 
 Local listening and a fresh no-target decision were verified after restart. The later workflow 21 rollout on the Windows VPS is verified. Deployment evidence is separate from all strategy and broker performance research.

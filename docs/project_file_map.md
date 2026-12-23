@@ -7,6 +7,10 @@ The enrolled Windows VPS runs workflow 21. The one-time `TradeHum-Resume-cbc1002
 - One shared Signal history page uses `web/portal/activity_copy.py` and `web/portal/templates/portal/signal_history.html`. Both audiences receive clearer decision labels. Only the owner sees the additional proposal explanation. No database migration, redelivery, billing change or new job.
 - `tests/test_p2_message_replay.py` covers simulated account sessions, duplicate delivery of emphatic entry messages, malformed inputs, ownership, stop changes and broker races. `web/operations/test_fallback_service.py` tests interpreter routing. See [commands](project_commands.md) and [live acceptance](current_project_handoff.md).
 
+## Website · 23 December 2026 · Meta measurement
+
+`web/marketing/pixel.py` owns optional consent and read-only conversion eligibility. Web settings, URLs and the public, registration and billing templates load the marketing templates and assets. Payment result polling requests a new eligibility check after success. Existing signup and receipt rows remain unchanged. The owner report and all background jobs stay independent. See `marketing/test_pixel.py` and `billing/test_nowpayments.py` for coverage, including no historical backfill across the opt-in date.
+
 ## P2 · Re-entry history isolation · 22 December
 
 The deployment changes no further runtime files. The host-specific kit contains the existing `deploy/windows/Update-Worker.ps1`, `worker_boot.py`, update manifest and patched payload. See [worker procedure](project_commands.md) and [rollout evidence](current_project_handoff.md). Compare the full digest since the agent label is unchanged.

@@ -4,6 +4,10 @@
 | --- | --- | --- |
 | [P3 demo](p3_demo.md) | One local controller, one desktop, one CLI. Two guarded submission sites for paired entry and emergency exit. Separate preview and size-specific approval. First recorded preview, fresh margin and risk checks. Only 0.20 uses a $25.20 risk cap. Periodic fill checks verify both identifiers without submission. Zero product or billing callers. | Reconciled 0.05 demo pair +$0.25 net. MT5 blocked 0.20 at 1:500. Larger-size execution unverified. |
 
+## 23 December · Optional website measurement
+
+The Meta browser event consumes existing paid invoice and credited provider evidence. The separate measurement endpoint cannot settle an invoice, change access or trigger trading. Its browser replay guard is independent of the billing ledger. See [Marketing Analytics](marketing_analytics.md) for coverage and limits.
+
 ## 19 December · Customer access notifications
 
 | Rule | Enforcement | Remaining acceptance |

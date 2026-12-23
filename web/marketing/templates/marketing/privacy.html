@@ -1,0 +1,19 @@
+{% extends "portal/public_base.html" %}
+{% load static %}
+{% block title %}Ad privacy · TradeHum{% endblock %}
+{% block page_assets %}<link rel="stylesheet" href="{% static 'marketing/privacy.css' %}">{% endblock %}
+{% block content %}
+<article class="wrap th-privacy">
+  <p class="eyebrow">Privacy controls</p>
+  <h1>Ad measurement</h1>
+  <p>Choosing either option gives you the same access, trial eligibility and prices.</p>
+  {% if ad_choice %}{% include 'marketing/choice.html' with manage_ad_choice=True %}{% else %}<p>Meta measurement is off.</p>{% endif %}
+  <h2>What allowing means</h2>
+  <p>Meta uses its Pixel to help measure and improve Facebook ads. It can match your visits, verified signup and completed package purchases to an ad or Meta account. It receives browser and connection information, including your IP address, and may use advertising cookies and a Facebook click ID. For a purchase we include the amount paid and currency.</p>
+  <p>We don’t include your name, contact details, MT5 logins, trading activity or payment credentials in these events. Read <a href="https://www.facebook.com/privacy/policy/" rel="noopener noreferrer">Meta’s privacy policy</a> or review <a href="https://www.facebook.com/adpreferences/" rel="noopener noreferrer">your Meta ad preferences</a>.</p>
+  <h2>Changing your mind</h2>
+  <p>We remember this choice for 90 days in this browser. Choose Decline to stop future events. This won’t recall data already sent. Do Not Track and Global Privacy Control override a previous Allow choice. You can also clear site data in your browser.</p>
+  <p>TradeHum separately measures campaign visits and signups using first-party cookies for up to 30 days. See our <a href="{% url 'website-privacy' %}">privacy policy</a>.</p>
+  <a class="btn btn--secondary" href="{% url 'register' %}">Return to TradeHum</a>
+</article>
+{% endblock %}

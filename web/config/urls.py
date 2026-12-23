@@ -6,6 +6,7 @@ from reporting import views as reporting_views
 from reporting import outcome_views
 from operations import views as operations_views
 from accounts import identity
+from marketing import pixel
 from billing import payment_views
 from billing import crypto_views
 from billing import customer_access_views
@@ -13,6 +14,8 @@ from billing import website_policies
 from billing import operations_views as billing_operations
 
 urlpatterns = [
+    path("ad-privacy/", pixel.choices, name="ad-privacy"),
+    path("ad-measurement/", pixel.measurement, name="ad-measurement"),
     path('workspace/marketing/', include('marketing.urls')),
     path('workspace/team/', include('team.urls')),
     path('billing/customer-access/', customer_access_views.manage, name='manage-customer-access'),

@@ -1,0 +1,27 @@
+{% load static %}{% if ad_choice %}
+{% if ad_prompt or ad_measure and request.user.is_authenticated %}<link rel="stylesheet" href="{% static 'marketing/privacy.css' %}">{% endif %}
+{% if ad_prompt or manage_ad_choice %}
+<section class="th-choice" aria-label="Ad privacy">
+  {% if ad_choice == 'blocked' %}
+    <p>Your browser’s privacy signal has switched Meta measurement off.</p>
+  {% else %}
+    {% if manage_ad_choice %}
+      <p>Current choice <strong>{% if ad_choice == 'allowed' %}On{% else %}Off{% endif %}</strong></p>
+    {% else %}
+      <p>Allow Meta Pixel cookies to measure visits, verified signups and package purchases, including the amount paid? This is optional. <a href="{% url 'ad-privacy' %}" target="_blank" rel="noopener">Ad privacy</a></p>
+    {% endif %}
+    <form action="{% url 'ad-privacy' %}" method="post" {% if not manage_ad_choice %}data-ad-choice{% endif %}>
+      {% csrf_token %}
+      <button name="choice" value="decline">Decline</button>
+      <button name="choice" value="allow">Allow</button>
+    </form>
+    <span role="status"></span>
+  {% endif %}
+</section>
+{% elif ad_measure and request.user.is_authenticated %}
+  <p class="th-choice-link"><a href="{% url 'ad-privacy' %}">Ad privacy settings</a></p>
+{% endif %}
+{% if ad_measure or ad_prompt %}
+  <script defer src="{% static 'marketing/choice.js' %}" data-frame="{% url 'ad-measurement' %}" data-enabled="{{ ad_measure|yesno:'yes,no' }}" data-public="{{ request.user.is_authenticated|yesno:'no,yes' }}"></script>
+{% endif %}
+{% endif %}

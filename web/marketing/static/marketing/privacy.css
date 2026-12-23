@@ -1,0 +1,33 @@
+.th-choice {
+  margin: 14px auto;
+  padding: 12px 14px;
+  max-width: 680px;
+  border-radius: 12px;
+  background: #f1f2e7;
+  color: #283330;
+  border: 1px solid #d9ddcb;
+  font: 400 14px/1.5 system-ui, sans-serif;
+  text-align: left;
+}
+.th-choice p { margin: 0; color: inherit; font: inherit; }
+.th-choice a, .th-privacy p a { color: #8a330b; text-decoration: underline; text-underline-offset: 3px; }
+.th-choice form { display: flex; gap: 8px; margin: 10px 0 0; }
+.th-choice button {
+  flex: 1;
+  min-height: 40px;
+  background: #fffef8;
+  border: 1px solid #b6bcab;
+  color: #172724;
+  border-radius: 9px;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+.th-choice button:is(:hover, :focus-visible) { background: #21312e; color: white; }
+.th-choice-link { text-align: center; font-size: 13px; margin: 12px; }
+.th-choice-link a { color: inherit; text-decoration: underline; }
+.th-privacy { max-width: 680px; margin: 56px auto; line-height: 1.6; }
+.th-privacy h1 { font-size: clamp(2rem, 5vw, 3rem); }
+.th-privacy h2 { font-size: 1.3rem; margin: 28px 0 10px; }
+.th-privacy p { margin-bottom: 12px; }
+@media print { .th-choice-link, .th-choice { display: none; } }

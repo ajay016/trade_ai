@@ -1,0 +1,10 @@
+{% load static %}<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<title>Ad measurement</title>
+</head><body>
+{{ events|json_script:"events" }}
+<script src="{% static 'marketing/pixel.js' %}" data-pixel="{{ dataset }}"></script>
+</body></html>

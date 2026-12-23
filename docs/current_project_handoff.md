@@ -14,6 +14,10 @@
 
 **Next live check.** Compare the next naturally arriving management instruction with each account decision and the corresponding broker record. No new management signal arrived during verification.
 
+## Website · 23 December 2026 · Facebook Sales
+
+The TradeHum Website dataset is connected to the unpublished Sales draft for Facebook Feed, Reels and Stories. See [the measurement guide](marketing_analytics.md) for consent, testing and deployment. Keep live Purchase attribution pending until Meta reports a genuine eligible paid conversion. Ad publication is a separate owner decision.
+
 ## P2 · 22 December 2026 · Trade updates and the Windows handoff
 
 **Local PC.** The 09:45 UTC close arrived. A deleted older re-entry source interrupted the worker's history scan before it could act. Later, local AI proposed actions on messages 24441 and 24444, but the independent validator required a complete matching instruction. The worker now handles the observed close, partial-profit and stop wording directly, preserves the intended reply group and verifies closed siblings against broker history before continuing a detail update. A wording match does not establish a fill. Missing volume, an unavailable parent, invalid target geometry and insufficient margin can all prevent an action.
