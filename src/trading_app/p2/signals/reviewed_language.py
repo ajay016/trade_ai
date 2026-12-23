@@ -37,6 +37,14 @@ def management_wording(lines):
     number = r'[0-9]+(?:[.][0-9]+)?'
     lines = [re.sub(r'^MOVE ALL GOLD ATOPLOSSES TO (' + number + r')$',
                     r'MOVE ALL GOLD STOPLOSSES TO \1', line) for line in lines]
+    if (len(lines) == 3 and lines[1:] == ["WE HIT SL IN THE MORNING BECAUSE WE DIDN'T DO THIS",
+                                         "LET'S NOT MAKE THE SAME MISTAKE AGAIN"]
+            and re.fullmatch(r'MOVE GOLD STOPLOSS TO ' + number + ' FOR SPREAD WICKS AND RIDE IT OUT', lines[0])):
+        return [lines[0].removesuffix(' AND RIDE IT OUT')]
+    if (len(lines) == 3 and lines[2] == 'WE RUN FOR JACKPOT'
+            and re.fullmatch(r'MOVE ALL GOLD STOPLOSSES TO ' + number, lines[0])
+            and re.fullmatch(r'& OPEN EXTRA GOLD (BUYS|SELLS) HERE', lines[1])):
+        return [lines[0].replace('STOPLOSSES', 'SL'), lines[1]]
     if lines[1:] == ['WE GONNA OPEN EXTRA GOLD BUYS SOON, BE READY', 'WE GOING FOR THE JACKPOT']:
         if re.fullmatch(r'MOVE ALL GOLD STOPLOSSES TO ' + number, lines[0]):
             return lines[:1]
@@ -63,6 +71,9 @@ def management_wording(lines):
 
 
 def lines_for_workflow(lines):
+    if (len(lines) == 3 and lines[0] == 'CLOSE TP 1 HERE' and re.fullmatch(r'\+ ?[0-9]+ PIPS PROFIT', lines[1])
+            and re.fullmatch('MOVE SL BACK TO ENTRY AND RIDE IT OUT RISK[ -]FREE', lines[2])):
+        return ['CLOSE TP1 HERE', 'MOVE SL TO ENTRY']
     exit_parts = entry_exit_parts(lines)
     if exit_parts and re.fullmatch(r'CLOSE (?:ALL )?GOLD (?:BUYS|SELLS)(?: ALSO)?', exit_parts[0]):
         # Reuse the same side, reply resolution and execution rules as the
@@ -102,8 +113,8 @@ def lines_for_workflow(lines):
             return [first]
         if re.fullmatch(r'MOVE ALL (?:GOLD )?SL TO [0-9]+(?:[.][0-9]+)?', first) and second == 'BIG DROP ONCOMING':
             return [first]
-        if (re.fullmatch(r'RUNNING [+-] ?[0-9]+ PIPS? PROFIT', first)
-                and second == 'MOVE SL BACK TO ENTRY AND RIDE IT OUT RISK FREE'):
+        if (re.fullmatch(r'RUNNING [+-] ?[0-9]+ PIPS? (?:IN )?PROFIT', first)
+                and re.fullmatch('MOVE SL BACK TO ENTRY AND RIDE IT OUT RISK[ -]FREE', second)):
             return ['MOVE SL TO ENTRY']
         if (first == 'NOW MAKE SURE TO HAVE YOUR STOPLOSSES AT ENTRY.. MARKET IS GONNA SHAKE IN 15 MINUTES'
                 and second == 'HIGH IMPACT NEWS INCOMING'):
@@ -185,7 +196,7 @@ def extra_clause(line,lines,number):
         # The raw evidence retains all claimed targets. Only two allocations
         # exist in this system. Claims never authorize closing either one.
         return [dict(action='CLAIM', allocation=a, condition='TP_HIT') for a in ('1','2')]
-    if re.fullmatch(r'\+ ?'+number+r' PIPS PROFIT SECURED(?: *🔥)+', line) and any(
+    if re.fullmatch(r'\+ ?'+number+r" PIPS PROFIT SECURED(?: ON DOUBLE LOTSIZE(?: THAT'S \+ ?[0-9]+ PIPS)?)?!?(?: *🔥)*", line) and any(
             x in ('TP 1 & 2 ARE BOTH HIT', 'TP 1 & 2 & 3 ARE ALL HIT') for x in lines):
         return []
     if line in ('DOUBLE LOTS','USE DOUBLE LOTSIZE'):
@@ -205,9 +216,13 @@ def extra_clause(line,lines,number):
                 "LET'S GO AND HIT THE JACKPOT") and any(re.match(r'(?:I AM )?(?:MOVE|MOVING|KEEP) .*\b(?:SL|STOPLOSS)',x) for x in lines):
         return []
     if line=='NO NEED TO TISK' and 'MOVE SL TO ENTRY' in lines:return []
-    stop=re.fullmatch(r'(?:I AM )?(?:MOVE|MOVING|KEEP) (?:(?:ALL(?: YOUR| MY)?|YOUR|MY) )?(?:GOLD )?(?:SL|STOPLOSS(?:ES)?) (?:LAST TIME )?(?:TO|AT) ('+number+r')(?:(?: ONE LAST TIME)| TO BE SAFE FROM (?:ANY KIND OF LIQUIDITY |ANY SPREAD )?WICKS)?',line)
+    stop=re.fullmatch(
+        r'(?:I AM )?(?:MOVE|MOVING|KEEP) (?:(?:ALL(?: YOUR| MY)?|YOUR|MY) )?(?:GOLD )?'
+        r'(?:SL|STOP[ -]?LOSS(?:ES)?) (?:LAST TIME )?(?:TO|AT) ('+number+r')'
+        r'(?: ONE LAST TIME| TO BE SAFE FROM (?:ANY KIND OF LIQUIDITY |ANY SPREAD )?WICKS'
+        r'|,? FOR (?:THE |ANY )?(?:LIQUIDITY |SPREAD |CANDLE )?WICKS?)?',line)
     if stop:
-        return [dict(action='AMEND_SL',price=stop[1],scope='BASKET' if re.search(r'\bALL\b',line) or 'STOPLOSSES' in line else 'CONTEXT')]
+        return [dict(action='AMEND_SL',price=stop[1],scope='BASKET' if re.search(r'\bALL\b|STOP[ -]?LOSSES',line) else 'CONTEXT')]
     target=re.fullmatch(r'MOVE TP ?([123]) TO ('+number+r') INSTEAD OF ('+number+r')',line)
     if target:return [dict(action='AMEND_TP',allocation=target[1],price=target[2])]
     if line == 'MOVE ALL SL TO ENTRY':

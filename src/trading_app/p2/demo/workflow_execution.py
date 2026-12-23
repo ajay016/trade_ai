@@ -128,7 +128,7 @@ def qualify_deleted(w,record,snapshot,row):
 
 
 
-def process(controller,row,*,stop_parent=None,reviewed_intent=None,workflow_context=None):
+def process(controller,row,*,stop_parent=None,reviewed_intent=None,workflow_context=None,stop_edit=False):
     broker=controller.broker;event=observation_from_row(row)
     event_key=management_event_id(event)
     state=read(broker)
@@ -189,7 +189,11 @@ def process(controller,row,*,stop_parent=None,reviewed_intent=None,workflow_cont
             corrected=deepcopy(prior[0]['operation']);corrected['price']=link['operation']['price']
             link['operation']=corrected
     binding_path=broker.path.with_name(broker.path.stem+'.workflow-'+fingerprint([w.provider,w.chat_id])[:16]+'.json')
-    plan=freeze(binding_path,w,record,snapshot,controller.settings,controller.clock())
+    if stop_edit:
+        from .stop_revisions import correction_plan
+        plan=correction_plan(controller,row,w,record,snapshot,state,event_key,VERSION)
+    else:
+        plan=freeze(binding_path,w,record,snapshot,controller.settings,controller.clock())
     if reviewed_intent is not None:
         cutoff = controller.reviewed_fallback[1]
         plan['deadline'] = min(timestamp(plan['deadline']), cutoff).isoformat()
@@ -261,6 +265,8 @@ def execute_plan(controller,event_key,*,only_waiting=False):
                     else:
                         operation=dict(action=op['action'],allocation=target['allocation'],
                                        expected_position={k:target[k] for k in ('position_id','ticket','volume','entry')})
+                        if plan.get('corrects_event'):
+                            operation['prior_protection'] = target['prior_protection']
                         if op.get('entry_stop_policy'):
                             operation['entry_stop_policy']=op['entry_stop_policy']
                         if op.get('price') is not None:operation['price']=op['price']
@@ -305,7 +311,9 @@ def poll_conditions(controller):
         row=controller.journal.rows.get(saved['revision'])
         reason=None
         if saved.get('session_started_at')!=controller.started_at.isoformat():reason='CONDITIONAL_EXIT_RESTART_REVIEW_REQUIRED'
-        elif row is None or conflicting_management_revision(controller.journal,row):reason='CONDITIONAL_EXIT_SOURCE_CHANGED'
+        elif row is None or conflicting_management_revision(
+                controller.journal,row,verified_stop_history=saved['plan'].get('verified_stop_history',())):
+            reason='CONDITIONAL_EXIT_SOURCE_CHANGED'
         else:
             w,_=context(controller,row)
             targets={t['idea_id'] for item in saved['plan']['operations'] for t in item['targets']}

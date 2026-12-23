@@ -2,6 +2,7 @@
 from copy import deepcopy
 from datetime import timedelta
 import json
+import re
 
 from trading_app.p2.demo.engine import confirmed
 from trading_app.p2.demo.delivery import live_snapshot
@@ -168,7 +169,7 @@ def capture(controller, workflow, *, signal_key=None):
                 allocations=allocations,closed_ideas=sorted(closed_ideas))
 
 
-def bind(workflow, record, snapshot, settings, now):
+def bind(workflow, record, snapshot, settings, now, *, stop_correction=None):
     """Freeze candidates for preflight, not permission to execute them."""
     if snapshot['provider']!=workflow.provider or snapshot['chat_id']!=workflow.chat_id:
         raise ValueError('P2_BINDING_CHANNEL_MISMATCH')
@@ -193,14 +194,17 @@ def bind(workflow, record, snapshot, settings, now):
     node=workflow.state['nodes'].get(str(record['message_id']),{})
     blocked=None
     if not live_snapshot(dict(record, published_at=record['source_at'], observed_at=record['received_at'])):blocked='NOT_FRESH_LIVE_MESSAGE'
-    elif node.get('invalidated'):blocked='SOURCE_REVISION_CHANGED'
+    elif node.get('invalidated') and stop_correction is None:blocked='SOURCE_REVISION_CHANGED'
     elif not timestamp(record['source_at'])<=timestamp(record['received_at'])<=now<deadline:blocked='MESSAGE_EXPIRED_OR_FUTURE'
     result=dict(version=VERSION,event_id=record['event_id'],message_id=record['message_id'],
                 account_key=snapshot['account_key'],settings_digest=settings.digest,
                 snapshot_at=snapshot['captured_at'],bound_at=now.isoformat(),deadline=deadline.isoformat(),
                 execution_eligible=False,status=blocked or 'REVIEWED',operations=[])
     if blocked:return result
-    for index,link in enumerate(record['links']):
+    # A verified price correction supplies a single link to the frozen group.
+    # Do not revalidate the invalidated source node for any later messages.
+    links = record['links'] if stop_correction is None else [stop_correction]
+    for index,link in enumerate(links):
         op=deepcopy(link['operation']); targets=[]; reason=link['reason']
         from trading_app.p2.demo.exit_conditions import bounds
         try:exit_band=bounds(op)
@@ -216,11 +220,13 @@ def bind(workflow, record, snapshot, settings, now):
         replied_extra = (op['action'] == 'MOVE_SL_TO_ENTRY' and op['scope'] == 'CONTEXT'
                          and op.get('condition') == 'REPLIED_EXTRA_ONLY'
                          and node.get('reply') is not None)
+        pip_limit = op['action'] == 'AMEND_SL' and re.fullmatch(
+            r'MAX_GOLD_PIPS:([1-9][0-9]{0,3}(?:-[1-9][0-9]{0,3})?)', op.get('condition') or '')
         if op['action'] not in ('CLOSE','AMEND_SL','AMEND_TP','MOVE_SL_TO_ENTRY','HOLD'):
             reason='CONTEXT_OR_DEPENDENCY_ONLY'
         elif op.get('condition') == 'PARTIAL_VOLUME_UNSPECIFIED':
             reason='PARTIAL_VOLUME_UNSPECIFIED'
-        elif op.get('condition') not in (None,'CONFIRMED_TP1_CLOSE','BROKER_TP_HIT','ENTRY_REFERENCE','ENTRY_REFERENCE_AT_OR_BETTER','ENTRY_AT_OR_BETTER') and exit_band is None and not (extra_only or replied_extra):
+        elif op.get('condition') not in (None,'CONFIRMED_TP1_CLOSE','BROKER_TP_HIT','ENTRY_REFERENCE','ENTRY_REFERENCE_AT_OR_BETTER','ENTRY_AT_OR_BETTER') and exit_band is None and not (extra_only or replied_extra or pip_limit):
             # Recognizing a conditional exit is not permission to drop its
             # trigger/tolerance. No new price or risk policy is inferred here.
             reason='PRICE_OR_ALLOCATION_CONDITION_REQUIRES_POLICY'
@@ -241,6 +247,13 @@ def bind(workflow, record, snapshot, settings, now):
             else:
                 targets=[deepcopy(r) for r in candidates if r['state']=='OPEN']
                 reason='BOUND_FOR_PREFLIGHT' if targets else 'NO_OWNED_OPEN_ALLOCATION'
+                if pip_limit:
+                    # Ten channel pips per gold price unit. The explicit stop
+                    # must satisfy both ends of a quoted range on every fill.
+                    limit = min(map(int, pip_limit[1].split('-')))
+                    if any((number(t['entry']) - number(op['price'])) *
+                           (10 if t['side'] == 'BUY' else -10) > limit for t in targets):
+                        reason, targets = 'PROVIDER_STOP_DISTANCE_EXCEEDED', []
         # Acceptance still uses the short processing deadline above. Only an
         # accepted price-triggered close may wait until publication + signal age;
         # immediate amendments in the same message retain the short deadline.

@@ -47,6 +47,9 @@ INSTRUCTIONS = (
     "the worker resolves the group and can reject an ambiguous target. Use side unspecified when the current "
     "instruction omits the side, even if reply_context names the parent side. A stop moved to entry "
     "uses move_sl_to_entry with null price and null condition unless there is an explicit condition. "
+    "In 'Move SL to <price> for wicks', 'for wicks' is a rationale. Use null condition. "
+    "Use move_sl with the quoted price. Never infer a stop price from a profit report. "
+    "If a message also requests another entry, do not return only the management part. Use unclear. "
     "Preserve explicit price or entry conditions. For a single instruction, copy the "
     "entire trimmed message into evidence verbatim. Return no actions for unclear or no_instruction."
 )

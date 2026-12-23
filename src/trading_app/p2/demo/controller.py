@@ -438,6 +438,12 @@ class DemoController(ShadowRecorder):
             if routing and not independent_extra:
                 continue
             blocker = delivery_blocker(self.journal, row, self.started_at)
+            stop_edit = False
+            if blocker == 'EDIT_HAS_PRIOR_SNAPSHOT' and getattr(self.broker,'management_enabled',False):
+                from .stop_revisions import stop_operation
+                stop_edit = stop_operation(row) is not None
+                if stop_edit:
+                    blocker = None
             if blocker:
                 if row['observation']['capture_mode'] == 'LIVE_CAPTURE':
                     self.record_decision(row, blocker)
@@ -470,12 +476,13 @@ class DemoController(ShadowRecorder):
                     continue
                 try:
                     if (timestamp(row['observation']['observed_at'])<self.started_at or
-                            conflicting_management_revision(self.journal,row)):
+                            (not stop_edit and conflicting_management_revision(self.journal,row))):
                         raise ValueError('P2_MANAGEMENT_PRE_SESSION_OR_REVISED')
                     self.guard(require_entry_proof=False);self.reconcile();self.arm(require_entry_proof=False)
                     from trading_app.p2.demo.management_execution import protect_runner
                     from trading_app.p2.demo.workflow_execution import process
-                    outcome=process(self,row,reviewed_intent=management if management.reason=="FALLBACK_VERIFIED" else None)
+                    outcome=process(self,row,stop_edit=stop_edit,
+                                    reviewed_intent=management if management.reason=="FALLBACK_VERIFIED" else None)
                     protect_runner(self)
                     self.record_decision(row,outcome)
                     if parsed.get('reason')=='EXPLICIT_CLOSE_THEN_ENTRY':

@@ -196,6 +196,12 @@ def _prepare(broker,request,operation,key,deadline,*,record_rejections=False):
         from trading_app.p2.demo.exit_conditions import check_entry_quote
         snapshot,_=check_entry_quote(broker,request,frozen['entry'],band)
     m=broker.source.module;raw=m.symbol_info(request['symbol'])
+    if 'prior_protection' in operation:
+        step = getattr(raw,'trade_tick_size',0) or getattr(raw,'point',0)
+        if (operation['action'] != 'AMEND_SL' or number(p.volume) != number(frozen['volume'])
+                or any(broker_price(getattr(p,k),step) != number(operation['prior_protection'][k])
+                       for k in ('sl','tp'))):
+            raise ValueError('P2_STOP_EDIT_TARGET_CHANGED')
     point=number(snapshot['point'],positive=True)
     quote=number(snapshot['bid' if request['side']=='BUY' else 'ask'])
     direction=Decimal(1) if request['side']=='BUY' else Decimal(-1)

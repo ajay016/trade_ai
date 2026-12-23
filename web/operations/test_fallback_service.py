@@ -184,6 +184,18 @@ class FallbackServiceTests(OpenSessionFixtures, TestCase):
         self.assertEqual(self.take()["fallback_proposal"], self.api.return_value)
 
     @override_settings(SIGNAL_FALLBACK_MODE="execute", SIGNAL_FALLBACK_ACCOUNTS={"*"})
+    def test_stop_and_changed_price_edit_do_not_wait_for_the_model(self):
+        original = 'Move SL to 3595 for wicks.'
+        self.publish(1, text=original, published_at=self.start.isoformat())
+        self.assertEqual(self.take()['payload']['text'], original)
+        self.assertEqual(self.observe(), 'local_parser')
+        for text, expected in ((original, 'duplicate'), ('Move SL to 3596 for wicks.', 'local_parser')):
+            self.publish(1, kind='edit', text=text, published_at=self.start.isoformat(),
+                         edited_at=timezone.now().isoformat())
+            self.assertEqual(self.observe(), expected)
+        self.api.assert_not_called()
+
+    @override_settings(SIGNAL_FALLBACK_MODE="execute", SIGNAL_FALLBACK_ACCOUNTS={"*"})
     def test_gold_exit_with_rationale_routes_immediately_without_model(self):
         text = ("Close gold sells now around entry.\n\nLet’s wait patiently for gold to move. "
                 "I don’t like how it’s moving now.\n\nDon’t wanna take a big risk here.")

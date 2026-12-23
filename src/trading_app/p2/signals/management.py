@@ -13,11 +13,14 @@ from trading_app.p2.signals.parser import DECORATIONS, NUMBER, PROFILES
 VERSION = 'management-review-1.1'
 
 
-def conflicting_management_revision(journal, row):
+def conflicting_management_revision(journal, row, *, verified_stop_history=()):
     """Ignore edit metadata only; changed content or trade linkage still blocks."""
     fields = ('published_at', 'text', 'caption', 'reply_to_message_id',
               'reply_to_chat_id', 'media_kind', 'grouped_id')
     original = row['observation']
+    if any(rev not in journal.rows or journal.rows[rev]['key'] != row['key']
+           for rev in verified_stop_history):
+        return True
     # Telegram can deliver NEW and EDIT together with byte-identical content.
     # Delivery eligibility is checked separately; never merge altered wording,
     # changed reply targets, or removal tombstones.
@@ -25,7 +28,8 @@ def conflicting_management_revision(journal, row):
                r['observation']['kind'] not in ('NEW', 'EDIT') or
                any(r['observation'].get(k) != original.get(k) for k in fields)
                for r in journal.rows.values()
-               if r['key'] == row['key'] and r['revision'] != row['revision'])
+               if r['key'] == row['key'] and r['revision'] != row['revision']
+               and r['revision'] not in verified_stop_history)
 
 
 def management_event_id(event):

@@ -94,6 +94,11 @@ def reviewed_action(text):
         return _close_side(side_close[1])
     if re.fullmatch(r"(?:flatten|exit|square) (?:this|the) (?:trade|position|group)(?: here| now)?", clause):
         return Operation("CLOSE")
+    wick_stop = re.fullmatch(r"move (?:your )?(?:gold )?(?:stop[- ]?loss|sl) to "
+                             r"([0-9]{1,8}(?:\.[0-9]{1,4})?),? for (?:the |any )?"
+                             r"(?:liquidity |spread |candle )?wicks?", clause)
+    if wick_stop and float(wick_stop[1]) > 0:
+        return Operation("AMEND_SL", price=wick_stop[1])
     stop = re.fullmatch(r"(?:slide|shift|tighten|bring|adjust) (?:the |our |your )?"
                         r"(?:stop|stop[- ]?loss|sl) (?:back )?to "
                         r"(entry|breakeven|[0-9]{1,8}(?:\.[0-9]{1,4})?)", clause)

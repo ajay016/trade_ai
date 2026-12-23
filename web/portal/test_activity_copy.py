@@ -5,6 +5,12 @@ from portal.activity_copy import activity_label, activity_guidance
 
 
 class ActivityCopyTests(SimpleTestCase):
+    def test_stop_revision_history_distinguishes_repeat_and_changed_protection(self):
+        self.assertIn('unchanged', activity_label('P2_STOP_EDIT_DUPLICATE'))
+        self.assertIn('protection changed', activity_label('GROUP_81_TP2_AMEND_SL_P2_STOP_EDIT_TARGET_CHANGED'))
+        self.assertIn('expired', activity_label('P2_STOP_EDIT_EXPIRED'))
+        self.assertIn('pip limit', activity_label('PROVIDER_STOP_DISTANCE_EXCEEDED'))
+
     def test_position_receipt_identifies_group_leg_and_broker_result(self):
         self.assertEqual(activity_label('GROUP_22662_TP3_MOVE_SL_TO_ENTRY_CONFIRMED'),
                          'Signal 22662 · TP3 · Move stop to entry · Broker action confirmed')

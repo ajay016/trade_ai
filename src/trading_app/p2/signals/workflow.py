@@ -12,7 +12,7 @@ from trading_app.p2.signals.parser import NUMBER, PROFILES, parse_observation
 from trading_app.p2.signals.workflow_phrases import reviewed_clause
 
 VERSION = 'channel-workflow-1'
-GRAMMAR_VERSION = 'channel-workflow-22'  # Separate from durable ledger schema version.
+GRAMMAR_VERSION = 'channel-workflow-23'  # Separate from durable ledger schema version.
 
 
 def digest(value):
@@ -90,6 +90,19 @@ def _parse_intent(event, provider, parsed):
     # Match the entire stop-and-add message. A connector inside a TP claim,
     # negation or conditional sentence cannot become an independent order.
     joined = '\n'.join(lines)
+    # Preserve the provider's risk qualification. Do not turn a pip figure
+    # into an execution price or silently remove it as commentary.
+    limited_stop = re.fullmatch(
+        r"MOVE SL TO (" + NUMBER + r")\nIF WE HIT SL, IT'S JUST A SMALL LOSS AND WE CONTINUE TOMORROW"
+        r"\nDON'T WANNA RISK MORE THAN ([1-9][0-9]{0,3}(?:-[1-9][0-9]{0,3})?) PIPS ON THIS TRADE", joined)
+    if not limited_stop:
+        limited_stop = re.fullmatch(
+            r"BUT WE DON'T NEED TO TAKE RISKS\nMOVE GOLD SL TO (" + NUMBER + r")"
+            r"\nLET'S RISK MAX ([1-9][0-9]{0,3}) PIPS HERE, IN CASE IT WANTS TO GO UP ALREADY", joined)
+    if limited_stop:
+        return Intent('INTERPRETED', (Operation('AMEND_SL', price=limited_stop[1],
+                      condition='MAX_GOLD_PIPS:' + limited_stop[2],
+                      evidence_line=joined.count('\n', 0, limited_stop.start(1))),), evidence=evidence)
     explicit_extra = re.fullmatch(r'(?:OPENING ONE EXTRA|OPEN ONE MORE) GOLD (BUY|SELL) HERE AT (' + NUMBER + ')', joined)
     if explicit_extra:
         return Intent('INTERPRETED', (Operation('ADD', scope='NONE', side=explicit_extra[1],
@@ -202,6 +215,10 @@ def _parse_intent(event, provider, parsed):
     if stop_add and Decimal(stop_add[1]) > 0:
         add_lines = lines_for_workflow([stop_add[2]])
         addition = reviewed_clause(add_lines[0], add_lines) if len(add_lines) == 1 else None
+        priced = re.fullmatch(r'OPEN EXTRA GOLD (BUYS?|SELLS?) HERE AT (' + NUMBER + ')', stop_add[2])
+        if priced:
+            addition = [dict(action='ADD', scope='NONE', side='BUY' if priced[1].startswith('BUY') else 'SELL',
+                             price=priced[2], condition='UNSPECIFIED_SIZE_AND_COUNT')]
         if addition and len(addition) == 1 and addition[0]['action'] == 'ADD' and addition[0].get('side'):
             return Intent('INTERPRETED', (
                 Operation('AMEND_SL', side=addition[0]['side'], price=stop_add[1]),
