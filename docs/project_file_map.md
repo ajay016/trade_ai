@@ -1,3 +1,10 @@
+## P2 · 24 December 2026 · Customer sign-in and slot availability
+
+- Web identity policy lives in `web/accounts/mfa.py`. The HTML and API boundaries in `web_login.py` and `views.py` share it. `backends.py` reuses password proof and annotates session users. The Profile security view uses password confirmation and the existing short-lived authenticator challenge. `email_login.py` rejects email substitution during pairing. Confirming the first code invalidates previous password-only access.
+- `accounts/identity.py` requests mail through `identity_delivery.py`. Migration `0007_identity_delivery` adds a worker heartbeat and expiring delivery intents without rewriting users. Celery beat and `billing/tasks.py` poll on communications. A lock skips active deliveries. Claim recovery can retry after a process crash, so SMTP acceptance just before a crash can cause a duplicate. A stale worker falls back to synchronous delivery for new requests. `accounts/verification.py` separates queued and accepted mail in Customers. Only the original signup browser can read delivery failure feedback.
+- Auth, recovery, security and team invitation templates use shared `portal/submit_feedback.js` and CSS. `portal/views.py` retains the original verification proof and intended redirects. Sign-up alerts in `operations/capacity.py` use fresh host time. The 90-second threshold, slot counts, paid access, trial approval, trading and notification recipients are unchanged.
+- Regression coverage includes `accounts/test_signin_policy.py`, `test_customer_email_flow.py`, portal authentication, customer verification and recovery browser suites, plus `operations/test_capacity_reservations.py`. [Reproduction commands](project_commands.md).
+
 ## P2 · 23 December · Conditional gold close
 
 Linux and the enrolled VPS now run `9a2d571` and its matching workflow 22 worker. The existing `web/operations/runtime_controls.py` stop and start operations handled the two demos. The release report, account activity and broker snapshots verified the switch. [Deployment evidence and separate stop-message finding](current_project_handoff.md).

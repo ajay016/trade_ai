@@ -29,7 +29,7 @@ def signature(user, challenge, code):
 def challenge_user(request):
     user = pending_user(request)
     pending = request.session.get(PENDING, {})
-    if not available(user) or pending.get('owner_only') or not pending.get('challenge_id'):
+    if not available(user) or pending.get('owner_only') or pending.get('profile_setup') or not pending.get('challenge_id'):
         raise ValidationError('Email codes are unavailable for this sign-in. Use your authenticator or sign in again.')
     return user, pending
 

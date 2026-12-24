@@ -1,3 +1,7 @@
+## P2 · 24 December · Customer sign-in
+
+Web-only rollout for optional customer authenticator setup, responsive forms, queued identity mail and locked Windows capacity checks. [Test evidence](current_project_handoff.md). P1 research, P3, broker workers and trading rules are unchanged.
+
 ## P2 · 23 December · Entry-relative gold exits
 
 **Local PC.** Workflow 22 recognizes the two missed sell instructions, preserving the owner-selected fill-or-better condition. Saved messages were compared in memory and broker actions were simulated. No P1 research, P3 or trading policy changes.

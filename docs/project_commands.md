@@ -1,3 +1,21 @@
+## Customer sign-in and Windows capacity checks · 24 December 2026
+
+On a checkout containing this update, open the repository in VS Code, select the web virtual environment, then open PowerShell at the repository root. Use a local development database and a separate test database. Keep existing web/.env private. No new environment values are required.
+
+~~~powershell
+Set-Location web
+$env:DJANGO_SETTINGS_MODULE = 'config.test_settings'
+$env:PYTHONPATH = (Resolve-Path ..\src).Path
+$env:WEB_TEST_DB_NAME = 'test_signin_' + [guid]::NewGuid().ToString('N')
+.\.venv\Scripts\python.exe manage.py check
+.\.venv\Scripts\python.exe manage.py test accounts team marketing portal.test_workspace portal.test_customer_verification_browser portal.test_mfa_recovery_browser portal.test_auth_design portal.test_browser.TemplateBrowserTests.test_identity_signup_verify_and_password_recovery portal.test_browser.TemplateBrowserTests.test_expired_session_and_owner_mfa
+.\.venv\Scripts\python.exe manage.py test operations.test_capacity_reservations billing.test_trial_requests billing.test_background billing.test_package_discounts billing.test_payments
+~~~
+
+The first command checks Django configuration. The first test group covers authentication, email delivery, permissions, attribution and browser flows. The second exercises reservations, trials, jobs and billing. Expect OK from each group. The temporary path exposes the project Python modules. The generated name reserves a distinct disposable PostgreSQL database. These tests need local PostgreSQL and Playwright Chromium. Test email stays in memory.
+
+For an installed development copy, close the test terminal and use normal development settings. Apply the accounts migration before restarting web, communications, beat and capacity. Collect static assets for a static-server installation. Registration should open Check your inbox promptly. Confirming a new account opens Packages unless there is a saved destination. In Profile → Security, 2FA and backup codes, try cancelling, then pair an app and save backup codes. When the communications worker is unavailable, email delivery can take longer because the web request sends the message directly.
+
 ## P2 · 23 December 2026 · Test the conditional gold close
 
 **Local PC.** Open `trade_ai` in VS Code, select `venv\Scripts\python.exe`, then use a PowerShell terminal. The temporary Python path loads the project and its simulated trading fixtures. This check covers the exact text, a price above entry, a qualifying price, expiry, duplicate delivery, a second SELL group and both simulated account modes.

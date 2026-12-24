@@ -11,7 +11,7 @@
     {% if error %}<p class="error" id="challenge-error" role="alert">{{ error }}</p>{% endif %}
     <p class="auth-help" id="backup-help">Recovery signs you out of existing panel sessions. If you’ve lost your backup codes, contact the administrator.</p>
   </div>
-  <button type="submit" class="btn btn--primary btn--lg auth-submit">Recover authenticator <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+  <button type="submit" data-busy="Checking backup code…" class="btn btn--primary btn--lg auth-submit">Recover authenticator <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
 </form>
 {% endblock %}
 {% block challenge_links %}<a href="/login/verify/"><svg class="icon" aria-hidden="true"><use href="#i-chev"/></svg>Back to authenticator</a>{% endblock %}

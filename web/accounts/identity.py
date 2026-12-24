@@ -20,6 +20,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 from .models import User, Country, AuthenticationAudit
 from .admin_throttle import reserve_attempt
+from .identity_delivery import queue_if_ready
 
 
 class VerificationToken(PasswordResetTokenGenerator):
@@ -131,11 +132,12 @@ def register(request, *, web_signup=False):
             record_signup(request, user)
             from operations.capacity import check_signup
             check_signup(user)
+            queued = queue_if_ready(user, "verify")
         if web_signup:
             # A verified mailbox alone must never endorse a password chosen by somebody else.
             request.session.cycle_key()
             request.session['signup_proof'] = [str(user.public_id), user.get_session_auth_hash()]
-        sent = send_identity(user,"verify")
+        sent = queued or send_identity(user, "verify")
         if web_signup and not sent:
             request.session['signup_mail_failed'] = True
     except IntegrityError:
@@ -163,7 +165,7 @@ def request_link(request, purpose):
         user=User.objects.filter(email__iexact=email).first()
         if user and (user.is_active or user.signup_pending) and user.has_usable_password():
             if purpose=="reset" or not user.email_verified_at:
-                sent = send_identity(user,purpose)
+                sent = queue_if_ready(user, purpose) or send_identity(user, purpose)
                 if (not sent and purpose == 'verify' and
                         request.session.get('signup_proof') == [str(user.public_id), user.get_session_auth_hash()]):
                     request.session['signup_mail_failed'] = True

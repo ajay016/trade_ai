@@ -1,8 +1,8 @@
 {% extends "portal/base.html" %}{% load static %}
-{% block page_styles %}<link rel="stylesheet" href="{% static 'team/team.css' %}">{% endblock %}
+{% block page_styles %}{% include "portal/submit_assets.html" %}<link rel="stylesheet" href="{% static 'team/team.css' %}">{% endblock %}
 {% block content %}<div class="tm"><section class="tm-narrow tm-card">
 <span class="tm-kicker">Team invitation</span><h1>{{ title }}</h1>
 {% if accepted %}<p>Sign in with your invited email and new password. Set up your authenticator app when prompted.</p><a class="tm-btn primary" href="/login/">Sign in</a>
 {% else %}<p>Enter the code from your invitation and choose a password. You’ll set up two-factor authentication at sign-in.</p>
-<form method="post" class="tm-form">{% csrf_token %}{{ form.as_div }}<button type="submit" class="tm-btn primary">Accept invitation</button></form>{% endif %}
+<form data-submit-feedback method="post" class="tm-form">{% csrf_token %}{{ form.as_div }}<button type="submit" data-busy="Accepting invitation…" class="tm-btn primary">Accept invitation</button></form>{% endif %}
 </section></div>{% endblock %}

@@ -4,7 +4,7 @@ from django.core.exceptions import PermissionDenied, ValidationError, Improperly
 from django.db import transaction
 from django.db.models import OuterRef, Subquery, Q
 from django.utils import timezone
-from .models import User, AuthenticationAudit
+from .models import User, AuthenticationAudit, IdentityDelivery
 from .identity import send_identity
 
 
@@ -13,15 +13,23 @@ def with_verification(query):
     sent = events.filter(action='identity_email_sent', reason='verify')
     failed = events.filter(action='identity_delivery_failed').filter(Q(reason='verify') | Q(reason=''))
     return query.annotate(
+        verification_queued_at=Subquery(IdentityDelivery.objects.filter(
+            user_id=OuterRef('pk'), purpose='verify').order_by('-created_at').values('created_at')[:1]),
         verification_sent_at=Subquery(sent.order_by('-recorded_at', '-pk').values('recorded_at')[:1]),
         verification_failed_at=Subquery(failed.order_by('-recorded_at', '-pk').values('recorded_at')[:1]))
+
+
+def delivery_failed(user):
+    sent, failed = user.verification_sent_at, user.verification_failed_at
+    return bool(not user.verification_queued_at and failed and (not sent or failed > sent))
 
 
 def summary(user):
     sent, failed = user.verification_sent_at, user.verification_failed_at
     eligible = not user.is_superuser and not user.email_verified_at and (user.is_active or user.signup_pending) and user.has_usable_password()
     state = 'Verified' if user.email_verified_at else (
-        'Sending failed' if failed and (not sent or failed > sent) else
+        'Sending verification email' if user.verification_queued_at else
+        'Sending failed' if delivery_failed(user) else
         'Sent · awaiting verification' if sent else 'Not sent · no recorded send')
     return dict(state=state, sent_at=sent, failed_at=failed, verified_at=user.email_verified_at,
                 eligible=eligible, button='Resend verification email' if sent else 'Send verification email')
@@ -39,7 +47,7 @@ def send_for_customer(actor, customer_id):
     cutoff = timezone.now() - timedelta(minutes=1)
     recent = AuthenticationAudit.objects.filter(user=user, recorded_at__gte=cutoff).filter(
         Q(action='verification_requested') | Q(action='identity_email_sent', reason='verify'))
-    if recent.exists():
+    if recent.exists() or IdentityDelivery.objects.filter(user=user, purpose='verify', created_at__gte=cutoff).exists():
         raise ValidationError('A verification email was requested recently. Wait one minute before resending.')
     AuthenticationAudit.objects.create(user=user, action='verification_requested', reason=f'owner:{actor.public_id}')
     try:

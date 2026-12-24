@@ -172,7 +172,6 @@ def auth_page(request, page="login", owner_only=False):
         if page == 'login':
             from accounts.web_login import begin
             try:
-                # MFA is a separate, unauthenticated second step for both roles.
                 email=request.POST.get('email',request.POST.get('username',''))
                 ready=begin(request,email,request.POST.get('password',''),owner_only=owner_only)
                 from billing.catalogue import after_login
@@ -230,7 +229,19 @@ def identity_inbox(request):
     inbox = request.session.get('identity_inbox')
     if not inbox:
         return redirect('/login/')
-    return render(request,'portal/identity_inbox.html',inbox)
+    # Only the browser holding the original signup proof can see a delivery
+    # failure. A public resend or reset must never reveal address eligibility.
+    proof = request.session.get('signup_proof')
+    failed = inbox.get('failed', False)
+    if proof and not inbox['reset']:
+        from accounts.verification import with_verification, delivery_failed
+        pending = with_verification(identity.User.objects.filter(
+            public_id=proof[0], email__iexact=inbox['email'], signup_pending=True)).first()
+        if pending and proof == [str(pending.public_id), pending.get_session_auth_hash()]:
+            failed = delivery_failed(pending)
+    if 'delivery' in request.GET:
+        return JsonResponse({'failed': failed})
+    return render(request,'portal/identity_inbox.html',dict(inbox, failed=failed))
 
 
 @never_cache
@@ -243,7 +254,8 @@ def verify_login(request):
     from django.core.exceptions import ImproperlyConfigured
     user = pending_user(request)
     if not user:return redirect('/login/')
-    can_email = email_login.available(user) and not request.session[PENDING]['owner_only']
+    profile_setup = request.session[PENDING].get('profile_setup')
+    can_email = not profile_setup and email_login.available(user) and not request.session[PENDING]['owner_only']
     error=None
     if request.method=='POST':
         try:
@@ -268,7 +280,7 @@ def verify_login(request):
         setup_unavailable = True
         secret=None;error='Verification is temporarily unavailable. Please contact the administrator.'
     return render(request,'portal/verify_login.html',dict(error=error,setup_secret=secret,setup_unavailable=setup_unavailable,
-                  email_mode=email_mode,can_email=can_email,email=user.email))
+                  profile_setup=profile_setup,email_mode=email_mode,can_email=can_email,email=user.email))
 
 
 @never_cache

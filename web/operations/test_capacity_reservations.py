@@ -39,6 +39,35 @@ class ReservationTests(TransactionTestCase):
         self.host.heartbeat_at = self.now
         self.host.save(update_fields=['heartbeat_at'])
 
+    def test_heartbeat_committing_while_signup_locks_host_is_not_an_outage(self):
+        from . import capacity
+        hosts = capacity.eligible_hosts
+        heartbeat = self.now + timedelta(milliseconds=100)
+        # Reproduce a worker writing just after the pool lock, before the host lock.
+        with patch('operations.capacity.timezone.now', return_value=self.now) as clock:
+            def during_lock():
+                self.host.heartbeat_at = heartbeat
+                self.host.save(update_fields=['heartbeat_at'])
+                clock.return_value = heartbeat + timedelta(milliseconds=1)
+                return hosts()
+            with patch('operations.capacity.eligible_hosts', side_effect=during_lock):
+                check_signup(self.other)
+        self.assertFalse(CapacityNotice.objects.filter(owner=self.other).exists())
+        self.assertFalse(CapacityDelivery.objects.exists())
+        self.assertFalse(WindowsSeat.objects.filter(owner=self.other).exists())
+
+    def test_genuine_stale_or_future_heartbeat_still_blocks_new_signups_capacity(self):
+        for seconds in (-91, 30):
+            self.host.heartbeat_at = self.now + timedelta(seconds=seconds)
+            self.host.save(update_fields=['heartbeat_at'])
+            with patch('operations.capacity.timezone.now', return_value=self.now):
+                check_signup(self.other)
+            self.assertTrue(CapacityNotice.objects.filter(owner=self.other, resolved_at=None).exists())
+            self.host.heartbeat_at = self.now
+            self.host.save(update_fields=['heartbeat_at'])
+            reconcile()
+            self.assertFalse(CapacityNotice.objects.filter(owner=self.other, resolved_at=None).exists())
+
     def pay(self):
         inv = issue_invoice(self.sub.pk)
         return settle_verified_invoice(inv.pk, 'test-manual-reference', inv.amount, inv.currency, self.now)

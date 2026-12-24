@@ -1,0 +1,10 @@
+[data-submit-feedback] button[aria-disabled="true"] { cursor: wait; pointer-events: none; }
+[data-submit-feedback] button[aria-disabled="true"]:not([aria-busy]) { opacity: .58; }
+[data-submit-feedback] .submit-progress { display: inline-flex; gap: .55em; align-items: center; }
+.submit-progress::before {
+  content: ""; width: .95em; height: .95em; flex: none;
+  border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%;
+  animation: submit-spin .75s linear infinite;
+}
+@keyframes submit-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .submit-progress::before { animation: none; } }

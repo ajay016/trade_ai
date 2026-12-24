@@ -1,3 +1,13 @@
+## P2 · 24 December 2026 · Customer sign-in and slot availability
+
+A verified customer without an existing second factor can finish signup directly and add an authenticator in Profile. Owners, staff, team members, recovery devices and existing factor users retain their sign-in protections. The signup browser must prove it initiated registration or provide the password. Existing pending accounts still need email verification.
+
+Two recent signups reached different steps. One had not verified, while the other verified without completing sign-in. The records do not establish why. Mail acceptance took about six seconds. Sign-up, resend and reset requests can now delegate delivery through a durable outbox when the communications poller is healthy. A pending login no longer hashes the same password twice. Progress labels cover native form submits including named challenge actions.
+
+A signup alert closed after about 49 seconds despite frequent worker syncs. The old code failed a controlled test where a newer heartbeat committed during lock acquisition. This matches the observed timing but the historical locked row is unavailable. The fixed check evaluates live availability after locking, independently of the billing timestamp. Capacity alerts remain distinct from ordinary registration.
+
+Local Windows PostgreSQL checks passed across 170 identity, team, analytics and workspace cases and 99 capacity, trial and billing cases. A 15-case rerun also covered concurrent workers and JavaScript-disabled signup. An additional default-password-hasher journey reached the inbox, Packages and a paid dashboard using simulated mail. Check, migration drift, collected assets and the Celery route passed. No live signup, email, orders or payments were used for testing. [Commands](project_commands.md) · [Impact](project_file_map.md).
+
 ## P2 · 23 December 2026 · Conditional gold close · Workflow 22
 
 **Local PC.** The 10:58:47 UTC edit and the 10:59:34 UTC new message both replied to the same trade details. Telegram delivered both. The saved model proposals correctly described a SELL close around entry. Workflow 21 could not parse NOW plus the explanation, and the model check did not admit the quoted price condition. The demo recorded no management action. The last snapshot before the longer message showed three SELL fills at 3603.121 and a current price of 3607.308. This snapshot cannot establish the tick at receipt or a subsequent fill.

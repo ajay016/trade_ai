@@ -36,3 +36,7 @@ app.conf.beat_schedule = {
         "options": {"queue": queue, "expires": 5 if name == "capacity" else 15},
     } for name, (_, queue) in GROUPS.items()
 }
+app.conf.beat_schedule["identity_mail"] = {
+    "task": "tradehum.identity_mail", "schedule": 2.0,
+    "options": {"queue": "communications", "expires": 5},
+}

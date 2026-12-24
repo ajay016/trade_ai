@@ -23,7 +23,7 @@ PASSWORD='fixture-Customer-strong-password-8391'
     IDENTITY_EMAIL_ENABLED=True,
     MFA_ENCRYPTION_KEY=Fernet.generate_key().decode(),PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
 class CustomerVerificationBrowserTests(StaticLiveServerTestCase):
-    def test_signup_admin_resend_verification_and_customer_mfa(self):
+    def test_signup_admin_resend_verification_and_optional_customer_mfa(self):
         from accounts.models import Country
         Country.objects.get_or_create(code='BD', defaults={'name':'Bangladesh'})
         owner=User.objects.create_superuser('fixtureowner','owner@example.test',PASSWORD)
@@ -99,7 +99,25 @@ class CustomerVerificationBrowserTests(StaticLiveServerTestCase):
             customer.get_by_role('link',name='Verify email',exact=True).click()
             expect(customer.get_by_label('Password',exact=True)).to_have_count(0)
             customer.get_by_role('button',name='Verify your email').click()
-            expect(customer.get_by_role('status')).to_contain_text('Email verified')
+            expect(customer.get_by_role('heading',name='Compare packages',exact=True)).to_be_visible()
+            self.assertEqual(len(mail.outbox), 2)
+            customer.goto(self.live_server_url+'/profile/')
+            customer.get_by_role('link',name='Security, 2FA and backup codes').click()
+            customer.set_viewport_size({'width':390,'height':850})
+            self.assertTrue(customer.evaluate('document.documentElement.scrollWidth <= innerWidth + 1'))
+            customer.get_by_label('Current password').fill(PASSWORD)
+            customer.get_by_role('button',name='Set up two-factor authentication').click()
+            expect(customer.get_by_role('button',name='Email me a sign-in code')).to_have_count(0)
+            customer.get_by_text('Can’t scan? Enter a setup key').click()
+            app_secret = customer.locator('.auth-setup code').text_content()
+            customer.get_by_label('Authenticator code',exact=True).fill(pyotp.TOTP(app_secret).now())
+            customer.get_by_role('button', name='Enable two-factor authentication').click()
+            expect(customer.get_by_text('Authenticator enabled.')).to_be_visible()
+            customer.get_by_role('button',name='Sign out',exact=True).first.click()
+            customer.goto(self.live_server_url+'/login/')
+            customer.get_by_label('Email',exact=True).fill('signup@example.test')
+            customer.get_by_label('Password',exact=True).fill(PASSWORD)
+            customer.get_by_role('button',name='Sign in',exact=True).click()
             customer.get_by_role('button',name='Email me a sign-in code').click()
             expect(customer.get_by_label('Email code')).to_be_visible()
             customer.get_by_label('Email code').fill(re.search(r'\b[0-9]{6}\b',mail.outbox[-1].body).group())

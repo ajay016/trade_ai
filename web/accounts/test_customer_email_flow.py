@@ -4,7 +4,7 @@ from urllib.parse import urlsplit
 from django.core import mail
 from django.test import Client, TestCase, override_settings
 from django.utils import timezone
-from .models import Country, EmailLoginCode, User
+from .models import AuthenticationAudit, Country, EmailLoginCode, User
 
 
 @override_settings(DEBUG=True, IDENTITY_EMAIL_ENABLED=True, REQUIRE_VERIFIED_EMAIL=True, REQUIRE_ROOT_MFA=True,
@@ -24,16 +24,16 @@ class CustomerEmailFlowTests(TestCase):
         link=urlsplit(re.search(r'https?://\S+',mail.outbox[-1].body).group())
         return client.get(f'{link.path}?{link.query}',follow=True)
 
-    def test_verification_preserves_signup_proof_and_still_needs_second_factor(self):
+    def test_verification_preserves_signup_proof_and_finishes_sign_in(self):
         self.assertContains(self.signup(confirm_password='different'), 'passwords don’t match')
         self.assertFalse(User.objects.exists())
         self.assertRedirects(self.signup(), '/check-your-email/')
         self.assertIn('Verify email</a>',mail.outbox[-1].alternatives[0].content)
         self.assertNotContains(self.open_link(self.client), 'name="password"')
         self.assertTrue(User.objects.get().signup_pending)
-        self.assertRedirects(self.client.post('/verify-email/'),'/login/verify/')
+        self.assertRedirects(self.client.post('/verify-email/'),'/billing/offers/')
         self.assertFalse(User.objects.get().signup_pending)
-        self.assertNotIn('_auth_user_id',self.client.session)
+        self.assertIn('_auth_user_id',self.client.session)
 
     def test_cross_browser_checks_password_once_and_rejects_replay(self):
         self.signup()
@@ -41,7 +41,7 @@ class CustomerEmailFlowTests(TestCase):
         self.assertContains(self.open_link(other),'name="password"')
         self.assertContains(other.post('/verify-email/',{'password':'wrong'}),'invalid, expired or already used')
         self.assertTrue(User.objects.get().signup_pending)
-        self.assertRedirects(other.post('/verify-email/',{'password':self.password}),'/login/verify/')
+        self.assertRedirects(other.post('/verify-email/',{'password':self.password}),'/billing/offers/')
         self.open_link(self.client)
         self.assertContains(self.client.post('/verify-email/'),'invalid, expired or already used')
 
@@ -77,6 +77,7 @@ class CustomerEmailFlowTests(TestCase):
 
     def test_code_is_bound_to_this_sign_in_single_use_and_cannot_unlock_admin(self):
         user=User.objects.create_user('customer',self.address,self.password,email_verified_at=timezone.now())
+        AuthenticationAudit.objects.create(user=user, action='email_login_verified')
         other=Client()
         for client in (self.client,other):
             client.post('/login/',{'email':self.address,'password':self.password})
@@ -98,7 +99,8 @@ class CustomerEmailFlowTests(TestCase):
 
     def test_expired_email_code_and_replaced_code(self):
         from unittest.mock import patch
-        User.objects.create_user('customer',self.address,self.password,email_verified_at=timezone.now())
+        user=User.objects.create_user('customer',self.address,self.password,email_verified_at=timezone.now())
+        AuthenticationAudit.objects.create(user=user, action='email_login_verified')
         self.client.post('/login/',{'email':self.address,'password':self.password})
         with patch('accounts.email_login.secrets.randbelow',side_effect=[123456,654321]):
             self.client.post('/login/verify/',{'action':'send_email'})

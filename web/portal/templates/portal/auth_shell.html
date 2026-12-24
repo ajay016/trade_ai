@@ -3,6 +3,7 @@
 {% block body_class %}auth-page{% endblock %}
 {% block description %}Access your TradeHum workspace, verify your email and manage your sign-in.{% endblock %}
 {% block page_assets %}
+  {% include "portal/submit_assets.html" %}
   <meta name="robots" content="noindex">
   <link rel="stylesheet" href="{% static 'portal/auth.css' %}?v=public-4">
   <script defer src="{% static 'portal/auth.js' %}?v=password-confirm"></script>
@@ -20,7 +21,7 @@
 {% block flash_messages %}{% endblock %}
 {% block content %}
   <div class="wrap auth-layout">
-    <section class="auth-form-panel" aria-labelledby="access-heading">
+    <section data-submit-feedback class="auth-form-panel" aria-labelledby="access-heading">
       {% for message in messages %}<p role="{% if message.level >= 40 %}alert{% else %}status{% endif %}" class="auth-notice">{{ message }}</p>{% endfor %}
       {% block auth_content %}{% endblock %}
     </section>

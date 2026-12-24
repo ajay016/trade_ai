@@ -12,7 +12,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import sensitive_variables
 from django.views.decorators.http import require_GET, require_POST, require_http_methods
 from .models import LoginAttempt
-from .mfa import mfa_session_valid, verify_root_code
+from .mfa import mfa_session_valid, requires_mfa, verify_root_code
 from django.conf import settings
 from trading.models import TradingAccount
 
@@ -102,7 +102,7 @@ def sign_in(request):
                 return JsonResponse({"error": "login_rate_limited"}, status=429)
             buckets.append(bucket)
         user = authenticate(request, email=email, password=password)
-        if user and (settings.REQUIRE_ROOT_MFA or hasattr(user, 'team_membership')):
+        if user and requires_mfa(user):
             try:
                 mfa_version = verify_root_code(user, body.get("otp", ""))
             except ImproperlyConfigured:
@@ -116,8 +116,7 @@ def sign_in(request):
     if user is None:
         if mfa_error:
             return JsonResponse({"error":"root_mfa_required","detail":mfa_error}, status=400)
-        from .backends import pending_verification
-        if pending_verification(email,password):
+        if getattr(request, "_pending_verification", False):
             return JsonResponse({'error':'email_verification_required','detail':'Your account is waiting for email verification. Check your inbox and spam folder, or use Resend verification. If no email arrives, contact the administrator.'},status=401)
         return JsonResponse({"error": "invalid_credentials"}, status=401)
     if settings.REQUIRE_VERIFIED_EMAIL and not user.is_superuser and not user.email_verified_at:

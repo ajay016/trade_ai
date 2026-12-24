@@ -18,7 +18,7 @@
       <dl class="details"><dt>Username</dt><dd>{{ request.user.username }}</dd><dt>Timezone</dt><dd>{{ request.user.timezone }}</dd><dt>Role</dt><dd>{% if root %}Owner{% else %}Customer{% endif %}</dd></dl>
     </section>
     <nav class="panel link-menu" aria-label="Account workspace"><h2>Account workspace</h2>
-      <a href="/profile/security/">Security and backup codes <span>→</span></a>
+      <a href="/profile/security/">Security, 2FA and backup codes <span>→</span></a>
       <a href="/accounts/">Trading accounts <span>→</span></a>
       <a href="/subscription/">Subscription and invoices <span>→</span></a>
       <a href="/{% if root %}incidents{% else %}notifications{% endif %}/">Account activity <span>→</span></a>

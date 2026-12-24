@@ -1,11 +1,11 @@
 {% extends 'portal/auth_challenge.html' %}
 {% load static %}
-{% block page_assets %}{{ block.super }}<script defer src="{% static 'portal/auth_code.js' %}"></script>{% endblock %}
+{% block page_assets %}{{ block.super }}{% if not setup_unavailable %}<script defer src="{% static 'portal/auth_code.js' %}"></script>{% endif %}{% endblock %}
 {% block title %}Verify your sign-in · TradeHum{% endblock %}
-{% block challenge_title %}{% if setup_unavailable %}Authenticator setup unavailable{% elif email_mode %}Check your email.{% elif setup_secret %}Secure your account.{% else %}Enter your code.{% endif %}{% endblock %}
+{% block challenge_title %}{% if setup_unavailable %}Authenticator setup unavailable{% elif profile_setup %}Set up your authenticator.{% elif email_mode %}Check your email.{% elif setup_secret %}Secure your account.{% else %}Enter your code.{% endif %}{% endblock %}
 {% block challenge_body %}
   {% if can_email and not email_mode %}<form method="post" class="challenge-method">{% csrf_token %}
-    <button class="btn btn--secondary btn--sm" name="action" value="send_email">Email me a sign-in code</button>
+    <button class="btn btn--secondary btn--sm" name="action" value="send_email" data-busy="Sending code…">Email me a sign-in code</button>
   </form>{% endif %}
   {% if setup_secret %}
     <section class="auth-setup challenge-setup" aria-labelledby="scan-heading">
@@ -27,15 +27,15 @@
              aria-describedby="challenge-help{% if error %} challenge-error{% endif %}" {% if error %}aria-invalid="true"{% endif %}>
       </div>
       {% if error %}<p id="challenge-error" class="error" role="alert">{{ error }}</p>{% endif %}
-      <p id="challenge-help" class="auth-help">This sign-in request expires after five minutes.</p>
+      <p id="challenge-help" class="auth-help">{% if profile_setup %}Setup expires after five minutes. You can cancel before verification.{% else %}This sign-in request expires after five minutes.{% endif %}</p>
     </div>
-    <button class="btn btn--primary btn--lg auth-submit" type="submit">Verify and sign in <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+    <button class="btn btn--primary btn--lg auth-submit" type="submit" data-busy="Verifying code…">{% if profile_setup %}Enable two-factor authentication{% else %}Verify and sign in{% endif %} <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
   </form>{% endif %}
 {% endblock %}
 {% block challenge_links %}
   {% if can_email and email_mode %}<form method="post">{% csrf_token %}
-    <button class="btn btn--secondary btn--sm" name="action" value="send_email">Resend email code</button>
-    <button class="btn btn--ghost btn--sm" name="action" value="use_app">Use authenticator app</button></form>{% endif %}
+    <button class="btn btn--secondary btn--sm" name="action" value="send_email" data-busy="Sending code…">Resend email code</button>
+    <button class="btn btn--ghost btn--sm" name="action" value="use_app" data-busy="Opening authenticator…">Use authenticator app</button></form>{% endif %}
   {% if not setup_unavailable and not setup_secret and not email_mode %}<a href="/login/recover/"><svg class="icon" aria-hidden="true"><use href="#i-file"/></svg>Use a backup code</a>{% endif %}
-  <a href="/login/">Use a different account</a>
+  {% if profile_setup %}<a href="{% url 'profile-security' %}">Cancel setup</a>{% else %}<a href="/login/">Use a different account</a>{% endif %}
 {% endblock %}

@@ -87,13 +87,30 @@ def verify_root_code(user, code, *, at=None, expected_version=None):
     return str(device.version)
 
 
+def team_login(user):
+    team = getattr(user, "_team_login", None)
+    return hasattr(user, "team_membership") if team is None else team
+
+
+def requires_mfa(user):
+    """Only verified, ordinary customers without an existing factor may skip setup."""
+    if team_login(user):
+        return True
+    if user.is_superuser or user.is_staff or not user.email_verified_at:
+        return settings.REQUIRE_ROOT_MFA
+    # Include unconfirmed recovery devices. Preserve existing email-code users
+    # even if they never paired an authenticator app.
+    if hasattr(user, "_has_authenticator"):
+        return user._has_authenticator or user._used_email_codes
+    return (RootAuthenticator.objects.filter(user=user).exists()
+            or AuthenticationAudit.objects.filter(user=user, action="email_login_verified").exists())
+
+
 def mfa_session_valid(request):
-    if not settings.REQUIRE_ROOT_MFA:
-        team = getattr(request.user, "_team_login", None)
-        if team is False or team is None and not hasattr(request.user, "team_membership"):
-            return True
+    if not requires_mfa(request.user):
+        return True
     email_proof = request.session.get('customer_email_mfa')
-    if email_proof and request.user.is_authenticated and not request.user.is_superuser and not request.user.is_staff and request.user.email_verified_at:
+    if email_proof and not team_login(request.user) and request.user.is_authenticated and not request.user.is_superuser and not request.user.is_staff and request.user.email_verified_at:
         from .web_login import device_version
         if email_proof == [str(request.user.public_id), request.user.email, device_version(request.user)]:
             return True

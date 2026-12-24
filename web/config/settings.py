@@ -83,8 +83,8 @@ PROVISIONING_ROOT = MT5_INSTALL_ROOT / 'SignalDesk'
 LOCAL_MT5_NODE = os.environ.get('WEB_LOCAL_MT5_NODE', 'local-pc')
 ACCOUNT_RUNTIME_ROOT = Path(os.environ.get('WEB_ACCOUNT_RUNTIME_ROOT', BASE_DIR.parent/'data/product_platform/account_runtime'))
 MFA_ENCRYPTION_KEY = os.environ.get("WEB_MFA_ENCRYPTION_KEY", "")
-# Legacy setting name retained for deployment compatibility. MFA now protects
-# both owner and customer sessions; production cannot disable it.
+# Owner and staff MFA is mandatory in production. Team membership and
+# enrolled customer factors are enforced separately by accounts.mfa.
 REQUIRE_ROOT_MFA = not DEBUG or os.environ.get("WEB_REQUIRE_ROOT_MFA", "1") == "1"
 REQUIRE_VERIFIED_EMAIL = not DEBUG or os.environ.get("WEB_REQUIRE_VERIFIED_EMAIL", "1") == "1"
 IDENTITY_EMAIL_ENABLED = os.environ.get("WEB_IDENTITY_EMAIL_ENABLED", "0") == "1"

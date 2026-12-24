@@ -37,6 +37,20 @@ class LoginAttempt(models.Model):
     window_started_at = models.DateTimeField()
 
 
+class IdentityMailer(models.Model):
+    """Short, configuration-bound heartbeat from the communications worker."""
+    checked_at = models.DateTimeField()
+    signature = models.CharField(max_length=64, editable=False)
+
+
+class IdentityDelivery(models.Model):
+    """Durable, single-use delivery intent. Never store a token or a password."""
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    purpose = models.CharField(max_length=8, choices=(("verify", "Verify"), ("reset", "Reset")))
+    signature = models.CharField(max_length=64, editable=False)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+
 class EmailLoginCode(models.Model):
     user = models.OneToOneField(User, primary_key=True, on_delete=models.CASCADE)
     challenge_id = models.CharField(max_length=32)

@@ -85,9 +85,9 @@ def lock_pool():
 def reconcile(at=None, *, adding_team_owner=None):
     """Keep existing promises, then allocate actual requests before unused allowances."""
     lock_pool()
-    # A pre-lock snapshot can predate a newly committed trial and release its seat.
-    now = at or timezone.now()
     hosts = list(eligible_hosts().order_by('registration_order').select_for_update())
+    # A sync can commit while we wait for a host lock. Read time after all locks.
+    now = at or timezone.now()
     if not hosts and getattr(settings, 'CAPACITY_HOSTLESS_FIXTURE', False):
         return None
     return apply_plan(booking_plan(hosts, now, adding_team_owner=adding_team_owner), now)
@@ -189,7 +189,9 @@ def booking_plan(hosts, now, *, review_owner=None, allow_split=False, adding_tea
     """Calculate allocation in registration order without writing seats or sending alerts."""
     removed, additions = [], []
     limits = {h.pk: h.capacity for h in sorted(hosts, key=lambda h: h.registration_order)}
-    accepting = set(accepting_hosts(now).filter(pk__in=limits).values_list('pk', flat=True))
+    # Invoice / trial timestamps can predate the latest heartbeat. Liveness
+    # always uses the current clock, including for a delayed scheduled pass.
+    accepting = set(accepting_hosts().filter(pk__in=limits).values_list('pk', flat=True))
     physical = Counter()
     active = defaultdict(set)
     pinned = {}
@@ -419,7 +421,7 @@ def seat_for_registration(owner, at=None, *, paid_subscription=None, request_id=
     state = reconcile(at, adding_team_owner=owner.pk if team_slot else None)
     if state is None:
         return None
-    seat = WindowsSeat.objects.filter(owner=owner, account=None, host__in=accepting_hosts(at)).order_by(
+    seat = WindowsSeat.objects.filter(owner=owner, account=None, host__in=accepting_hosts()).order_by(
         'host__registration_order', 'pk').first()
     if seat:
         return seat
