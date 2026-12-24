@@ -1,3 +1,7 @@
+## P2 · Live deployment checks completed
+
+On Linux use `nginx -t` to validate configuration and `systemctl is-active tradehum_web nginx` to verify service state. From a terminal run `curl -sSI -H "DNT: 1" https://tradehum.com/login/` and check the HTTP status. A signed-out request to `/overview/` must redirect to sign-in. The site should return 404 for `/static/staticfiles.json`. Check a real versioned CSS URL from login with `curl -sSI -H "Accept-Encoding: gzip" URL` substituting the full URL. Expect gzip for larger files and immutable cache headers only on hashed files. Missing styles after a release warrant checking the manifest, static file permissions and Nginx include before changing the app.
+
 ## P2 · Dashboard delivery verification
 
 Run `python manage.py test portal.test_navigation_delivery --settings=config.test_settings` for scope, ordering and static URL checks. When comparing renders, warm each route once and report the median of five more in a read-only database transaction. Measure network downloads separately.

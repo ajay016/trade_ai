@@ -1,3 +1,7 @@
+## P2 only · Web release verified
+
+The navigation update is deployed. Continue monitoring normal dashboard navigation. No P1 datasets, workloads, research gates, trading rules or worker deployments were involved.
+
 ## P2 only · Dashboard performance
 
 The follow-up removes a redundant sort in the P2 dashboard and account polling queries. It has no effect on research data ordering.

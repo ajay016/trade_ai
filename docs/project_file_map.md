@@ -1,3 +1,7 @@
+## P2 · Production dashboard acceptance
+
+Linux serves the collected web static tree through the public HTTPS site. Account order and permissions belong to the scoped list in `web/portal/views.py`. Both the initial view and polling query load unsorted data into ID maps. The tests in `web/portal/test_navigation_delivery.py` cover scope, ordering and asset URL generation. The live check covered seven owner views plus public login and registration. No account records, subscription rules, worker jobs or customer actions changed.
+
 ## P2 · Dashboard delivery
 
 - `web/portal/views.py` keeps the requested card order and drops redundant sorts from the initial account status and polling queries. `web/portal/test_navigation_delivery.py` checks both order and account visibility.
