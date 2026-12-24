@@ -59,6 +59,29 @@ class DirectoryDeliveryTests(TestCase):
         self.assertNotContains(accounts, "select2.full.min.js")
         self.assertContains(self.client.get("/users/"), "select2.full.min.js")
 
+    def test_status_maps_skip_sort_without_changing_visible_order_or_scope(self):
+        zulu = TradingAccount.objects.create(owner=self.owner, label="Zulu test", broker="Fixture")
+        alpha = TradingAccount.objects.create(owner=self.owner, label="Alpha test", broker="Fixture")
+        other = User.objects.create_user("other", "other@example.test")
+        hidden = TradingAccount.objects.create(owner=other, label="Hidden account", broker="Fixture")
+        with CaptureQueriesContext(connection) as queries:
+            overview = self.client.get("/overview/")
+            directory = self.client.get("/accounts/?sort=name")
+            self.client.force_login(other)
+            activity = self.client.get("/accounts/activity/", {"account": [alpha.pk, zulu.pk, hidden.pk]})
+        self.assertContains(overview, "Zulu test")
+        self.assertNotContains(directory, "Hidden account")
+        self.assertContains(directory, "Alpha test")
+        self.assertContains(directory, "Zulu test")
+        self.assertLess(directory.content.index(b"Alpha test"), directory.content.index(b"Zulu test"))
+        self.assertEqual(set(activity.json()), {str(hidden.pk)})
+        status_reads = [q["sql"] for q in queries if 'FROM "trading_tradingaccount"' in q["sql"]
+                        and 'JOIN "operations_pendingaccountsetup"' in q["sql"]
+                        and 'JOIN "trading_partneradmission"' in q["sql"]]
+        self.assertEqual(len(status_reads), 3)
+        for sql in status_reads:
+            self.assertNotIn("ORDER BY", sql)
+
     def test_paid_directory_queries_and_revisions(self):
         package = PackageVersion.objects.create(name="Paid", mode="per_account", price="25", currency="USDT")
         request = RequestFactory().get("/users/")

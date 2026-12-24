@@ -1460,7 +1460,10 @@ def workspace(request,page='overview',account_id=None,customer_id=None):
             from operations.models import AccountExecutionApproval
             approvals = AccountExecutionApproval.objects.select_related('actor').only(
                 'account_id', 'enabled', 'expires_at', 'actor__is_active', 'actor__is_superuser')
-            visible_accounts = status_accounts(TradingAccount.visible_to(request.user).filter(pk__in=keys)).prefetch_related(
+            # These rows only populate maps by ID. Sorting the wide joined rows can
+            # trigger expensive PostgreSQL JIT compilation even for two accounts.
+            # The original, paginated "displayed" list still determines card order.
+            visible_accounts = status_accounts(TradingAccount.visible_to(request.user).filter(pk__in=keys)).order_by().prefetch_related(
                 Prefetch('accountexecutionapproval', queryset=approvals, to_attr='display_approval'))
             notices={str(a.pk):access_status(a,viewer=request.user,preloaded=True) for a in visible_accounts}
             states={str(a.pk):login_snapshot(a, notices[str(a.pk)]) for a in visible_accounts} if page == 'accounts' else {}
@@ -1746,7 +1749,8 @@ def account_activity(request,account_id=None):
     from django.utils import timezone
     from operations.models import AccountConfiguration
     # A lost POST response does not cancel an in-flight MT5 check.
-    accounts=status_accounts(TradingAccount.visible_to(request.user).filter(pk__in=ids)).annotate(
+    # Like the initial render, this response is keyed by ID, independent of row order.
+    accounts=status_accounts(TradingAccount.visible_to(request.user).filter(pk__in=ids)).order_by().annotate(
         mt5_check_pending=Exists(AccountConfiguration.objects.filter(
             account_id=OuterRef('pk'), check_token__isnull=False, check_until__gt=timezone.now())))
     states=activities(accounts,viewer=request.user)

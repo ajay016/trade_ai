@@ -1,5 +1,7 @@
 ## P2 · Dashboard delivery
 
+- `web/portal/views.py` keeps the requested card order and drops redundant sorts from the initial account status and polling queries. `web/portal/test_navigation_delivery.py` checks both order and account visibility.
+
 - `deploy/linux/tradehum_static.conf` serves only the collected static tree with gzip and immutable caching for hashed files.
 - `web/config/staticfiles.py` generates build-specific static URLs. `web/portal/static/portal/navigation.js` and `motion.css` indicate pending same-site navigation.
 - `web/portal/views.py`, `web/operations/account_access_status.py` and `web/billing/{services,views}.py` reuse per-request display data. Write-time revision and authorization checks stay independent.

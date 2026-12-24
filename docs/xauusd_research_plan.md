@@ -1,5 +1,7 @@
 ## P2 only · Dashboard performance
 
+The follow-up removes a redundant sort in the P2 dashboard and account polling queries. It has no effect on research data ordering.
+
 Web delivery and dashboard read queries changed independently of P1. No research dataset, validation split, holdout, strategy, execution rule or worker artifact changed.
 
 ## P2 · 24 December · Customer sign-in

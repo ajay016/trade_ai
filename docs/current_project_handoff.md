@@ -1,5 +1,7 @@
 ## P2 · 24 December 2026 · Dashboard navigation
 
+Production profiling found an extra second of PostgreSQL compilation on account status joins. Overview, Accounts and the polling endpoint omit sorting when building ID maps. The original scoped page still sets visible account order. No global database or worker setting changed.
+
 The public Nginx HTTPS site can serve collected assets directly. The application builds digest URLs with collectstatic and keeps uncollected local checkouts usable. Deploy the static directory before restarting the web process. Keep prior hashed assets for open tabs. Dashboard HTML, session data and access decisions stay outside the static cache. The overview, accounts list and profile skip unused form libraries. Navigation shows immediate progress without intercepting clicks.
 
 The overview no longer queries runtime controls, processes or leases it does not display. Account cards use a request-scoped approval and permission snapshot. The customer directory reads entitlement facts and the latest audit for the displayed subscriptions together. All updates still check current revisions. Existing customers need no migration, worker update, session reset or subscription changes. The earlier PostgreSQL incident remains open.

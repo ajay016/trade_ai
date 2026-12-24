@@ -1,5 +1,7 @@
 ## P2 · Dashboard delivery verification
 
+Run `python manage.py test portal.test_navigation_delivery --settings=config.test_settings` for scope, ordering and static URL checks. When comparing renders, warm each route once and report the median of five more in a read-only database transaction. Measure network downloads separately.
+
 In VS Code open the web directory in the P2 checkout. Use the web virtual environment and a dedicated local PostgreSQL test database. In the integrated terminal run
 
 ```powershell
