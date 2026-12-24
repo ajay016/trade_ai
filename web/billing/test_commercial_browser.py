@@ -787,6 +787,8 @@ class BillingBrowserTests(StaticLiveServerTestCase):
             page.set_viewport_size({'width':390,'height':850})
             page.get_by_role('button',name='Review',exact=True).click()
             expect(page.get_by_label('Assign server')).to_be_visible()
+            # Simulate the server going offline after the availability preview loaded.
+            expect(page.get_by_role('button',name='Approve & auto-assign')).to_be_enabled()
             from operations.models import WorkerHost
             self.db(lambda:WorkerHost.objects.filter(name=settings.LOCAL_MT5_NODE).update(draining=True))
             page.get_by_role('button',name='Approve & auto-assign').click()

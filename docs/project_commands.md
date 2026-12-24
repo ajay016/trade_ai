@@ -1,3 +1,13 @@
+## P2 · Free trial review
+
+In the isolated P2 checkout open web in VS Code and select the web virtual environment. Use local PostgreSQL test settings and run
+
+```powershell
+python manage.py test portal.test_browser.TemplateBrowserTests.test_trial_server_picker_fits_dialog portal.test_browser.TemplateBrowserTests.test_trial_server_picker_searches_all_pages_and_submits_selection portal.test_browser.TemplateBrowserTests.test_owner_reviews_distribution_desktop_and_mobile billing.test_commercial_browser.BillingBrowserTests.test_owner_and_customer_billing_journeys billing.test_trial_requests portal.test_browser.TemplateBrowserTests.test_trial_review_no_capacity_keeps_request_pending portal.test_navigation_delivery --settings=config.test_settings
+```
+
+The first group checks Select2 geometry, server selection, first-available and split approval. The other tests cover capacity, access, billing and navigation. Expect 22 passing tests. To check the UI without deciding a live trial, open Customer management → Free trials → Review, inspect the slot count, open Assign server and close with ×. An unavailable server keeps approval disabled. If the old separate search box appears after deployment, verify the deployed template and collected static manifest, then reload the page.
+
 ## P2 · Live deployment checks completed
 
 On Linux use `nginx -t` to validate configuration and `systemctl is-active tradehum_web nginx` to verify service state. From a terminal run `curl -sSI -H "DNT: 1" https://tradehum.com/login/` and check the HTTP status. A signed-out request to `/overview/` must redirect to sign-in. The site should return 404 for `/static/staticfiles.json`. Check a real versioned CSS URL from login with `curl -sSI -H "Accept-Encoding: gzip" URL` substituting the full URL. Expect gzip for larger files and immutable cache headers only on hashed files. Missing styles after a release warrant checking the manifest, static file permissions and Nginx include before changing the app.

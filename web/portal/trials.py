@@ -11,6 +11,14 @@ from operations.models import TrialNotification, TrialRequest
 from .tables import paginate
 
 
+def _server_name(item):
+    # A saved display label can differ from the enrolled Windows server code.
+    # Retain multi-server summaries and old records without a linked host.
+    if item.host_id and len(item.host_layout) <= 1:
+        return item.host.name
+    return item.host_label
+
+
 @never_cache
 @require_GET
 def queue(request):
@@ -32,6 +40,8 @@ def queue(request):
         page, paging, _ = paginate(request, rows, {'date':'submitted_at'}, 'date')
     except ValueError:
         return HttpResponseBadRequest('Invalid request or page.')
+    for item in page:
+        item.server_name = _server_name(item)
     return render(request, 'portal/trials.html', {'title':'Free trials', 'rows':page, 'paging':paging,
                   'filters':FILTERS, 'status':status, 'query':query})
 
@@ -52,7 +62,8 @@ def servers(request, pk):
         layout = Paginator(split['servers'], 25).get_page(request.GET.get('page', 1))
         split.update(servers=list(layout), start=layout.start_index(), count=layout.paginator.count,
                      next=layout.next_page_number() if layout.has_next() else None)
-    return JsonResponse({'servers':[{'id':str(host.pk), 'name':host.display_name or host.name, 'free':free}
+    return JsonResponse({'servers':[{'id':str(host.pk), 'code':host.name,
+                                     'name':host.display_name or host.name, 'free':free}
                                     for host, free in page], 'next':page.next_page_number() if page.has_next() else None,
                          'split': split})
 
@@ -70,5 +81,5 @@ def decision(request, pk):
     except ValidationError as exc:
         return JsonResponse({'error':' '.join(exc.messages)}, status=409)
     message = ('Trial request declined.' if item.state == 'declined' else
-               f'Trial approved. {item.slots} slot{"s" if item.slots != 1 else ""} reserved on {item.host_label}.')
+               f'Trial approved. {item.slots} slot{"s" if item.slots != 1 else ""} reserved on {_server_name(item)}.')
     return JsonResponse({'message':message, 'status':item.state, 'pending':pending().count()})

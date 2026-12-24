@@ -1,3 +1,7 @@
+## P2 only · Trial review
+
+Free trial server selection now shows the enrolled server code. Portal presentation and regression tests only. No P1 or trading research changes.
+
 ## P2 only · Web release verified
 
 The navigation update is deployed. Continue monitoring normal dashboard navigation. No P1 datasets, workloads, research gates, trading rules or worker deployments were involved.

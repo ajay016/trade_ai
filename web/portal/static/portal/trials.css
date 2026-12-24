@@ -3,3 +3,58 @@
 #trial-review [data-result] {padding:.75rem 1rem;border-radius:.65rem;margin:.8rem 0 0}
 #trial-review .form-success {background:#d7f4df;color:#124923}
 #trial-review .form-error {background:#ffe5de;color:#781e10}
+.app #trial-review {
+  inline-size:min(33rem,calc(100vw - 2rem));
+  overflow-wrap:anywhere;
+}
+#trial-review .edit-subject {font-size:1.05rem;margin-bottom:.15rem}
+#trial-review [data-plan-summary], #trial-hint {color:var(--desk-muted);font-size:.9rem}
+#trial-review [data-single] {display:grid;grid-template-columns:minmax(0,1fr);gap:.45rem}
+#trial-review .trial-capacity {
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;
+  gap:.6rem;padding:.85rem 1rem;border:1px solid var(--desk-line);border-radius:12px;
+  background:var(--desk-accent-soft);margin-bottom:.5rem;
+}
+#trial-review .trial-capacity strong {display:block;font-size:1.2rem;margin-top:.15rem}
+#trial-review [data-free]:not(:empty) {
+  padding:.32rem .65rem;border-radius:2rem;color:var(--desk-on-sidebar);
+  background:var(--desk-sidebar);font-weight:600;font-size:.88rem;
+}
+#trial-review [data-picker] {min-width:0}
+#trial-review [data-picker] .select2-container {max-width:100% !important}
+#trial-review:has([data-options] .select2-dropdown) {
+  --top:min(var(--picker-top,1rem),max(1rem,100dvh - 30rem));
+  margin-block-start:var(--top);
+  max-height:calc(100dvh - var(--top) - 1rem);
+}
+/* Keep Select2 in the dialog's layout so the results push the buttons down.
+   The dialog still scrolls on short screens and long lists scroll separately. */
+#trial-review [data-options] > .select2-container {
+  position:static !important;display:block;width:100% !important;
+}
+#trial-review [data-options] .select2-dropdown {
+  position:static;display:block;width:100% !important;
+  border:1px solid var(--desk-line);border-radius:.6rem;overflow:hidden;
+  box-shadow:none;animation:none;
+}
+#trial-review [data-options] .select2-results__options {
+  max-height:190px;overscroll-behavior:contain;
+}
+#trial-review [data-options] .select2-results__option {
+  box-sizing:border-box;min-height:38px;white-space:normal;overflow-wrap:anywhere;
+}
+#trial-review .actions {display:flex;flex-wrap:wrap;gap:.6rem;margin:0}
+#trial-review .actions .primary {flex:1 1 auto}
+#trial-review .actions button {max-width:100%;white-space:normal}
+#trial-review [data-distribution] ol {padding-left:1.4rem}
+@media (max-width:480px) {
+  #trial-review .actions button {width:100%}
+}
+@media (max-height:840px), (max-width:480px) {
+  #trial-review [data-options] .select2-results__options {max-height:114px}
+  #trial-review [data-picker]:has(.select2-dropdown) + #trial-hint {display:none}
+}
+@media (max-height:740px) {
+  #trial-review .panel-edit-body {padding:.85rem}
+  #trial-review .trial-capacity {padding:.5rem .7rem;margin-bottom:0}
+}

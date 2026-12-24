@@ -1,3 +1,9 @@
+## P2 · Free trial server review
+
+The previous trial dialog had a separate optional server search and clipped Select2 results. The review now shows the package, requested slots, proposed registered Windows server code and free slots. A display label is an editable nickname that can disagree with a machine name. The code in the preview also appears in the approval message and queue for a single assignment. Multi-server history retains its summary. Only the visible picker changes. Automatic submits an empty server choice, so the existing allocator rechecks capacity at approval. A specific selection still submits its host UUID. No data migration or worker update.
+
+The browser tests cover 320 and 390 px phones and a desktop, including the last option, the buttons, closing without approval, a fleet with 28 servers and label search, zero capacity, automatic assignment after a capacity race, and split assignment. Only disposable test customers were approved. The production request was inspected read-only. No real trial decisions or host renames are part of this release.
+
 ## P2 · 24 December 2026 · Live dashboard verification
 
 The public Linux web release ee8ba3c includes 8847438. GitHub main was verified, then Linux fast-forwarded to the same checked Git objects via bundles. No migrations were pending. The web service restarted once and Nginx reloaded after its configuration test. The public HTTPS listener uses HTTP/2 and the static include. We did not restart or change the gateway, collectors, workers or payment services.

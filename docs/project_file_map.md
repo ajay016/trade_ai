@@ -1,3 +1,9 @@
+## P2 · Trial server picker
+
+- `web/portal/trials.py` returns the registered code alongside the display label and UUID for the owner review. It also formats the server column and decision confirmation.
+- `web/portal/templates/portal/trials.html`, `web/portal/static/portal/trials.js` and `trials.css` keep the Select2 list in the dialog layout. The server search uses the existing paged endpoint for larger fleets.
+- `web/billing/trials.py` remains the rule owner for reservations, capacity revalidation and notification scheduling. No approval API, customer entitlement, background job or worker changes. Browser regressions live in `web/portal/test_browser.py` and `web/billing/test_commercial_browser.py`.
+
 ## P2 · Production dashboard acceptance
 
 Linux serves the collected web static tree through the public HTTPS site. Account order and permissions belong to the scoped list in `web/portal/views.py`. Both the initial view and polling query load unsorted data into ID maps. The tests in `web/portal/test_navigation_delivery.py` cover scope, ordering and asset URL generation. The live check covered seven owner views plus public login and registration. No account records, subscription rules, worker jobs or customer actions changed.

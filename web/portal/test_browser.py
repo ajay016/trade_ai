@@ -332,6 +332,81 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
                     expect(checks).not_to_contain_text('Waiting for confirmation that trade management is active')
             self.assertEqual(self.page.evaluate('window.accountMarker'), 42)
 
+    def seed_trial_review(self, count):
+        from billing.trials import request_trial
+        from operations.test_group_placement import add_host
+        def seed():
+            for i in range(count):
+                add_host(self.owner, f'worker-{i:02}', 7, display_name=f'Office {i:02}')
+            customer = get_user_model().objects.create_user('trialist', 'trialist@example.test',
+                                                           email_verified_at=timezone.now())
+            return request_trial(customer, self.package.pk, requested_slots=1)
+        trial = self.db(seed)
+        self.login('owner')
+        self.go('/users/free-trials/')
+        return trial
+
+    @override_settings(CAPACITY_HOSTLESS_FIXTURE=False)
+    def test_trial_server_picker_fits_dialog(self):
+        from operations.models import WindowsSeat
+        trial = self.seed_trial_review(1)
+        modal = self.page.locator('#trial-review')
+        for width, height in [(1440,900), (390,844), (320,568)]:
+            self.page.set_viewport_size({'width':width,'height':height})
+            self.page.locator('button[data-review]').click()
+            expect(modal.locator('[data-host-code]')).to_have_text('worker-00')
+            expect(modal.locator('[data-free]')).to_have_text('7 slots free')
+            expect(modal.locator('[data-plan-summary]')).to_contain_text('1 slot requested')
+            expect(modal.locator('[data-host-search]')).to_have_count(0)
+            modal.locator('.select2-selection').click()
+            option = modal.locator('.select2-results__option').filter(has_text='worker-00')
+            expect(option).to_be_visible()
+            self.assertTrue(modal.evaluate("""el => {
+                const bounds = el.getBoundingClientRect();
+                const option = el.querySelector('.select2-results__option:last-child').getBoundingClientRect();
+                const actions = el.querySelector('.actions').getBoundingClientRect();
+                return el.scrollWidth <= el.clientWidth + 1 && option.bottom <= bounds.bottom &&
+                    option.top >= bounds.top && option.bottom <= actions.top + 1 &&
+                    actions.bottom <= bounds.bottom + 1;
+            }"""), width)
+            option.click()
+            expect(modal.locator('[data-assignment]')).to_have_text('Selected Windows server')
+            expect(modal.get_by_role('button',name='Approve on selected server')).to_be_enabled()
+            modal.get_by_role('button',name='Close',exact=True).click()
+        self.db(trial.refresh_from_db)
+        self.assertEqual(trial.state, 'pending')
+        self.assertFalse(self.db(lambda: WindowsSeat.objects.filter(owner_id=trial.owner_id).exists()))
+
+    @override_settings(CAPACITY_HOSTLESS_FIXTURE=False)
+    def test_trial_review_no_capacity_keeps_request_pending(self):
+        trial = self.seed_trial_review(0)
+        self.page.locator('button[data-review]').click()
+        modal = self.page.locator('#trial-review')
+        expect(modal.locator('[data-result]')).to_contain_text('still pending')
+        expect(modal.locator('button[value=approve]')).to_be_disabled()
+        expect(modal.locator('button[value=decline]')).to_be_enabled()
+        self.db(trial.refresh_from_db)
+        self.assertEqual(trial.state, 'pending')
+
+    @override_settings(CAPACITY_HOSTLESS_FIXTURE=False)
+    def test_trial_server_picker_searches_all_pages_and_submits_selection(self):
+        trial = self.seed_trial_review(28)
+        self.page.set_viewport_size({'width':1280,'height':720})
+        modal = self.page.locator('#trial-review')
+        self.page.locator('button[data-review]').click()
+        modal.locator('.select2-selection').click()
+        expect(modal.locator('.select2-results__option').filter(has_text='worker-00')).to_be_visible()
+        self.assertTrue(modal.evaluate('el => el.scrollHeight <= el.clientHeight + 1'))
+        modal.locator('.select2-search__field').fill('Office 27')
+        modal.locator('.select2-results__option').filter(has_text='worker-27').click()
+        expect(modal.locator('[data-host-code]')).to_have_text('worker-27')
+        modal.get_by_role('button',name='Approve on selected server').click()
+        expect(modal.locator('[data-result]')).to_contain_text('1 slot reserved on worker-27')
+        self.db(trial.refresh_from_db)
+        self.assertEqual(self.db(lambda:trial.host.name), 'worker-27')
+        self.go('/users/free-trials/?status=active')
+        expect(self.page.locator('#trial-results')).to_contain_text('worker-27')
+
     @override_settings(CAPACITY_HOSTLESS_FIXTURE=False)
     def test_owner_reviews_distribution_desktop_and_mobile(self):
         from billing.models import BillingPolicy
