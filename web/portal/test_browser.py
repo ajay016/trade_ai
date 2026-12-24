@@ -2985,6 +2985,31 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
             self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
         self.logout();self.login();self.assertEqual(self.go('/controllers/hosts/').status,403)
 
+    def test_navigation_feedback_respects_browser_controls(self):
+        self.login('owner')
+        self.go('/overview/')
+        progress = self.page.locator('.navigation-progress')
+        expect(progress).to_be_hidden()
+        expect(self.page.locator('script[src*="select2.full"]')).to_have_count(0)
+        self.page.locator('main').evaluate("""node => {
+            node.insertAdjacentHTML('afterbegin', '<a id="anchor" href="#content">Jump</a>');
+        }""")
+        self.page.locator('#anchor').click()
+        expect(progress).to_be_hidden()
+        # Observe feedback during the click, before the next document commits.
+        self.page.evaluate("""() => {
+            window.addEventListener('click', () => {
+                sessionStorage.setItem('showed-progress',
+                    String(!document.querySelector('.navigation-progress').hidden));
+            }, {once:true});
+        }""")
+        self.page.locator('#panel-navigation a[href="/accounts/"]').first.click()
+        expect(self.page).to_have_url(self.live_server_url+'/accounts/')
+        self.assertEqual(self.page.evaluate("sessionStorage.getItem('showed-progress')"), 'true')
+        expect(progress).to_be_hidden()
+        self.page.go_back()
+        expect(progress).to_be_hidden()
+
     def test_page_finder_layout_and_keyboard_navigation(self):
         self.login('owner')
         self.go('/controllers/hosts/')

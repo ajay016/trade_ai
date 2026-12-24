@@ -1399,6 +1399,9 @@ def workspace(request,page='overview',account_id=None,customer_id=None):
     menu=['overview','accounts','trades','users','packages','incidents','controllers','help'] if root else ['overview','accounts','trades','subscription','notifications','profile','help']
     c={'title':PAGES[page],'page':page,'root':root,'nav':[(p,PAGES[p]) for p in menu],
        'mobile_nav':[(p,PAGES[p]) for p in menu[:3]]+[('more','More')]}
+    # The directory uses only native row-count buttons and registration inputs.
+    # Keep enhanced selects on detail, report, package and customer search forms.
+    c['native_controls_only'] = page in ('overview', 'profile') or (page == 'accounts' and not account_id)
     c['selected_customer']=selected_customer
     c['account_scope']=request.GET.get('scope','')
     if page == 'profile':
@@ -1418,7 +1421,7 @@ def workspace(request,page='overview',account_id=None,customer_id=None):
             metadata_request.GET=QueryDict('',mutable=True)
             for key in ('scope','customer'):
                 if request.GET.get(key):metadata_request.GET[key]=request.GET[key]
-        if page != 'packages':
+        if page not in ('packages', 'profile', 'users', 'help'):
             c.update(read(metadata_request,accounts.accounts))
         if account_id:
             if not scoped_accounts(request).filter(pk=account_id).exists():raise Http404
@@ -1444,17 +1447,23 @@ def workspace(request,page='overview',account_id=None,customer_id=None):
             from django.utils import timezone
             displayed=[c['selected']] if account_id else c['accounts']
             keys=[row['id'] for row in displayed]
-            requested={str(k) for k in AccountRuntimeControl.objects.filter(account_id__in=keys,desired='running').values_list('account_id',flat=True)}
-            observed={str(k) for k in AccountProcess.objects.filter(account_id__in=keys,state='RUNNING',observed_at__gte=timezone.now()-timedelta(seconds=45)).values_list('account_id',flat=True)}
-            leased={str(k) for k in AccountLease.objects.filter(account_id__in=keys,expires_at__gt=timezone.now()).values_list('account_id',flat=True)}
-            for row in displayed:
-                row['activated']=str(row['id']) in requested
-                row['worker_online']=str(row['id']) in observed & leased
+            if page == 'accounts':
+                requested={str(k) for k in AccountRuntimeControl.objects.filter(account_id__in=keys,desired='running').values_list('account_id',flat=True)}
+                observed={str(k) for k in AccountProcess.objects.filter(account_id__in=keys,state='RUNNING',observed_at__gte=timezone.now()-timedelta(seconds=45)).values_list('account_id',flat=True)}
+                leased={str(k) for k in AccountLease.objects.filter(account_id__in=keys,expires_at__gt=timezone.now()).values_list('account_id',flat=True)}
+                for row in displayed:
+                    row['activated']=str(row['id']) in requested
+                    row['worker_online']=str(row['id']) in observed & leased
             from operations.account_access_status import access_status
             from trading.models import TradingAccount
-            visible_accounts = status_accounts(TradingAccount.visible_to(request.user).filter(pk__in=keys))
-            notices={str(a.pk):access_status(a,viewer=request.user) for a in visible_accounts}
-            states={str(a.pk):login_snapshot(a, notices[str(a.pk)]) for a in visible_accounts}
+            from django.db.models import Prefetch
+            from operations.models import AccountExecutionApproval
+            approvals = AccountExecutionApproval.objects.select_related('actor').only(
+                'account_id', 'enabled', 'expires_at', 'actor__is_active', 'actor__is_superuser')
+            visible_accounts = status_accounts(TradingAccount.visible_to(request.user).filter(pk__in=keys)).prefetch_related(
+                Prefetch('accountexecutionapproval', queryset=approvals, to_attr='display_approval'))
+            notices={str(a.pk):access_status(a,viewer=request.user,preloaded=True) for a in visible_accounts}
+            states={str(a.pk):login_snapshot(a, notices[str(a.pk)]) for a in visible_accounts} if page == 'accounts' else {}
             for row in displayed:
                 row.update(states.get(str(row['id']), {}))
                 row['access_notice']=notices.get(str(row['id']))

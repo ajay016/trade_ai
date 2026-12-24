@@ -3,5 +3,5 @@
 {% block page_styles %}<link rel="stylesheet" href="{% static 'portal/page_layouts.css' %}?v=panel-pages2">{% endblock %}
 {% block layout %}
 {% include 'billing/checkout_partner_dialog.html' %}
-<div class="app">{% include 'portal/sidebar.html' %}<div class="workspace">{% include 'portal/panel_header.html' %}<script src="{% static 'portal/broker_management.js' %}?v=20261124" defer></script>{% block panel_body %}{% endblock %}</div>{% include 'portal/mobile_navigation.html' %}</div>
+<div class="app">{% include 'portal/sidebar.html' %}<div class="workspace">{% include 'portal/panel_header.html' %}{% block panel_body %}{% endblock %}</div>{% include 'portal/mobile_navigation.html' %}</div>
 {% endblock %}

@@ -19,7 +19,14 @@ def date_label(value):
     return value.astimezone(utc_timezone.utc).strftime('%d %b %Y at %H:%M UTC') if value else ''
 
 
-def access_status(account, *, at=None, viewer=None):
+def display_permissions(account, preloaded):
+    if not preloaded:
+        return saved_permissions(account)
+    enrollment = getattr(account, 'brokerenrollment', None)
+    return enrollment.capabilities if enrollment and enrollment.enabled else None
+
+
+def access_status(account, *, at=None, viewer=None, preloaded=False):
     now = at or timezone.now()
     access = subscription_access(account, at=now)
     admin = bool(viewer and viewer.is_superuser)
@@ -78,7 +85,7 @@ def access_status(account, *, at=None, viewer=None):
         remaining = access['remaining']
         if remaining:
             message = f"Choose which accounts will trade. Your package allows {access['slots']}. You can activate {remaining} more."
-            facts = saved_permissions(account)
+            facts = display_permissions(account, preloaded)
             if facts and facts.get('broker_trading_allowed') is False:
                 result['unselected'] = True
                 return restricted(facts)
@@ -139,7 +146,8 @@ def access_status(account, *, at=None, viewer=None):
         if partner_status == 'not_listed':
             return notice(title, message, 'How to link your Exness account', reverse('website-exness-partner'))
         return notice(title, message, tone='warning' if partner_status in ('pending', 'unavailable') else 'danger')
-    approval = AccountExecutionApproval.objects.select_related('actor').filter(pk=account.pk).first()
+    approval = (account.display_approval if preloaded else
+                AccountExecutionApproval.objects.select_related('actor').filter(pk=account.pk).first())
     if approval and (not approval.enabled or not approval.actor.is_active or not approval.actor.is_superuser):
         return notice('Trading permission withdrawn', 'An administrator must review the account’s trading permission before it can run.',
                       'Review trading permission' if admin else '',
@@ -156,7 +164,7 @@ def access_status(account, *, at=None, viewer=None):
     if access['state'] == 'paid' or settings.LOCAL_COMPOSE_CONTAINER:
         from billing.models import PackageAccountChoice
         pending = PackageAccountChoice.objects.filter(pk=account.pk, selected=True, retry_at__isnull=False).first()
-    facts = saved_permissions(account)
+    facts = display_permissions(account, preloaded)
     needs_check = bool(pending or facts and facts.get('broker_trading_allowed') is False)
     stopped = needs_check and not AccountRuntimeControl.objects.filter(pk=account.pk, desired='running').exists()
     if stopped and pending and facts is None:

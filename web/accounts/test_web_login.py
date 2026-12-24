@@ -48,7 +48,8 @@ class TwoStepLoginTests(TestCase):
         self.assertNotIn(secret,str(dict(self.client.session)))
         qr=self.client.get('/login/verify/qr/')
         self.assertEqual(qr.status_code,200);self.assertIn('no-store',qr['Cache-Control'])
-        response=self.client.post('/login/verify/',dict(otp=pyotp.TOTP(secret).now()))
+        code = pyotp.TOTP(secret).now()
+        response=self.client.post('/login/verify/',dict(otp=code))
         self.assertRedirects(response,'/billing/offers/')
         self.assertTrue(RootAuthenticator.objects.get(user=self.user).confirmed)
         self.assertNotIn(PENDING,self.client.session)
@@ -56,7 +57,7 @@ class TwoStepLoginTests(TestCase):
         self.client.post('/logout/');self.begin()
         self.assertNotContains(self.client.get('/login/verify/'),'Secure your account.')
         # Consumed codes cannot be reused to authenticate a new session.
-        self.client.post('/login/verify/',dict(otp=pyotp.TOTP(secret).now()))
+        self.client.post('/login/verify/',dict(otp=code))
         self.assertNotIn('_auth_user_id',self.client.session)
 
     def test_enrolled_owner_goes_to_admin_only_after_verification(self):

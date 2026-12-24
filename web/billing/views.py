@@ -10,10 +10,10 @@ from .models import Subscription, PackageVersion, ExtensionRequest, BillingAudit
 from .services import entitlement, decide_extension, extend_trial, extend_paid_access, issue_invoice, subscription_revision
 
 
-def customer_subscription_state(sub):
+def customer_subscription_state(sub, *, at=None):
     from .customer_access import trading_access
     from .presentation import first_payment_invoice, subscription_display
-    access = trading_access(sub.owner, sub)
+    access = trading_access(sub.owner, sub, at=at)
     return {**access, **subscription_display(sub, access, first_payment_invoice(sub))}
 
 
@@ -122,10 +122,19 @@ def request_extension(request):
 def root_customers(request):
     if not request.user.is_superuser:
         return JsonResponse({"error":"root_required"},status=403)
-    from django.db.models import Count
+    from django.db.models import Count, OuterRef, Prefetch, Subquery
+    from django.utils import timezone
+    from .services import format_subscription_revision, with_entitlement_facts
+
+    # One entitlement snapshot for this page only. Writes still recheck the latest audit.
+    now = timezone.now()
+    latest_audit = BillingAudit.objects.filter(subscription_id=OuterRef("pk")).order_by("-pk")
+    subscriptions = with_entitlement_facts(
+        Subscription.objects.select_related("package"), now
+    ).annotate(directory_latest_audit=Subquery(latest_audit.values("pk")[:1]))
     query=get_user_model().objects.filter(is_superuser=False).exclude(
         team_membership__isnull=False, team_membership__accepted_at=None
-    ).select_related('subscription__package').annotate(account_count=Count('tradingaccount'))
+    ).prefetch_related(Prefetch('subscription', queryset=subscriptions)).annotate(account_count=Count('tradingaccount'))
     from accounts.verification import with_verification, summary
     query=with_verification(query)
     paging=None;headers={}
@@ -144,9 +153,9 @@ def root_customers(request):
         sub=getattr(user,'subscription',None)
         data.append({"id":str(user.public_id),"username":user.username,"email":user.email,"ever_paid":bool(user.ever_paid_at),"account_count":user.account_count,
                      "verification":summary(user),
-                     "subscription":({"id":str(sub.id),"revision":subscription_revision(sub),"package":sub.package.name,
+                     "subscription":({"id":str(sub.id),"revision":format_subscription_revision(sub, sub.directory_latest_audit),"package":sub.package.name,
                                       "package_type":sub.package.get_billing_type_display(),
-                                      "paid_through":sub.paid_through,"trial_end":sub.trial_end,**customer_subscription_state(sub)} if sub else None)})
+                                      "paid_through":sub.paid_through,"trial_end":sub.trial_end,**customer_subscription_state(sub, at=now)} if sub else None)})
     requests=ExtensionRequest.objects.select_related("subscription__owner").filter(status="pending").order_by("created_at","pk")
     from portal.tables import paginate_ordered
     try:

@@ -293,6 +293,10 @@ def entitlement(sub, at=None):
 def subscription_revision(sub):
     """Optimistic version, including expired trials whose visible deadline is null."""
     last_audit=BillingAudit.objects.filter(subscription=sub).order_by("-pk").values_list("pk",flat=True).first()
+    return format_subscription_revision(sub, last_audit)
+
+
+def format_subscription_revision(sub, last_audit):
     return f"{sub.paid_through}|{sub.trial_end}|{last_audit}"
 
 

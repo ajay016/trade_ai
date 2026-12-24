@@ -73,3 +73,23 @@
   dialog[open] { opacity: 1; }
   @starting-style { dialog[open] { opacity: 0; } }
 }
+
+.navigation-progress:not([hidden]) {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 2147483646;
+    pointer-events: none;
+    height: 4px;
+    color: transparent;
+    overflow: hidden;
+    background: linear-gradient(90deg, #ff5b20 70%, #d4f729);
+    transform-origin: left;
+    animation: navigation-progress 9s cubic-bezier(.1,.8,.1,1) forwards;
+}
+@keyframes navigation-progress {
+    from { transform: scaleX(.16); }
+    to { transform: scaleX(.94); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .navigation-progress:not([hidden]) { animation: none; }
+}

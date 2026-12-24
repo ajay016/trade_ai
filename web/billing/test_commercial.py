@@ -147,7 +147,9 @@ class CommercialTests(TestCase):
 
     def test_trial_one_slot_and_individual_duration(self):
         configure_policy(self.root,trial_days=9,trial_enabled=True,automatic_grace_days=1,max_extension_days=15)
-        sub=active_trial(self.user,self.monthly,at=at(10))
+        # Keep the simulated server heartbeat current at the post-lock capacity check.
+        with patch('operations.capacity.timezone.now', return_value=at(10)):
+            sub=active_trial(self.user,self.monthly,at=at(10))
         self.assertEqual(sub.slots,1);self.assertEqual(sub.trial_end,at(19))
         with self.assertRaises(ValidationError):grant_trial(self.root,self.other,self.monthly,2)
         self.assertEqual(entitlement(sub,at(11))['slots'],1)
@@ -165,7 +167,9 @@ class CommercialTests(TestCase):
 
     def test_package_management_preserves_membership_and_excludes_inactive_offers(self):
         from .commercial import manage_package
-        sub=active_trial(self.user,self.monthly,at=at(10))
+        # Keep the simulated server heartbeat current at the post-lock capacity check.
+        with patch('operations.capacity.timezone.now', return_value=at(10)):
+            sub=active_trial(self.user,self.monthly,at=at(10))
         before=entitlement(sub,at(11))
         manage_package(self.root,self.monthly.pk,'deactivate')
         with self.assertRaises(ValidationError):

@@ -1,3 +1,10 @@
+## P2 · Dashboard delivery
+
+- `deploy/linux/tradehum_static.conf` serves only the collected static tree with gzip and immutable caching for hashed files.
+- `web/config/staticfiles.py` generates build-specific static URLs. `web/portal/static/portal/navigation.js` and `motion.css` indicate pending same-site navigation.
+- `web/portal/views.py`, `web/operations/account_access_status.py` and `web/billing/{services,views}.py` reuse per-request display data. Write-time revision and authorization checks stay independent.
+- `web/portal/test_navigation_delivery.py` checks manifest updates, conditional scripts and directory query scaling. `web/portal/test_browser.py` covers navigation progress and browser history.
+
 ## P2 · 24 December 2026 · Customer sign-in and slot availability
 
 - Web identity policy lives in `web/accounts/mfa.py`. The HTML and API boundaries in `web_login.py` and `views.py` share it. `backends.py` reuses password proof and annotates session users. The Profile security view uses password confirmation and the existing short-lived authenticator challenge. `email_login.py` rejects email substitution during pairing. Confirming the first code invalidates previous password-only access.

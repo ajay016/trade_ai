@@ -1,3 +1,7 @@
+## P2 only · Dashboard performance
+
+Web delivery and dashboard read queries changed independently of P1. No research dataset, validation split, holdout, strategy, execution rule or worker artifact changed.
+
 ## P2 · 24 December · Customer sign-in
 
 Web-only rollout for optional customer authenticator setup, responsive forms, queued identity mail and locked Windows capacity checks. [Test evidence](current_project_handoff.md). P1 research, P3, broker workers and trading rules are unchanged.

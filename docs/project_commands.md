@@ -1,3 +1,16 @@
+## P2 · Dashboard delivery verification
+
+In VS Code open the web directory in the P2 checkout. Use the web virtual environment and a dedicated local PostgreSQL test database. In the integrated terminal run
+
+```powershell
+python manage.py check
+python manage.py collectstatic --noinput
+python manage.py test portal.test_workspace portal.test_auth_design portal.test_customer_workspaces operations.test_account_access_status billing team marketing accounts --settings=config.test_settings
+python manage.py test portal.test_navigation_delivery portal.test_browser.TemplateBrowserTests.test_navigation_feedback_respects_browser_controls --settings=config.test_settings
+```
+
+For the Linux public site, run collectstatic with the deployed web environment before restarting tradehum_web. Keep old hashes. Include `/opt/tradehum/deploy/linux/tradehum_static.conf` in the public TLS server only. Ensure Nginx can traverse to and read only the collected public assets. Enable HTTP/2 with the installed Nginx syntax. Leave the private worker gateway alone. Validate with `nginx -t` before reloading. Check a hashed script from the sign-in HTML for HTTP/2, gzip and immutable caching. Verify unversioned URLs revalidate and the manifest is unavailable. Compare owner Overview, Accounts, Packages, Customers, Team management and Marketing Analytics, then check customer Profile and sign-in. Never put a shared cache on authenticated HTML.
+
 ## Customer sign-in and Windows capacity checks · 24 December 2026
 
 On a checkout containing this update, open the repository in VS Code, select the web virtual environment, then open PowerShell at the repository root. Use a local development database and a separate test database. Keep existing web/.env private. No new environment values are required.
