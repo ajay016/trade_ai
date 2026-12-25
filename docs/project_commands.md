@@ -1,5 +1,20 @@
 ## P2 · Verified signup measurement
 
+For the web release on Linux, check the deployment from `/opt/tradehum` with the commands below. Run collection and restart only during deployment. Preserve older static hashes for open browser tabs.
+
+```bash
+git rev-parse HEAD
+sudo -u tradehum .venv/bin/python web/manage.py check
+sudo -u tradehum .venv/bin/python web/manage.py migrate --check
+.venv/bin/python web/manage.py collectstatic --noinput
+systemctl restart tradehum_web
+systemctl is-active tradehum_web nginx
+curl -fsS -H 'DNT: 1' -o /dev/null -w '%{http_code}\n' https://tradehum.com/register/
+curl -fsS -H 'DNT: 1' -o /dev/null -w '%{http_code}\n' https://tradehum.com/ad-measurement/registration/
+```
+
+Proceed only on the expected revision and successful checks. Expect active services, HTTP 200 and 204 respectively. These probes check availability and privacy. Use Events Manager to confirm receipt of a new consented, email-verified signup.
+
 Open the P2 worktree in VS Code and select the web interpreter. The following PowerShell commands use the sibling interpreter and an isolated local PostgreSQL cluster on port 55438. If this checkout has its own interpreter, replace `..\trade_ai\web\.venv` with `web\.venv`. See [marketing checks](marketing_analytics.md#verify-in-vs-code) for setup and live verification.
 
 ```powershell

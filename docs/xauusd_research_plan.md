@@ -1,5 +1,7 @@
 ## P2 only · Web registration measurement
 
+Deployed the website change on 25 December 2026. The remaining live check is receipt of a new consenting verified signup in Meta Events Manager. This does not affect the P1 research plan.
+
 The P2 waiting tab can report a verified signup in the consenting browser when email verification opened elsewhere. This work is isolated from P1, market data, trading logic, workers and execution. See the [measurement handoff](marketing_analytics.md#diagnosing-a-missing-registration).
 
 ## P2 only · Customer directory
