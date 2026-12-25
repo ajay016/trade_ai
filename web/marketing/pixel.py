@@ -9,7 +9,7 @@ from django.db.models import F
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
 from django.utils import timezone
-from django.utils.crypto import salted_hmac
+from django.utils.crypto import constant_time_compare, salted_hmac
 from django.views.decorators.cache import never_cache
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.views.decorators.http import require_GET, require_http_methods
@@ -53,6 +53,8 @@ def preferences(request):
         "ad_landing": public and view != "register",
         "ad_prompt": public and state == "unset" and (view == "register" or "fbclid" in request.GET),
         "ad_measure": state == "allowed" and (public or billing) and request.method == "GET",
+        "ad_wait": (state == "allowed" and view == "identity-inbox" and request.method == "GET"
+                    and bool(waiting_proof(request))),
     }
 
 
@@ -86,17 +88,48 @@ def event(name, key, **data):
     return {"name": name, "id": opaque, "data": data}
 
 
-def conversions(user, consent):
-    if user.is_staff or user.is_superuser or not user.email_verified_at:
+def eligible_signups():
+    return Signup.objects.filter(user__is_active=True, user__signup_pending=False, user__is_staff=False,
+                                 user__is_superuser=False, user__email_verified_at__isnull=False,
+                                 user__team_membership__isnull=True, user__sandbox_memberships__isnull=True)
+
+
+def waiting_proof(request):
+    inbox = request.session.get("identity_inbox") or {}
+    if request.user.is_authenticated or inbox.get("reset") or not inbox.get("email"):
+        return None
+    return request.session.get("signup_proof")
+
+
+def registration(user, consent):
+    if (user.date_joined >= consent and user.email_verified_at
+            and user.email_verified_at >= max(consent, timezone.now() - timedelta(days=7))):
+        return [event("CompleteRegistration", user.public_id)]
+    return []
+
+
+def waiting_registration(request, consent):
+    # Email apps can complete verification in a different browser. Only the
+    # original signup session can check its own result. Never sign it in or
+    # expose a receipt, a verification token or an account identifier here.
+    proof = waiting_proof(request)
+    if not proof:
         return []
-    if not Signup.objects.filter(user=user, user__team_membership__isnull=True,
-                                 user__sandbox_memberships__isnull=True).exists():
+    signup = eligible_signups().select_related("user").only(
+        "user__public_id", "user__password", "user__date_joined", "user__email_verified_at").filter(
+        user__public_id=proof[0], user__email__iexact=request.session["identity_inbox"]["email"],
+        user__date_joined__gte=consent).first()
+    if not signup or not constant_time_compare(proof[1], signup.user.get_session_auth_hash()):
+        return []
+    return registration(signup.user, consent)
+
+
+def conversions(user, consent):
+    if not eligible_signups().filter(user=user).exists():
         return []
     # Allow for a delayed provider callback or a return to billing after closing checkout.
     since = max(consent, timezone.now() - timedelta(days=7))
-    events = []
-    if user.date_joined >= consent and user.email_verified_at >= since:
-        events.append(event("CompleteRegistration", user.public_id))
+    events = registration(user, consent)
     receipts = CryptoCheckout.objects.filter(
         invoice__subscription__owner=user, invoice__kind__in=("monthly", "joining", "package_change"),
         invoice__paid_at__gte=since, invoice__review_required=False, invoice__adjustments__isnull=True,
@@ -114,7 +147,7 @@ def conversions(user, consent):
 @never_cache
 @xframe_options_sameorigin
 @require_GET
-def measurement(request):
+def measurement(request, registration_only=False):
     # This empty document is the only page loading the vendor library. Never pass
     # identity links, payment URLs, page contents or arbitrary query strings to it.
     consent = choice(request)[1]
@@ -122,12 +155,16 @@ def measurement(request):
             or request.headers.get("Sec-Fetch-Dest", "iframe") != "iframe"):
         return HttpResponse(status=204)
     if request.META.get("QUERY_STRING") and (
-            request.user.is_authenticated
+            registration_only or request.user.is_authenticated
             or not re.fullmatch(r"fbclid=[A-Za-z0-9_-]{8,512}", request.META["QUERY_STRING"])):
         return HttpResponse(status=204)
     try:
-        events = (conversions(request.user, consent) if request.user.is_authenticated
-                  else [{"name": "PageView"}])
+        if registration_only:
+            events = waiting_registration(request, consent)
+        elif request.user.is_authenticated:
+            events = conversions(request.user, consent)
+        else:
+            events = [{"name": "PageView"}]
     except DatabaseError:
         log.warning("Ad measurement unavailable")
         return HttpResponse(status=204)

@@ -1,3 +1,7 @@
+## P2 · Verified signup measurement
+
+One new caller on one customer screen. The opt-in check in `web/marketing/pixel.py` enables the waiting script in `web/portal/templates/portal/identity_inbox.html`. The existing `web/marketing/static/marketing/choice.js` checks the new registration-only frame in `web/config/urls.py`. The server validates the original session proof, matching inbox, credential version, consent time and verified customer eligibility. Both paths use the same opaque event ID and the existing browser replay guard. No new owner screen, background job, historical backfill, schema change, email change or change to payment rules. The owner can compare first-party Marketing Analytics with Events Manager. See `web/marketing/test_pixel.py` and the [verification notes](marketing_analytics.md#diagnosing-a-missing-registration).
+
 ## P2 · Customer directory filters
 
 - `web/billing/customer_directory.py` defines the owner directory filters, stable sorting and read-only billing term projections. Keep the projection aligned with entitlement, first-payment presentation and trial queue changes. [Billing change impact](billing_change_impact.md) remains the reference for write rules.

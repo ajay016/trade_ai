@@ -1,3 +1,13 @@
+## P2 · 25 December 2026 · Verified signup measurement
+
+**Local PC** — Worktree `tradehum-pixel` started at shared main `2c35b12`, keeping the P1 checkout unchanged. In Chromium, allowing measurement on signup and completing email verification in a second browser left the original tab without CompleteRegistration. The same-browser control passed. The new opt-in waiting check covers this handoff without signing in the waiting tab, forwarding a verification link, transferring permission or sharing a receipt. It uses the existing event ID and replay protection. See [changed files](project_file_map.md#p2--verified-signup-measurement) and [commands](project_commands.md#p2--verified-signup-measurement).
+
+The broad run passed 251 tests covering marketing, accounts, sign-in UI, trial requests, customer directory, billing and payment handling. After adding more eligibility checks the focused suite passed 10 tests in a fresh database. These counts overlap. Django system checks, migration drift and manifest asset checks passed. No migration or new configuration.
+
+**Live server** — Meta Events Manager listed eight PageView events and no registration or purchase events for 23–25 December. That view cannot establish why any particular signup was missing. The production registration and privacy pages returned 200 with DNT and the original measurement route returned 204. The shared SSH session closed before version and log verification. Deployment and an actual consenting, verified registration in Meta are pending. Keep the next campaign on hold until verified. See [limitations](marketing_analytics.md#diagnosing-a-missing-registration).
+
+**Payment + email** — The tests used in-memory email and intercepted the Meta library. No customer was contacted, no real transaction was made and no ad was published. No change to verification, billing, Windows hosting or execution.
+
 ## P2 · 25 December 2026 · Owner customer directory
 
 Customers now defaults to latest signup first. Sort by date, full name, email or MT5 account count. Search full names, usernames or email, choose a package including historical names, and combine subscription and trial history with signup source, country, verification, MT5 presence and inclusive UTC registration dates. Direct / unknown includes pre-tracking signups. Country is supplied during registration. Payment choices remain independent. These filters do not change access or money.

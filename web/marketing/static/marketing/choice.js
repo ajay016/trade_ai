@@ -1,12 +1,13 @@
 (() => {
-  const {frame, enabled, public: isPublic} = document.currentScript.dataset;
+  const {frame, registration, enabled, public: isPublic} = document.currentScript.dataset;
   const form = document.querySelector('[data-ad-choice]');
+  let registrationReady = false;
   if (navigator.globalPrivacyControl || navigator.doNotTrack === '1') {
     form?.closest('.th-choice')?.remove();
     return;
   }
   function measure() {
-    const url = new URL(frame, location.origin);
+    const url = new URL(registration || frame, location.origin);
     const click = new URLSearchParams(location.search).get('fbclid');
     if (isPublic === 'yes' && click && /^[a-zA-Z0-9_-]{8,512}$/.test(click)) {
       url.searchParams.set('fbclid', click);
@@ -16,8 +17,31 @@
     child.title = 'Ad measurement';
     child.referrerPolicy = 'no-referrer';
     child.src = url.href;
-    child.onload = () => setTimeout(() => child.remove(), 5000);
+    // A pending check returns 204, which may never fire a frame load event.
+    const cleanup = setTimeout(() => child.remove(), 30000);
+    child.onload = () => {
+      clearTimeout(cleanup);
+      setTimeout(() => child.remove(), 5000);
+      if (registration && child.contentDocument?.getElementById('events')) registrationReady = true;
+    };
     document.body.append(child);
+  }
+  if (registration) {
+    // In-app browsers often stay on the inbox while email opens elsewhere.
+    // Check on return and a few times while waiting. The server rechecks
+    // permission and proof on every request before returning any event.
+    let attempts = 0, lastCheck = 0;
+    const check = () => {
+      if (registrationReady || attempts >= 10 || Date.now() - lastCheck < 3000) return;
+      lastCheck = Date.now();
+      attempts++;
+      measure();
+    };
+    window.addEventListener('focus', check);
+    window.addEventListener('pageshow', event => { if (event.persisted) check(); });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+    for (const seconds of [10, 30, 60, 120, 300, 600]) setTimeout(check, seconds * 1000);
+    return;
   }
   if (enabled === 'yes') {
     measure();

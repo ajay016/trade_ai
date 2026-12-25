@@ -1,3 +1,7 @@
+## P2 only · Web registration measurement
+
+The P2 waiting tab can report a verified signup in the consenting browser when email verification opened elsewhere. This work is isolated from P1, market data, trading logic, workers and execution. See the [measurement handoff](marketing_analytics.md#diagnosing-a-missing-registration).
+
 ## P2 only · Customer directory
 
 The owner directory now sorts by registration and filters customer, billing and attribution records. This is a web-only change. P1 research, trading policy, MT5 workers and historical datasets are unchanged.

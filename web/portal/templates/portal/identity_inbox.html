@@ -1,6 +1,8 @@
 {% extends 'portal/auth_shell.html' %}
+{% load static %}
 {% block title %}Check your email · TradeHum{% endblock %}
 {% block auth_content %}
+{% if ad_wait %}<script defer src="{% static 'marketing/choice.js' %}" data-registration="{% url 'ad-registration' %}"></script>{% endif %}
 <div class="auth-kicker">{% if reset %}PASSWORD RECOVERY{% else %}EMAIL VERIFICATION{% endif %}</div>
 <h1 id="access-heading">{% if failed %}Email couldn’t be sent.{% else %}Check your inbox.{% endif %}</h1>
 <p class="auth-intro" role="status">{% if failed %}We couldn’t send the verification email to <strong>{{ email }}</strong>. You can request another copy below.{% elif reset %}If a TradeHum login exists for <strong>{{ email }}</strong>, we’ll send a password reset link shortly.{% else %}If <strong>{{ email }}</strong> is awaiting verification, we’ll send a verification link shortly. Open the TradeHum email and choose <strong>Verify email</strong> to continue.{% endif %}</p>

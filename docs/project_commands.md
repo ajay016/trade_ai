@@ -1,3 +1,16 @@
+## P2 · Verified signup measurement
+
+Open the P2 worktree in VS Code and select the web interpreter. The following PowerShell commands use the sibling interpreter and an isolated local PostgreSQL cluster on port 55438. If this checkout has its own interpreter, replace `..\trade_ai\web\.venv` with `web\.venv`. See [marketing checks](marketing_analytics.md#verify-in-vs-code) for setup and live verification.
+
+```powershell
+..\trade_ai\web\.venv\Scripts\python.exe web\manage.py check
+..\trade_ai\web\.venv\Scripts\python.exe web\manage.py makemigrations --check --dry-run
+..\trade_ai\web\.venv\Scripts\python.exe web\scripts\test_product.py marketing accounts portal.test_auth_design billing.test_nowpayments billing.test_payments billing.test_payment_providers billing.test_billing_navigation billing.test_trial_requests billing.test_customer_directory --keepdb --parallel 1
+..\trade_ai\web\.venv\Scripts\python.exe web\manage.py collectstatic --noinput
+```
+
+Expect no check errors, no new migrations, an OK test result and a versioned `marketing/choice.js`. The browser tests intercept the vendor library and never send Meta a simulated conversion. To run just the consent and verified signup checks use `marketing.test_pixel` in place of the test labels. Local preview uses `python web/manage.py runserver 127.0.0.1:8000` with the selected interpreter. Keep the production Pixel ID out of local settings.
+
 ## P2 · Customer directory checks
 
 Open the P2 worktree's web folder in VS Code and select the web virtual environment. Use your local test PostgreSQL configuration and a disposable test database. To serve the workspace locally run `python manage.py runserver 127.0.0.1:8000`. Sign in as the owner, open Customer management → Customers and check that the first registration is the newest. Try More filters → Signup source → Facebook together with Free trial → Pending approval. Apply filters, flip the name ordering, try page two when available and use Reset. Dates include both days in UTC.

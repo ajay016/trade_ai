@@ -16,6 +16,7 @@ from billing import operations_views as billing_operations
 urlpatterns = [
     path("ad-privacy/", pixel.choices, name="ad-privacy"),
     path("ad-measurement/", pixel.measurement, name="ad-measurement"),
+    path("ad-measurement/registration/", pixel.measurement, {"registration_only": True}, name="ad-registration"),
     path('workspace/marketing/', include('marketing.urls')),
     path('workspace/team/', include('team.urls')),
     path('billing/customer-access/', customer_access_views.manage, name='manage-customer-access'),
