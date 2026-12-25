@@ -1548,7 +1548,7 @@ def workspace(request,page='overview',account_id=None,customer_id=None):
         if page=='subscription' or (page=='packages' and tab!='plans'):
             c['payments']=read(request,payments.workspace)
             if root and (page != 'packages' or tab in ('methods','invoices')):
-                customers=read(request,billing.root_customers)['customers']
+                customers=read(request,billing.root_customers,payment_choices=True)['customers']
                 c['payment_forms']=forms.payment_forms(c['payments'],customers,c['packages'])
             for claim in c['payments']['claims']:
                 if root and claim['status']=='pending':claim['form']=forms.receipt_form(claim)

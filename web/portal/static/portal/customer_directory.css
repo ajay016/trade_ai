@@ -1,0 +1,56 @@
+.app .customer-directory { container: customers / inline-size; }
+.app .directory-filters .directory-fields {
+  display: grid;
+  flex: 1 0 100%;
+  width: 100%;
+  grid-template-columns: minmax(0, 1.35fr) repeat(4, minmax(0, 1fr));
+  align-items: end;
+  gap: 14px;
+}
+.app .directory-filters .directory-fields label {
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.app .directory-fields :is(input,select,.select2) {
+  min-width: 0;
+  max-width: 100%;
+  width: 100%;
+  font-size: 13px;
+  font-weight: 400;
+}
+.app .directory-filters .directory-extra {
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  align-self: center;
+}
+.app .directory-extra summary { font-size: 13px; font-weight: 600; cursor: pointer; padding: 10px 0; }
+.app .directory-extra[open] { flex: 1 0 100%; min-width: 0; }
+.app .directory-extra[open] .directory-fields { margin: 6px 0; }
+.app .directory-extra .directory-fields { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.app .directory-filters .page-size-control { margin: 0 0 0 auto; }
+.app .directory-filters .filter-actions { margin-left: 8px; }
+.app .directory-joined { display: block; margin-top: 5px; line-height: 1.5; }
+.app .customer-directory td[data-label="Customer"] { white-space: normal; overflow-wrap: anywhere; }
+@container customers (width < 980px) {
+  .app .directory-filters .directory-fields { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .app .directory-filters > .directory-fields label:first-child { grid-column: span 2; }
+}
+@container customers (width < 650px) {
+  .app .customer-directory .directory-head p { display: none; }
+  .app .customer-directory .directory-head { padding: 12px; gap: 10px; }
+  .app .directory-extra:not([open]) { margin-right: auto; }
+  .app .directory-filters .page-size-control { flex-basis: 150px!important; }
+  .app .directory-filters .directory-fields { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+  .app .directory-filters .filter-actions { width: 100%; margin: 0; justify-content: space-between; }
+  .app .directory-filters .filter-actions .primary { flex: 1; max-width: 16rem; }
+}
+@container customers (width < 335px) {
+  .app .directory-filters .directory-fields { grid-template-columns: minmax(0,1fr); }
+  .app .directory-filters > .directory-fields label:first-child { grid-column: auto; }
+  .app .directory-filters .page-size-control { margin: 0; }
+}

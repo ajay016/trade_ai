@@ -86,6 +86,16 @@ def options(request,kind):
             team_membership__isnull=False, team_membership__accepted_at=None
         ).filter(Q(email__icontains=term)|Q(username__icontains=term)).order_by('email','pk')
         convert=lambda row:dict(id=str(row.public_id),text=row.email or row.username)
+    elif kind=='directory-countries':
+        if not request.user.is_superuser:return JsonResponse({'error':'owner_required'},status=403)
+        from accounts.models import Country
+        query=Country.objects.filter(Q(name__icontains=term)|Q(code__iexact=term)).order_by('name','code')
+        convert=lambda country:dict(id=country.code,text=country.name)
+    elif kind=='directory-packages':
+        if not request.user.is_superuser:return JsonResponse({'error':'owner_required'},status=403)
+        # Keep retired names searchable without repeating every price revision.
+        query=PackageVersion.objects.filter(name__icontains=term).order_by('name').values_list('name',flat=True).distinct()
+        convert=lambda name:dict(id=name,text=name)
     elif kind=='packages':
         query=PackageVersion.objects.filter(active=True,name__icontains=term).order_by('name','pk')
         convert=lambda row:dict(id=str(row.pk),text=str(row))
@@ -96,4 +106,7 @@ def options(request,kind):
         convert=lambda row:dict(id=str(row.pk),text=row.subscription.owner.email+' · '+str(row.amount)+' '+row.currency)
     else:return JsonResponse({'error':'not_found'},status=404)
     rows=list(query[(page-1)*25:page*25+1])
-    return JsonResponse({'results':[convert(row) for row in rows[:25]],'more':len(rows)>25})
+    results=[convert(row) for row in rows[:25]]
+    if kind in ('directory-packages','directory-countries') and page==1 and not term:
+        results.insert(0,dict(id='',text='All packages' if kind=='directory-packages' else 'All countries'))
+    return JsonResponse({'results':results,'more':len(rows)>25})

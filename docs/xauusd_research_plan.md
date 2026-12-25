@@ -1,3 +1,7 @@
+## P2 only · Customer directory
+
+The owner directory now sorts by registration and filters customer, billing and attribution records. This is a web-only change. P1 research, trading policy, MT5 workers and historical datasets are unchanged.
+
 ## P2 only · Trial review
 
 Free trial server selection now shows the enrolled server code. Portal presentation and regression tests only. No P1 or trading research changes.

@@ -1,3 +1,13 @@
+## P2 · Customer directory checks
+
+Open the P2 worktree's web folder in VS Code and select the web virtual environment. Use your local test PostgreSQL configuration and a disposable test database. To serve the workspace locally run `python manage.py runserver 127.0.0.1:8000`. Sign in as the owner, open Customer management → Customers and check that the first registration is the newest. Try More filters → Signup source → Facebook together with Free trial → Pending approval. Apply filters, flip the name ordering, try page two when available and use Reset. Dates include both days in UTC.
+
+```powershell
+python manage.py test billing.test_customer_directory portal.test_tables portal.test_workspace portal.test_customer_workspaces portal.test_navigation_delivery accounts.test_verification_controls billing.test_billing_navigation billing.test_trial_requests team.test_access portal.test_browser.TemplateBrowserTests.test_customer_directory_filters portal.test_browser.TemplateBrowserTests.test_owner_personal_accounts_and_explicit_customer_workspace portal.test_browser.TemplateBrowserTests.test_directory_package_edit_and_customer_records_navigation portal.test_browser.TemplateBrowserTests.test_extension_modal_motion_focus_scope_and_save portal.test_browser.TemplateBrowserTests.test_extension_request_owner_decision_and_direct_extension portal.test_customer_verification_browser billing.test_commercial_browser.BillingBrowserTests.test_owner_and_customer_billing_journeys --settings=config.test_settings
+```
+
+The tests cover filtering, owner permissions, pagination, actions, registration and billing. Expect an OK summary. A missing Chromium executable means the web environment needs `python -m playwright install chromium`. A 400 for a hand-edited link indicates invalid filter or date input. Open /users/ to clear it. A missing picker or stale stylesheet on a deployed server calls for checking the release and collected static manifest.
+
 ## P2 · Free trial review
 
 In the isolated P2 checkout open web in VS Code and select the web virtual environment. Use local PostgreSQL test settings and run

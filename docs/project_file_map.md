@@ -1,3 +1,10 @@
+## P2 · Customer directory filters
+
+- `web/billing/customer_directory.py` defines the owner directory filters, stable sorting and read-only billing term projections. Keep the projection aligned with entitlement, first-payment presentation and trial queue changes. [Billing change impact](billing_change_impact.md) remains the reference for write rules.
+- `web/billing/views.py` exposes the existing guarded customer JSON list. `web/portal/views.py` requests separate payment form choices. `web/portal/options.py` supplies paged, owner-only package and country search.
+- `web/portal/templates/portal/customers_table.html` and `web/portal/static/portal/customer_directory.css` render the owner Customers page. No customer-facing screen, delegation grant, background job, account or stored billing state changes.
+- `web/billing/test_customer_directory.py` exercises filters, package transitions, authorization and page two. `web/portal/test_browser.py` covers actual Select2 and responsive rendering.
+
 ## P2 · Trial server picker
 
 - `web/portal/trials.py` returns the registered code alongside the display label and UUID for the owner review. It also formats the server column and decision confirmation.

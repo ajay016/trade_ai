@@ -1,3 +1,9 @@
+## P2 · 25 December 2026 · Owner customer directory
+
+Customers now defaults to latest signup first. Sort by date, full name, email or MT5 account count. Search full names, usernames or email, choose a package including historical names, and combine subscription and trial history with signup source, country, verification, MT5 presence and inclusive UTC registration dates. Direct / unknown includes pre-tracking signups. Country is supplied during registration. Payment choices remain independent. These filters do not change access or money.
+
+The isolated local PostgreSQL and Chromium run passed all 110 tests listed at the top of project_commands.md. It covered the owner/customer boundary, multiple pages, pending versus expired billing and trials, extensions, resend and verification, and layouts from 320 to 1440 px. A separate temporary production-style collectstatic build verified the hashed CSS and JS. No schema or worker changes. At the time of testing the Linux shared SSH session was unavailable. Live acceptance and the first-party campaign comparison need the connection. No Meta changes were made.
+
 ## P2 · Free trial server review
 
 The previous trial dialog had a separate optional server search and clipped Select2 results. The review now shows the package, requested slots, proposed registered Windows server code and free slots. A display label is an editable nickname that can disagree with a machine name. The code in the preview also appears in the approval message and queue for a single assignment. Multi-server history retains its summary. Only the visible picker changes. Automatic submits an empty server choice, so the existing allocator rechecks capacity at approval. A specific selection still submits its host UUID. No data migration or worker update.

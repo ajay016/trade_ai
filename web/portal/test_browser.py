@@ -1341,6 +1341,43 @@ class TemplateBrowserTests(StaticLiveServerTestCase):
             expect(self.page.get_by_role('link', name='Add account', exact=True)).to_be_in_viewport()
             self.assertLessEqual(self.page.evaluate('document.documentElement.scrollWidth'), width)
 
+    def test_customer_directory_filters(self):
+        self.login('owner')
+        self.go('/users/')
+        area = self.page.locator('.customer-directory')
+        rows = area.locator('tbody tr')
+        expect(rows.first).to_contain_text(self.b.email)
+        expect(area.locator('[name=sort]')).to_have_value('-joined')
+        folder = Path(__file__).resolve().parents[2]/'data/product_platform/browser'
+        folder.mkdir(parents=True, exist_ok=True)
+        for width in (1440, 1024, 768, 390, 320):
+            self.page.set_viewport_size({'width':width,'height':900})
+            self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'), width)
+            self.assertTrue(area.locator('form.directory-filters').evaluate('e=>e.scrollWidth<=e.clientWidth+1'), width)
+            if width in (1440, 390):
+                self.page.screenshot(path=str(folder/f'filters-{width}.png'), animations='disabled')
+        def select(name, label):
+            area.locator(f'select[name="{name}"] + .select2').click()
+            if name == 'package':
+                self.page.locator('.select2-dropdown input').fill('Start')
+            self.page.get_by_role('option', name=label, exact=True).click()
+        self.page.set_viewport_size({'width':390,'height':850})
+        select('package', 'Starter')
+        select('trial', 'Active trial')
+        select('sort', 'Name (A–Z)')
+        area.get_by_text('More filters', exact=True).click()
+        select('accounts', 'Has MT5 accounts')
+        area.get_by_role('button', name='Apply filters').click()
+        expect(rows).to_have_count(1)
+        expect(rows.first).to_contain_text(self.a.email)
+        expect(area.locator('[name=package]')).to_have_value('Starter')
+        expect(area.locator('[name=sort]')).to_have_value('name')
+        expect(area.locator('.directory-extra')).to_have_attribute('open', '')
+        self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'))
+        area.get_by_role('link', name='Reset', exact=True).click()
+        expect(rows).to_have_count(2)
+        expect(rows.first).to_contain_text(self.b.email)
+
     def test_owner_personal_accounts_and_explicit_customer_workspace(self):
         self.db(lambda:TradingAccount.objects.create(owner=self.owner,label='Owner personal',broker='Fixture'))
         self.login('owner');self.go('/accounts/')

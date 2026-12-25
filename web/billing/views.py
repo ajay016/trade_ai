@@ -119,7 +119,7 @@ def request_extension(request):
 
 @require_GET
 @authenticated
-def root_customers(request):
+def root_customers(request, *, payment_choices=False):
     if not request.user.is_superuser:
         return JsonResponse({"error":"root_required"},status=403)
     from django.db.models import Count, OuterRef, Prefetch, Subquery
@@ -137,21 +137,25 @@ def root_customers(request):
     ).prefetch_related(Prefetch('subscription', queryset=subscriptions)).annotate(account_count=Count('tradingaccount'))
     from accounts.verification import with_verification, summary
     query=with_verification(query)
-    paging=None;headers={}
-    if request.GET.get('page') or request.GET.get('page_size') or request.GET.get('sort'):
-        from portal.tables import paginate
-        from django.db.models import Q
+    from .customer_directory import directory, FILTERS
+    paging=None;headers={};controls={}
+    if payment_choices:
+        # The payment form has its own filters and historically used this selection order.
+        users=query.order_by('pk')[:100]
+    elif any(key in request.GET for key in ('page','page_size','sort','search','package','country','joined_from','joined_to',*FILTERS)):
         try:
-            search=request.GET.get('search','').strip()
-            if len(search)>100:raise ValueError
-            if search:query=query.filter(Q(username__icontains=search)|Q(email__icontains=search))
-            users,paging,headers=paginate(request,query,{'email':'email','name':'username','joined':'date_joined'},'email')
-        except (ValueError,OverflowError):return JsonResponse({'error':'invalid_table_query'},status=400)
-    else:users=query.order_by('pk')[:100]
+            users,paging,headers,controls=directory(request,query,now)
+        except (ValueError,OverflowError):
+            return JsonResponse({'error':'invalid_table_query','detail':'Check the customer filters and date range. The start date must be on or before the end date.'},status=400)
+    else:users=query.order_by('-date_joined','pk')[:100]
     data=[]
     for user in users:
         sub=getattr(user,'subscription',None)
         data.append({"id":str(user.public_id),"username":user.username,"email":user.email,"ever_paid":bool(user.ever_paid_at),"account_count":user.account_count,
+                     "name":user.get_full_name() or user.username, "joined":user.date_joined,
+                     "country":getattr(user,'directory_country',None),
+                     "source":FILTERS['source'].get(getattr(user,'directory_source',None)),
+                     "trial":getattr(user,'directory_trial',None),
                      "verification":summary(user),
                      "subscription":({"id":str(sub.id),"revision":format_subscription_revision(sub, sub.directory_latest_audit),"package":sub.package.name,
                                       "package_type":sub.package.get_billing_type_display(),
@@ -162,7 +166,7 @@ def root_customers(request):
         requests, request_page=paginate_ordered(request,requests,prefix='extension_',default_size=10 if paging else 100)
     except ValueError:
         return JsonResponse({'error':'invalid_table_query'},status=400)
-    return JsonResponse({"customers":data,"paging":paging,"headers":headers,"request_page":request_page,"requests":[{"id":str(r.id),"username":r.subscription.owner.username,
+    return JsonResponse({"customers":data,"paging":paging,"headers":headers,"directory":controls,"request_page":request_page,"requests":[{"id":str(r.id),"username":r.subscription.owner.username,
                          "days":r.days,"reason":r.reason} for r in requests]})
 
 

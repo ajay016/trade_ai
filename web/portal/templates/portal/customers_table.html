@@ -1,9 +1,120 @@
-{% load presentation static %}<script src="{% static 'portal/customer_verification.js' %}" defer></script><link rel="stylesheet" href="{% static 'portal/customer_verification.css' %}?v=directory2"><section class="panel customer-directory"><header class="directory-head"><div><h2>Customer directory <span class="count-pill">{{ paging.count }}</span></h2><p>Open a customer’s trades, review payments or update their access.</p></div><a class="button" href="/packages/">Manage packages</a></header><form method="get" class="table-filters"><label>Search customers<input name="search" maxlength="100" placeholder="Email or name" value="{{ request.GET.search }}"></label>{% include 'portal/page_size.html' %}<div class="filter-actions"><button class="primary">Search</button><a href="/users/">Reset</a></div></form><div class="table-scroll"><table class="data-table"><thead><tr><th class="serial-heading" scope="col" aria-label="Serial number">#</th><th aria-sort="{{ headers.email.direction }}"><a href="{{ headers.email.url }}">Customer ↕</a></th><th>Current package</th><th>Email verification</th><th>Access management</th></tr></thead><tbody>{% for customer in customers %}<tr><td class="serial-cell" data-label="#">{% row_number paging forloop.counter0 %}</td><td data-label="Customer"><strong>{{ customer.email }}</strong><div class="customer-row-actions"><a class="panel-action" href="{% url 'customer-accounts' customer.id %}">View accounts ({{ customer.account_count }})</a><a class="panel-action" href="/users/{{ customer.id }}/billing/">Billing &amp; payments</a><a class="panel-action" href="/trades/?customer={{ customer.id }}&amp;kind=trade">Trading history</a></div></td><td data-label="Current package">{% if customer.subscription %}<strong class="plan-title">{% if customer.subscription.state == 'trial' or customer.subscription.trial_end and not customer.ever_paid %}Free trial{% else %}{{ customer.subscription.pending_package_name|default:customer.subscription.package }}{% endif %}</strong><small>{% if customer.subscription.awaiting_activation %}{{ customer.subscription.pending_slots }} account{{ customer.subscription.pending_slots|pluralize }} after activation{% else %}{{ customer.account_count }} of {{ customer.subscription.slots }} accounts{% endif %}{% if customer.subscription.state != 'trial' %} · {{ customer.subscription.pending_package_type|default:customer.subscription.package_type }}{% endif %}</small>{% endif %}<span class="badge" data-extension-state>{{ customer.subscription.subscription_label|default:'No subscription' }}</span>{% if customer.subscription.access_until %}<small>Through {{ customer.subscription.access_until|utcstamp }} UTC</small>{% endif %}</td><td data-label="Email verification" data-verification-cell>{% include 'portal/customer_verification.html' %}</td><td data-label="Access management">{% if customer.form %}<button type="button" class="panel-action strong" data-grant-extension hidden
-    aria-haspopup="dialog" aria-controls="customer-extension" data-customer="{{ customer.email }}"
-    data-paid="{{ customer.subscription.paid_through|yesno:'true,false' }}"
-    data-base="{% firstof customer.subscription.paid_through customer.subscription.trial_end '' %}"
-    data-url="{% url 'customer-direct-extension' customer.subscription.id %}"
-    data-revision="{{ customer.subscription.revision }}">Grant an extension</button>
-    <small role="status" data-extension-result></small>
-    <noscript><details><summary>Grant an extension</summary>{% include 'portal/form.html' with form=customer.form %}</details></noscript>{% else %}No subscription to extend{% endif %}</td></tr>{% empty %}<tr><td colspan="5" class="table-empty"><strong>{% if request.GET.search %}No matching customers</strong>Try another email or name.{% else %}No customers yet</strong>New signups will appear here.{% endif %}</td></tr>{% endfor %}</tbody></table></div>{% include 'portal/pagination.html' %}</section>
+{% load presentation static %}
+<script src="{% static 'portal/customer_verification.js' %}" defer></script>
+<link rel="stylesheet" href="{% static 'portal/customer_verification.css' %}">
+<link rel="stylesheet" href="{% static 'portal/customer_directory.css' %}">
+<section class="panel customer-directory">
+  <header class="directory-head"><div><h2>Customer directory <span class="count-pill">{{ paging.count }}</span></h2><p>Open a customer’s trades, review payments or update their access.</p></div><a class="button" href="/packages/">Manage packages</a></header>
+  <form method="get" action="/users/" class="table-filters directory-filters" aria-label="Filter customers">
+    <div class="directory-fields">
+      <label>Search customers
+        <input type="search" name="search" maxlength="100" placeholder="Name, email or username" value="{{ request.GET.search }}">
+      </label>
+      <label>Package
+        <select name="package" aria-label="Package" data-options-url="{% url 'workspace-options' 'directory-packages' %}">
+          <option value="">All packages</option>
+          {% if request.GET.package %}<option value="{{ request.GET.package }}" selected>{{ request.GET.package }}</option>{% endif %}
+        </select>
+      </label>
+      <label>Subscription
+        <select name="subscription" aria-label="Subscription">
+          <option value="">All subscriptions</option>
+          {% for value, text in directory.subscription.items %}<option value="{{ value }}"{% if request.GET.subscription == value %} selected{% endif %}>{{ text }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Free trial
+        <select name="trial" aria-label="Free trial">
+          <option value="">All trial statuses</option>
+          {% for value, text in directory.trial.items %}<option value="{{ value }}"{% if request.GET.trial == value %} selected{% endif %}>{{ text }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Sort by
+        <select name="sort" aria-label="Sort by">
+          {% for value, text in directory.sort.items %}<option value="{{ value }}"{% if paging.sort == value %} selected{% endif %}>{{ text }}</option>{% endfor %}
+        </select>
+      </label>
+    </div>
+    <details class="directory-extra"{% if directory.extra %} open{% endif %}>
+      <summary>More filters{% if directory.extra %} <span class="count-pill">{{ directory.extra }}</span>{% endif %}</summary>
+      <div class="directory-fields">
+        <label>Country
+          <select name="country" aria-label="Country" data-options-url="{% url 'workspace-options' 'directory-countries' %}">
+            <option value="">All countries</option>
+            {% if directory.country_name %}<option value="{{ request.GET.country }}" selected>{{ directory.country_name }}</option>{% endif %}
+          </select>
+        </label>
+        <label>Signup source
+          <select name="source" aria-label="Signup source">
+            <option value="">All sources</option>
+            {% for value, text in directory.source.items %}<option value="{{ value }}"{% if request.GET.source == value %} selected{% endif %}>{{ text }}</option>{% endfor %}
+          </select>
+        </label>
+        <label>Email verification
+          <select name="verification" aria-label="Email verification">
+            <option value="">All emails</option>
+            {% for value, text in directory.verification.items %}<option value="{{ value }}"{% if request.GET.verification == value %} selected{% endif %}>{{ text }}</option>{% endfor %}
+          </select>
+        </label>
+        <label>Trading accounts
+          <select name="accounts" aria-label="Trading accounts">
+            <option value="">All customers</option>
+            {% for value, text in directory.accounts.items %}<option value="{{ value }}"{% if request.GET.accounts == value %} selected{% endif %}>{{ text }}</option>{% endfor %}
+          </select>
+        </label>
+        <label>Registered from (UTC)<input type="date" name="joined_from" value="{{ request.GET.joined_from }}"></label>
+        <label>Registered to (UTC)<input type="date" name="joined_to" value="{{ request.GET.joined_to }}"></label>
+      </div>
+    </details>
+    {% include 'portal/page_size.html' %}
+    <div class="filter-actions"><a href="/users/">Reset</a><button type="submit" class="primary">Apply filters</button></div>
+  </form>
+  <div class="table-scroll">
+    <table class="data-table">
+      <thead><tr>
+        <th class="serial-heading" scope="col" aria-label="Serial number">#</th>
+        <th aria-sort="{{ headers.name.direction }}"><a href="{{ headers.name.url }}">Customer ↕</a></th>
+        <th>Current package</th><th>Email verification</th><th>Access management</th>
+      </tr></thead>
+      <tbody>
+      {% for customer in customers %}
+        <tr>
+          <td class="serial-cell" data-label="#">{% row_number paging forloop.counter0 %}</td>
+          <td data-label="Customer">
+            {% if customer.name and customer.name != customer.email %}<strong>{{ customer.name }}</strong>{% endif %}
+            <div>{{ customer.email }}</div>
+            <small class="directory-joined">Joined <time datetime="{{ customer.joined }}">{{ customer.joined|utcstamp|slice:":19" }} UTC</time> · {{ customer.source }}{% if customer.country %} · {{ customer.country }}{% endif %}</small>
+            <div class="customer-row-actions"><a class="panel-action" href="{% url 'customer-accounts' customer.id %}">View accounts ({{ customer.account_count }})</a><a class="panel-action" href="/users/{{ customer.id }}/billing/">Billing &amp; payments</a><a class="panel-action" href="/trades/?customer={{ customer.id }}&amp;kind=trade">Trading history</a></div>
+          </td>
+          <td data-label="Current package">
+            {% if customer.subscription %}
+              <strong class="plan-title">{{ customer.subscription.pending_package_name|default:customer.subscription.package }}</strong>
+              <small>{% if customer.subscription.awaiting_activation %}{{ customer.subscription.pending_slots }} account{{ customer.subscription.pending_slots|pluralize }} after activation{% else %}{{ customer.account_count }} of {{ customer.subscription.slots }} accounts{% endif %}{% if customer.subscription.state != 'trial' %} · {{ customer.subscription.pending_package_type|default:customer.subscription.package_type }}{% endif %}</small>
+            {% endif %}
+            <span class="badge" data-extension-state>{% if customer.subscription.state == 'trial' %}Free trial{% else %}{{ customer.subscription.subscription_label|default:'No subscription' }}{% endif %}</span>
+            {% if customer.subscription.access_until %}<small>Through {{ customer.subscription.access_until|utcstamp }} UTC</small>{% endif %}
+            {% if customer.trial == 'pending' %}<small>Trial pending approval</small>
+            {% elif customer.trial == 'declined' %}<small>Trial declined</small>
+            {% elif customer.trial == 'expired' %}<small>Trial expired</small>
+            {% elif customer.trial == 'subscribed' %}<small>Subscribed after trial</small>{% endif %}
+          </td>
+          <td data-label="Email verification" data-verification-cell>{% include 'portal/customer_verification.html' %}</td>
+          <td data-label="Access management">{% if customer.form %}<button type="button" class="panel-action strong" data-grant-extension hidden
+            aria-haspopup="dialog" aria-controls="customer-extension" data-customer="{{ customer.email }}"
+            data-paid="{{ customer.subscription.paid_through|yesno:'true,false' }}"
+            data-base="{% firstof customer.subscription.paid_through customer.subscription.trial_end '' %}"
+            data-url="{% url 'customer-direct-extension' customer.subscription.id %}"
+            data-revision="{{ customer.subscription.revision }}">Grant an extension</button>
+            <small role="status" data-extension-result></small>
+            <noscript><details><summary>Grant an extension</summary>{% include 'portal/form.html' with form=customer.form %}</details></noscript>{% else %}No subscription to extend{% endif %}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="5" class="table-empty">
+          {% if directory.filtered %}<strong>No matching customers</strong>Try fewer filters or <a href="/users/">reset all filters</a>.
+          {% else %}<strong>No customers yet</strong>New signups will appear here.{% endif %}
+        </td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include 'portal/pagination.html' %}
+</section>
 {% include 'portal/extension_dialog.html' %}
