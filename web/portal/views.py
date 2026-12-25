@@ -1562,7 +1562,7 @@ def workspace(request,page='overview',account_id=None,customer_id=None):
                 forms.field('slots','Account slots','number',1),forms.field('days','Trial days (blank uses owner default)','number',required=False)])
             for customer in c['customers']:
                 sub=customer['subscription']
-                if sub and not sub.get('awaiting_activation'):customer['form']=forms.form('extend','Grant extension',[forms.field('days','Extension days','number'),forms.field('reason','Extension reason'),forms.field('expected_revision','','hidden',sub['revision'])],target=sub['id'],note='Trial days add to its end. Paid extensions are the total days beyond original expiry.')
+                if sub and sub.get('paid_through') and not sub.get('awaiting_activation'):customer['form']=forms.form('extend','Grant extension',[forms.field('days','Extension days','number'),forms.field('reason','Extension reason'),forms.field('expected_revision','','hidden',sub['revision'])],target=sub['id'],note='Paid extensions are the total days beyond original expiry.')
             for item in c['requests']:
                 item['form']=forms.form('extension_decision','Save decision',[forms.field('approve','Decision','select',options=[('false','Decline'),('true','Approve within policy')]),forms.field('reason','Decision reason')],target=item['id'])
     except PageError as exc:

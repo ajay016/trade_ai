@@ -15,6 +15,13 @@ class Command(BaseCommand):
         parser.add_argument('--owner',required=True)
         actions=parser.add_subparsers(dest='action',required=True)
         actions.add_parser('run-now')
+        trial = actions.add_parser('trial-schedule')
+        trial.add_argument('operation', choices=['show', 'extend', 'shorten', 'end'])
+        trial.add_argument('--customer', required=True, help='Exact customer email')
+        trial.add_argument('--revision')
+        trial.add_argument('--end-at', help='UTC YYYY-MM-DDTHH:MM')
+        trial.add_argument('--reason')
+        trial.add_argument('--confirmed', action='store_true')
         actions.add_parser('nowpayments-status', help='Check merchant settings and USD minimums without creating an invoice')
         from billing.job_groups import GROUPS
         delivery = actions.add_parser('retry-delivery')
@@ -49,7 +56,21 @@ class Command(BaseCommand):
         try:
             actor=get_user_model().objects.get(username=options['owner']);root_required(actor)
             action=options['action']
-            if action == 'run-now':
+            if action == 'trial-schedule':
+                from billing.models import Subscription
+                from billing.trial_schedule import adjust, controls
+                from django.utils import timezone
+                sub = Subscription.objects.select_related('owner').get(owner__email__iexact=options['customer'])
+                if options['operation'] == 'show':
+                    result = controls(sub, timezone.now())
+                    if not result:
+                        raise CommandError('No adjustable trial for this customer.')
+                else:
+                    sub, audit = adjust(actor, sub.pk, action=options['operation'],
+                                        expected_revision=options['revision'], reason=options['reason'],
+                                        end_at=options['end_at'], confirmed=options['confirmed'])
+                    result = {'action':audit.action, 'deadline':sub.trial_end.isoformat(), 'email':'queued'}
+            elif action == 'run-now':
                 from billing.background import run_now
                 result = run_now(actor)
             elif action == 'nowpayments-status':

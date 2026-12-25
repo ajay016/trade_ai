@@ -1,3 +1,7 @@
+## 26 December 2026 · P2 trial administration only
+
+The [trial deadline editor](project_file_map.md#p2--individual-trial-deadlines) passed isolated local tests. Production deployment and inbox verification remain separate. No change to P1 research, datasets, trading signals or execution strategy.
+
 ## P2 only · Web registration measurement
 
 Deployed the website change on 25 December 2026. The remaining live check is receipt of a new consenting verified signup in Meta Events Manager. This does not affect the P1 research plan.

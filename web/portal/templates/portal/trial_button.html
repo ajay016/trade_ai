@@ -1,0 +1,6 @@
+<button type="button" class="panel-action strong" data-trial-edit
+  {% if billing %}id="trial-extension"{% endif %}
+  aria-haspopup="dialog" aria-controls="trial-editor" data-customer="{{ email }}" data-plan="{{ plan }}"
+  data-start="{{ schedule.start }}" data-end="{{ schedule.end }}" data-revision="{{ schedule.revision }}"
+  data-active="{{ schedule.active|yesno:'true,false' }}" data-url="{% url 'customer-trial-schedule' schedule.id %}">{% if schedule.active %}Manage trial{% else %}Extend trial{% endif %}</button>
+<small role="status" data-trial-result></small>

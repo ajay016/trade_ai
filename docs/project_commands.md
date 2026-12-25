@@ -1,3 +1,33 @@
+## P2 · Individual trial deadlines
+
+**Owner panel.** Open [Free trials → Active](https://tradehum.com/users/free-trials/?status=active) or [Customers → Active trial](https://tradehum.com/users/?trial=active). In local development use the same paths on the local website. Open **Manage trial** beside the intended customer. The owner's customer billing page has the same editor. Check email, plan, start and current end. Choose a day and enter a time in UTC. The preview shows the change. The +2 days shortcut adds a weekend to the current end of an active trial. It never runs automatically. Set the reason and save. Shortening requires a future time. For immediate expiry choose **End trial now**, check the customer again and confirm. No trades are closed and no accounts are deleted by this action. Existing complimentary or team access is separate.
+
+**Email and status.** Refresh the Active or Expired queue to see the most recent change email. Queued means delivery is pending. Accepted by mail server means the sender accepted the message. Inbox delivery remains unconfirmed. A stale edit requires refreshing the current deadline before retrying. A disabled or unverified customer may need account review. Paid renewal grace is separate.
+
+**Equivalent commands.** Open the isolated checkout in VS Code. Select Python: Select Interpreter and choose the sibling web virtual environment. Run these commands from the web folder. In a server shell open the deployed web folder with its Python environment. Replace OWNER and CUSTOMER with the primary owner's username and the exact customer email. Run show first and copy the complete revision, including any spaces. The examples below are alternatives. Each write changes access and queues one real email in production. Use a fresh revision each time.
+
+```bash
+python manage.py product_billing_operations --owner OWNER trial-schedule show --customer CUSTOMER
+python manage.py product_billing_operations --owner OWNER trial-schedule extend --customer CUSTOMER --revision "REVISION" --end-at "YYYY-MM-DDTHH:MM" --reason "Weekend closure"
+python manage.py product_billing_operations --owner OWNER trial-schedule shorten --customer CUSTOMER --revision "REVISION" --end-at "YYYY-MM-DDTHH:MM" --reason "Corrected deadline"
+python manage.py product_billing_operations --owner OWNER trial-schedule end --customer CUSTOMER --revision "REVISION" --confirmed --reason "Customer requested cancellation"
+```
+
+**Local verification.** From the isolated checkout on this PC, use its own disposable PostgreSQL cluster and the sibling web interpreter. The local start command is needed only if that cluster is stopped. $py holds the interpreter path for this PowerShell session. The first test command checks existing workflows, the second checks the editor and worker release, and collectstatic builds the assets. Stop this test cluster only if you started it. The test runner creates or reuses a separate test database. The schema check should detect no migration drift and the test output should say OK.
+
+```powershell
+$py = '..\trade_ai\web\.venv\Scripts\python.exe'
+& $py web/scripts/local_postgres.py start --bin 'E:\Software\PostgreSQL18\bin'
+& $py web/manage.py check
+& $py web/manage.py makemigrations --check --dry-run
+& $py web/scripts/test_product.py billing.tests billing.test_trial_requests billing.test_customer_directory --parallel 1 --keepdb
+& $py web/scripts/test_product.py billing.test_trial_schedule operations.test_capacity_reservations.ReservationTests.test_owner_ends_trial_immediately_but_physical_slot_waits_for_worker operations.test_capacity_reservations.ReservationTests.test_expired_trial_stops_only_its_worker_and_waits_for_remote_confirmation operations.test_capacity_reservations.ReservationTests.test_offline_trial_release_claim_waits_for_a_concurrent_extension portal.test_browser.TemplateBrowserTests.test_billing_trial_extension_inline_is_owner_only_and_retry_safe portal.test_browser.TemplateBrowserTests.test_extension_request_owner_decision_and_direct_extension portal.test_browser.TemplateBrowserTests.test_extension_modal_motion_focus_scope_and_save portal.test_browser.TemplateBrowserTests.test_active_trial_queue_shorten_then_end portal.test_browser.TemplateBrowserTests.test_extension_modal_paid_deadline_and_ceiling portal.test_browser.TemplateBrowserTests.test_trial_server_picker_fits_dialog portal.test_browser.TemplateBrowserTests.test_trial_review_no_capacity_keeps_request_pending portal.test_browser.TemplateBrowserTests.test_trial_server_picker_searches_all_pages_and_submits_selection --parallel 1 --keepdb
+& $py web/manage.py collectstatic --noinput
+& $py web/scripts/local_postgres.py stop --bin 'E:\Software\PostgreSQL18\bin'
+```
+
+**Release.** Apply operations migration 0049 before starting the updated website and communications processes. Run `python manage.py migrate --noinput` followed by `python manage.py collectstatic --noinput` in the target environment. Reload web and communications code together before making edits. No new settings or Windows worker update. Only test delivery with an authorized test customer.
+
 ## P2 · Verified signup measurement
 
 For the web release on Linux, check the deployment from `/opt/tradehum` with the commands below. Run collection and restart only during deployment. Preserve older static hashes for open browser tabs.

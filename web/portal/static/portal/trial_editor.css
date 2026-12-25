@@ -1,0 +1,86 @@
+[data-trial-result]:empty {display:none}
+.app [data-trial-result]:not(:empty) {display:block;max-width:30ch;margin-top:6px;color:var(--desk-success);white-space:normal}
+#trial-editor {
+  margin:auto;padding:0;width:min(500px,calc(100vw - 22px));max-width:none;
+  max-height:calc(100dvh - 26px);overflow:auto;overscroll-behavior:contain;
+  color:var(--desk-ink);background:var(--desk-surface);border:1px solid var(--desk-line);border-radius:20px;
+  box-shadow:0 25px 85px #111e2540;font:14px/1.35 'Segoe UI',system-ui,sans-serif;text-align:left
+}
+#trial-editor[open] {animation:te-show .17s ease-out}
+#trial-editor::backdrop {background:#10201cb0;backdrop-filter:blur(3px)}
+#trial-editor [hidden] {display:none}
+#trial-editor * {box-sizing:border-box}
+#trial-editor header,#trial-editor .te-month,#trial-editor .te-tools,#trial-editor .te-choice,#trial-editor footer {
+  display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0
+}
+#trial-editor header {padding:16px 22px;background:var(--desk-sidebar);color:var(--desk-on-sidebar)}
+#trial-editor header div {min-width:0}
+#trial-editor h2 {margin:0;color:inherit;font-size:21px;letter-spacing:-.5px}
+#trial-editor p {margin:0}
+#trial-editor #te-person {font-size:13px;color:var(--desk-sidebar-muted);overflow-wrap:anywhere;margin-top:3px}
+#trial-editor button {
+  display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--desk-line);border-radius:10px;
+  min-height:36px;min-width:0;padding:6px 12px;margin:0;font:600 13px/1.15 'Segoe UI',system-ui,sans-serif;
+  background:var(--desk-surface);box-shadow:none;color:var(--desk-ink);cursor:pointer
+}
+#trial-editor button:hover:enabled {background:var(--desk-accent-soft);border-color:var(--desk-accent)}
+#trial-editor button:disabled {opacity:.4;cursor:default}
+#trial-editor header button {flex:0 0 36px;color:inherit;background:#ffffff15;font-size:22px;border:0}
+#trial-editor header button:hover:enabled {background:#ffffff30}
+#trial-editor form {display:block;padding:0;margin:0}
+#trial-editor .te-body {padding:18px 22px;display:grid;gap:14px}
+#trial-editor .te-range {display:grid;grid-template-columns:1fr 1fr;background:var(--desk-sunken);border:1px solid var(--desk-line);border-radius:13px;padding:12px 0}
+#trial-editor .te-range div {padding:0 13px}
+#trial-editor .te-range div+div {border-left:1px solid var(--desk-line)}
+#trial-editor .te-range span,#trial-editor .te-choice span {display:block;font-size:12px;color:var(--desk-muted);margin-bottom:3px}
+#trial-editor strong {font-weight:650;font-variant-numeric:tabular-nums}
+#trial-editor .te-tools {gap:6px;flex-wrap:wrap}
+#trial-editor .te-tools div {display:flex;gap:4px}
+#trial-editor .te-tools button {min-height:30px;font-size:12px;border-radius:20px;padding:4px 9px}
+#trial-editor .te-calendar {padding:8px 12px 10px;border:1px solid var(--desk-line);border-radius:14px;margin:9px 0 12px;background:var(--desk-sunken)}
+#trial-editor .te-month {margin-bottom:6px}
+#trial-editor .te-month button {font-size:20px;min-height:30px;width:33px;padding:2px}
+#trial-editor .te-days {display:grid;gap:3px;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center}
+#trial-editor .te-days span {padding:2px 0;color:var(--desk-muted);font-size:11px;font-weight:600}
+#trial-editor .te-days button {background:transparent;min-height:32px;padding:2px;border-color:transparent;font-weight:500;font-variant-numeric:tabular-nums}
+#trial-editor .te-days [aria-current] {border-color:var(--desk-accent)}
+#trial-editor .te-days [aria-pressed=true],#trial-editor .te-days [aria-pressed=true]:hover {
+  background:var(--desk-sidebar);color:var(--desk-on-sidebar);font-weight:700;border-color:var(--desk-sidebar)
+}
+#trial-editor label {font-size:13px;font-weight:600;display:grid;gap:5px;margin:0}
+#trial-editor .te-choice {align-items:end}
+#trial-editor .te-choice label {flex:0 0 auto;font-size:12px;color:var(--desk-muted);font-weight:400}
+#trial-editor textarea,#trial-editor input {
+  display:block;border:1px solid var(--desk-line);background:var(--desk-sunken);color:var(--desk-ink);
+  font:400 14px/1.3 'Segoe UI',system-ui,sans-serif;padding:9px 11px;border-radius:10px;width:100%;min-width:0
+}
+#trial-editor input {font-weight:600;min-height:37px;padding:5px 9px;max-width:145px}
+#trial-editor textarea {resize:vertical;min-height:52px;height:58px}
+#trial-editor .te-summary {font-size:12px;margin-top:4px;color:var(--desk-accent-ink);font-weight:600}
+#trial-editor .te-mail {display:flex;gap:7px;color:var(--desk-muted);font-size:12px;align-items:flex-start}
+#trial-editor .te-mail svg {flex:none}
+#trial-editor footer {padding:13px 22px;border-top:1px solid var(--desk-line);position:sticky;bottom:0;background:var(--desk-surface);justify-content:flex-end}
+#trial-editor footer .primary {background:var(--desk-accent);color:var(--desk-action-ink);border-color:transparent;min-height:39px}
+#trial-editor footer .primary:hover:enabled {filter:brightness(.95)}
+#trial-editor [data-end-now] {margin-right:auto;color:var(--desk-danger);padding-inline:3px;border-color:transparent;background:transparent}
+#trial-editor .te-warning {padding:16px;border:1px solid var(--desk-danger);border-radius:12px}
+#trial-editor .te-warning strong,#trial-editor .te-error {color:var(--desk-danger)}
+#trial-editor .te-warning p {margin:7px 0 14px}
+#trial-editor .te-error:empty {display:none}
+#trial-editor footer .te-danger {background:var(--desk-danger);color:white}
+@keyframes te-show {from {opacity:0;transform:translateY(8px) scale(.99)}}
+@media(prefers-reduced-motion:reduce){#trial-editor[open]{animation:none}}
+@media(max-width:480px){
+  #trial-editor {font-size:13px;border-radius:15px}
+  #trial-editor .te-body {padding:12px;gap:11px}
+  #trial-editor .te-range div {padding:0 9px}
+  #trial-editor header,#trial-editor footer {padding:12px;gap:5px}
+  #trial-editor .te-calendar {padding:7px;margin:8px 0}
+  #trial-editor .te-days {gap:2px}
+  #trial-editor .te-days button {min-height:34px}
+  #trial-editor .te-tools button {padding:4px 6px}
+  #trial-editor footer button {font-size:12px;padding:6px 8px}
+  #trial-editor .te-choice {gap:6px}
+  #trial-editor input {max-width:128px}
+  #trial-editor textarea {font-size:16px}
+}

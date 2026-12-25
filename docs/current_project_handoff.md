@@ -1,3 +1,13 @@
+## P2 · 26 December 2026 · Individual trial deadlines
+
+**Local PC** — Branch `feature/trial-schedule` in the isolated `tradehum-pixel` checkout. The primary owner can set one customer's end date and time or explicitly end the trial. The original start stays fixed. Three owner screens share the calendar. See the [file map](project_file_map.md#p2--individual-trial-deadlines) and [owner instructions and exact commands](project_commands.md#p2--individual-trial-deadlines). P1 and local Docker are unchanged.
+
+56 billing, request and directory tests passed. Another 19 tests passed across trial editing, reservation release and eight browser journeys. The first calendar assertion assumed a zero-padded day. The corrected test accepts the displayed date across locales. Inspected test captures at 320, 390, 768 and 1440 pixels under ignored `data/product_platform/browser/trial-editor/`. Django checks, migration drift and local static collection passed.
+
+**Live server** — Local feature only. The next release needs operations migration 0049, static collection and updated web and communications processes. No Windows installation changes. Verify one authorized test customer's displayed deadline on the deployed site before relying on it. The separate PostgreSQL incident stays open.
+
+**Payment + email** — No payment changes. A saved trial adjustment queues a customer notice atomically. Tested text and HTML, private reasons, changed recipients, retry, stale requests and rollback with simulated email. No customer data changed on production, no real messages sent. Confirm actual delivery during live acceptance.
+
 ## P2 · 25 December 2026 · Verified signup measurement
 
 **Local PC** — Worktree `tradehum-pixel` started at shared main `2c35b12`, keeping the P1 checkout unchanged. In Chromium, allowing measurement on signup and completing email verification in a second browser left the original tab without CompleteRegistration. The same-browser control passed. The new opt-in waiting check covers this handoff without signing in the waiting tab, forwarding a verification link, transferring permission or sharing a receipt. It uses the existing event ID and replay protection. See [changed files](project_file_map.md#p2--verified-signup-measurement) and [commands](project_commands.md#p2--verified-signup-measurement).

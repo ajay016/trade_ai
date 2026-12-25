@@ -90,17 +90,18 @@
               <small>{% if customer.subscription.awaiting_activation %}{{ customer.subscription.pending_slots }} account{{ customer.subscription.pending_slots|pluralize }} after activation{% else %}{{ customer.account_count }} of {{ customer.subscription.slots }} accounts{% endif %}{% if customer.subscription.state != 'trial' %} · {{ customer.subscription.pending_package_type|default:customer.subscription.package_type }}{% endif %}</small>
             {% endif %}
             <span class="badge" data-extension-state>{% if customer.subscription.state == 'trial' %}Free trial{% else %}{{ customer.subscription.subscription_label|default:'No subscription' }}{% endif %}</span>
-            {% if customer.subscription.access_until %}<small>Through {{ customer.subscription.access_until|utcstamp }} UTC</small>{% endif %}
+            {% if customer.subscription.access_until %}<small data-access-until>Through {{ customer.subscription.access_until|utcstamp }} UTC</small>{% endif %}
             {% if customer.trial == 'pending' %}<small>Trial pending approval</small>
             {% elif customer.trial == 'declined' %}<small>Trial declined</small>
             {% elif customer.trial == 'expired' %}<small>Trial expired</small>
             {% elif customer.trial == 'subscribed' %}<small>Subscribed after trial</small>{% endif %}
           </td>
           <td data-label="Email verification" data-verification-cell>{% include 'portal/customer_verification.html' %}</td>
-          <td data-label="Access management">{% if customer.form %}<button type="button" class="panel-action strong" data-grant-extension hidden
+          <td data-label="Access management">{% if customer.trial_schedule %}
+            {% include "portal/trial_button.html" with schedule=customer.trial_schedule email=customer.email plan=customer.subscription.package %}
+          {% elif customer.form %}<button type="button" class="panel-action strong" data-grant-extension hidden
             aria-haspopup="dialog" aria-controls="customer-extension" data-customer="{{ customer.email }}"
-            data-paid="{{ customer.subscription.paid_through|yesno:'true,false' }}"
-            data-base="{% firstof customer.subscription.paid_through customer.subscription.trial_end '' %}"
+            data-base="{{ customer.subscription.paid_through }}"
             data-url="{% url 'customer-direct-extension' customer.subscription.id %}"
             data-revision="{{ customer.subscription.revision }}">Grant an extension</button>
             <small role="status" data-extension-result></small>
@@ -118,3 +119,5 @@
   {% include 'portal/pagination.html' %}
 </section>
 {% include 'portal/extension_dialog.html' %}
+
+{% include "portal/trial_editor.html" %}

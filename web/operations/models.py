@@ -227,7 +227,8 @@ class TrialRequest(models.Model):
 
 
 class TrialNotification(models.Model):
-    request = models.ForeignKey(TrialRequest, on_delete=models.CASCADE)
+    request = models.ForeignKey(TrialRequest, null=True, on_delete=models.CASCADE)
+    change = models.OneToOneField('billing.BillingAudit', null=True, on_delete=models.CASCADE)
     kind = models.CharField(max_length=15)
     destination = models.CharField(max_length=254)
     delivery_started_at = models.DateTimeField(null=True)
@@ -237,7 +238,12 @@ class TrialNotification(models.Model):
     issue = models.CharField(max_length=80, blank=True)
 
     class Meta:
-        constraints = [models.UniqueConstraint(fields=['request', 'kind', 'destination'], name='trial_notification_once')]
+        constraints = [
+            models.UniqueConstraint(fields=['request', 'kind', 'destination'], name='trial_notification_once'),
+            models.CheckConstraint(name='trial_notification_source', condition=(
+                models.Q(kind='change', change__isnull=False, request__isnull=True) |
+                (~models.Q(kind='change') & models.Q(change__isnull=True, request__isnull=False)))),
+        ]
 
 
 class TrialTerminalRelease(models.Model):

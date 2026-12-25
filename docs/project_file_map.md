@@ -1,3 +1,10 @@
+## P2 · Individual trial deadlines
+
+- `web/billing/trial_schedule.py` owns eligibility, UTC parsing, revision protection, the audit and email transaction. `billing/services.py` sends the two existing trial extension paths through this same recording step. `billing/views.py`, `config/urls.py` and `billing/management/commands/product_billing_operations.py` expose the owner API and CLI.
+- The three owner entry points use `portal/views.py`, `portal/trials.py`, `billing/portal.py` and their templates `customers_table.html`, `trials.html`, `billing/customer.html`. Shared `portal/trial_button.html`, `portal/trial_editor.html` and `portal/static/portal/trial_editor.{js,css}` provide the calendar, confirmation and status. `extension_dialog.js` remains for paid access.
+- `operations/models.py`, migration `0049_trial_change_notifications` and `billing/trial_notifications.py` connect one notice per audit to the existing communications worker. Existing request notices keep their links. Existing expiration and terminal release jobs enforce the deadline.
+- `billing/test_trial_schedule.py`, `operations/test_capacity_reservations.py`, `portal/test_browser.py` cover the new behavior. [Impact and release checks](billing_change_impact.md#p2--individual-trial-deadlines) · [Operator commands](project_commands.md#p2--individual-trial-deadlines).
+
 ## P2 · Verified signup measurement
 
 Linux release `a3db9f0` serves the updated inbox and hashed choice script. The browser-only receipt check and outstanding provider confirmation are documented in the [handoff](current_project_handoff.md#p2--25-december-2026--verified-signup-measurement).

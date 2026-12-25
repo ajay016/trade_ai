@@ -125,6 +125,7 @@ def root_customers(request, *, payment_choices=False):
     from django.db.models import Count, OuterRef, Prefetch, Subquery
     from django.utils import timezone
     from .services import format_subscription_revision, with_entitlement_facts
+    from .trial_schedule import controls as trial_controls
 
     # One entitlement snapshot for this page only. Writes still recheck the latest audit.
     now = timezone.now()
@@ -151,13 +152,14 @@ def root_customers(request, *, payment_choices=False):
     data=[]
     for user in users:
         sub=getattr(user,'subscription',None)
-        data.append({"id":str(user.public_id),"username":user.username,"email":user.email,"ever_paid":bool(user.ever_paid_at),"account_count":user.account_count,
+        revision = format_subscription_revision(sub, sub.directory_latest_audit) if sub else None
+        data.append({"trial_schedule":trial_controls(sub, now, revision),"id":str(user.public_id),"username":user.username,"email":user.email,"ever_paid":bool(user.ever_paid_at),"account_count":user.account_count,
                      "name":user.get_full_name() or user.username, "joined":user.date_joined,
                      "country":getattr(user,'directory_country',None),
                      "source":FILTERS['source'].get(getattr(user,'directory_source',None)),
                      "trial":getattr(user,'directory_trial',None),
                      "verification":summary(user),
-                     "subscription":({"id":str(sub.id),"revision":format_subscription_revision(sub, sub.directory_latest_audit),"package":sub.package.name,
+                     "subscription":({"id":str(sub.id),"revision":revision,"package":sub.package.name,
                                       "package_type":sub.package.get_billing_type_display(),
                                       "paid_through":sub.paid_through,"trial_end":sub.trial_end,**customer_subscription_state(sub, at=now)} if sub else None)})
     requests=ExtensionRequest.objects.select_related("subscription__owner").filter(status="pending").order_by("created_at","pk")
@@ -232,3 +234,26 @@ def root_direct_extension(request, subscription_id):
     except (ValueError,TypeError,KeyError,ValidationError,Subscription.DoesNotExist):
         return JsonResponse({"error":"invalid_extension","detail":"Check duration, reason and this subscription's extension ceiling."},status=400)
     return JsonResponse({"subscription":entitlement(sub),"revision":subscription_revision(sub),"deadline":deadline})
+
+
+@require_POST
+@authenticated
+def root_trial_schedule(request, subscription_id):
+    from .services import format_subscription_revision
+    from .trial_schedule import adjust
+    if not request.user.is_superuser:
+        return JsonResponse({"error": "root_required"}, status=403)
+    try:
+        body = json.loads(request.body)
+        keys = {"action", "reason", "expected_revision"}
+        if not isinstance(body, dict) or not keys <= body.keys() <= keys | {"end_at", "confirmed"}:
+            raise ValueError
+        sub, audit = adjust(request.user, subscription_id, **body)
+    except Subscription.DoesNotExist:
+        return JsonResponse({"detail": "Subscription no longer available."}, status=404)
+    except ValidationError as exc:
+        return JsonResponse({"detail": " ".join(exc.messages)}, status=409 if getattr(exc, "code", "") == "stale" else 400)
+    except (TypeError, ValueError):
+        return JsonResponse({"detail": "Check the trial change and try again."}, status=400)
+    return JsonResponse({"action": audit.action, "deadline": sub.trial_end,
+                         "revision": format_subscription_revision(sub, audit.pk), "email": "queued"})

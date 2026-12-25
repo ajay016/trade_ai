@@ -1,0 +1,52 @@
+{% load static %}
+<link rel="stylesheet" href="{% static 'portal/trial_editor.css' %}">
+<script defer src="{% static 'portal/trial_editor.js' %}"></script>
+<dialog id="trial-editor" aria-labelledby="te-title" aria-describedby="te-person">
+  <header>
+    <div><h2 id="te-title">Manage trial</h2><p id="te-person"></p></div>
+    <button type="button" data-dismiss aria-label="Close trial editor">×</button>
+  </header>
+  <form>{% csrf_token %}
+    <div class="te-body">
+      <div class="te-range">
+        <div><span>Started · UTC</span><strong data-start></strong></div>
+        <div><span data-current>Current end · UTC</span><strong data-end></strong></div>
+      </div>
+      <div data-schedule>
+        <div class="te-tools">
+          <strong>New end date</strong>
+          <div aria-label="Extend from current end" role="group">
+            <button type="button" data-days="1">+1 day</button>
+            <button type="button" data-days="2">+2 days</button>
+            <button type="button" data-days="7">+7 days</button>
+          </div>
+        </div>
+        <div class="te-calendar">
+          <div class="te-month"><button type="button" aria-label="Previous month" data-step="-1">‹</button>
+            <strong aria-live="polite" id="te-month"></strong>
+            <button type="button" aria-label="Next month" data-step="1">›</button>
+          </div>
+          <div class="te-days" role="group" aria-labelledby="te-month"></div>
+        </div>
+        <div class="te-choice">
+          <div><span>Selected end · UTC</span><strong data-selected></strong></div>
+          <label>Time (UTC)<input type="time" name="time" step="60" required></label>
+        </div>
+        <p class="te-summary" aria-live="polite"></p>
+      </div>
+      <div class="te-warning" hidden>
+        <strong>End this trial immediately?</strong>
+        <p>Trial access will stop now. This does not close open trades, delete accounts or cancel a separate subscription.</p>
+        <button type="button" data-back>Keep editing</button>
+      </div>
+      <label>Internal reason<textarea name="reason" rows="2" required maxlength="300" placeholder="For example, market closed over the weekend"></textarea></label>
+      <p class="te-mail"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="m3 7 9 6 9-6"/></svg>The customer gets an email with the change. Your reason stays private.</p>
+      <p role="alert" class="te-error"></p>
+    </div>
+    <footer>
+      <button type="button" data-end-now>End trial now</button>
+      <button type="button" data-dismiss>Cancel</button>
+      <button type="submit" class="primary" disabled>Save change</button>
+    </footer>
+  </form>
+</dialog>

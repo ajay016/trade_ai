@@ -1,11 +1,16 @@
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
-from django.db.models import Prefetch, Q
+from django.db.models import OuterRef, Prefetch, Q, Subquery
 from django.http import HttpResponseBadRequest, JsonResponse
 from django.shortcuts import get_object_or_404, render
+from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
+
+from billing.models import BillingAudit
 from billing.portal import access
+from billing.services import format_subscription_revision
+from billing.trial_schedule import controls
 from billing.trials import FILTERS, trial_options, decide, pending, requests
 from operations.models import TrialNotification, TrialRequest
 from .tables import paginate
@@ -29,8 +34,15 @@ def queue(request):
     if status not in FILTERS:
         return HttpResponseBadRequest('Unknown trial status.')
     mail = TrialNotification.objects.filter(kind__in=('requested', 'approved')).order_by('pk')
-    rows = requests().filter(status=status).prefetch_related(
+    now = timezone.now()
+    latest = BillingAudit.objects.filter(subscription_id=OuterRef('owner__subscription__pk')).order_by('-pk')
+    rows = requests(now).filter(status=status).prefetch_related(
         Prefetch('trialnotification_set', queryset=mail, to_attr='customer_mail'))
+    if status in ('active', 'expired'):
+        change_mail = TrialNotification.objects.filter(change__subscription_id=OuterRef('owner__subscription__pk'))
+        rows = rows.select_related('owner__subscription').annotate(
+            latest_audit=Subquery(latest.values('pk')[:1]),
+            latest_change=Subquery(change_mail.order_by('-pk').values('pk')[:1]))
     query = request.GET.get('q', '').strip()
     if query:
         rows = rows.filter(Q(owner__email__icontains=query) | Q(owner__username__icontains=query))
@@ -40,8 +52,13 @@ def queue(request):
         page, paging, _ = paginate(request, rows, {'date':'submitted_at'}, 'date')
     except ValueError:
         return HttpResponseBadRequest('Invalid request or page.')
+    changes = TrialNotification.objects.in_bulk(
+        [item.latest_change for item in page if getattr(item, 'latest_change', None)])
     for item in page:
         item.server_name = _server_name(item)
+        if status in ('active', 'expired') and (sub := getattr(item.owner, 'subscription', None)):
+            item.change_mail = changes.get(item.latest_change)
+            item.schedule = controls(sub, now, format_subscription_revision(sub, item.latest_audit))
     return render(request, 'portal/trials.html', {'title':'Free trials', 'rows':page, 'paging':paging,
                   'filters':FILTERS, 'status':status, 'query':query})
 

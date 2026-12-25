@@ -1,3 +1,4 @@
+from datetime import datetime
 from django.conf import settings
 from django.core.mail import send_mail
 from django.template.loader import render_to_string
@@ -6,17 +7,42 @@ from operations.models import TrialNotification
 from operations.capacity_alerts import send_telegram, allowed_destination
 
 
+def change_message(audit):
+    def stamp(value):
+        return datetime.fromisoformat(value).strftime('%d %b %Y at %H:%M UTC')
+
+    verb = {'trial_extended': 'extended', 'trial_shortened': 'shortened', 'trial_ended': 'ended'}[audit.action]
+    subject = f'Your TradeHum free trial has been {verb}'
+    # Use the committed snapshot even when two adjustments arrive before
+    # delivery. The internal reason is for the owner only.
+    detail = (f'Your {audit.after["package"]} trial started on {stamp(audit.after["trial_start"])}. '
+              f'Its previous end was {stamp(audit.before["trial_end"])}. ')
+    deadline = stamp(audit.after['trial_end'])
+    if verb == 'ended':
+        detail += f'Trial access ended on {deadline}. You can choose a package to continue.'
+    else:
+        detail += f'Your updated trial end is {deadline}.'
+    return subject, detail
+
+
 def transmit(row):
     from .trials import requests
-    customer = row.kind in ('requested', 'approved')
+    customer = row.kind in ('requested', 'approved', 'change')
     if not customer and not allowed_destination(row.kind, row.destination):
         return False
-    item = requests().get(pk=row.request_id)
-    if customer and (not item.owner.is_active or item.owner.email != row.destination or
-                     (settings.REQUIRE_VERIFIED_EMAIL and not item.owner.email_verified_at)):
-        return False
+    if row.kind == 'change':
+        owner = row.change.subscription.owner
+    else:
+        item = requests().get(pk=row.request_id)
+        owner = item.owner
+    if customer and (not owner.is_active or not row.destination or owner.email != row.destination or
+                     (settings.REQUIRE_VERIFIED_EMAIL and not owner.email_verified_at)):
+        return 'Customer email no longer eligible.' if row.kind == 'change' else False
     origin = (settings.IDENTITY_PUBLIC_URL or settings.PUBLIC_WEB_URL).rstrip('/')
-    if row.kind == 'requested':
+    if row.kind == 'change':
+        subject, detail = change_message(row.change)
+        link, action = origin + reverse('customer-offers'), 'View packages'
+    elif row.kind == 'requested':
         if item.status != 'pending':
             return False
         subject = 'We received your TradeHum free trial request'

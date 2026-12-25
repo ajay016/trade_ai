@@ -14,9 +14,9 @@
     trigger = button;
     form.reset();
     feedback.textContent = '';
-    const {customer, paid, base} = button.dataset;
+    const {customer, base} = button.dataset;
     dialog.querySelector('#extension-customer').textContent = customer;
-    const rule = paid === 'true' ? 'Enter total days beyond the paid deadline.' : 'Days are added to the existing trial deadline.';
+    const rule = 'Enter total days beyond the paid deadline.';
     dialog.querySelector('.extension-context').textContent = base ? rule + ' Deadline: ' + clock.format(new Date(base)) + ' UTC.' : rule;
     dialog.showModal();
     form.elements.days.focus({preventScroll:true});
@@ -68,7 +68,6 @@
       if (!response.ok) throw new Error(data.detail || 'The extension could not be granted. Check your owner access and try again.');
       const deadline = clock.format(new Date(data.deadline)) + ' UTC';
       trigger.dataset.revision = data.revision;
-      if (trigger.dataset.paid !== 'true') trigger.dataset.base = data.deadline;
       const row = trigger.closest('tr');
       row.querySelector('[data-extension-state]').textContent = data.subscription.state;
       row.querySelector('[data-extension-result]').textContent = 'Extension saved through ' + deadline + '.';

@@ -2,16 +2,18 @@
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError
 from django.http import HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.cache import never_cache
+from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
 from .commercial import configure_policy, publish_package, choose_plan, record_payment, payment_balance, cancel_subscription, set_customer_rate, calculate_day, request_paid_access, void_partial_payment
 from .forms import PolicyForm, PackageForm, ProfitPackageForm, TrialForm, MonthlyGraceForm, MonthlyPlanForm, PaymentForm, SelectionForm, RateForm
 from .models import BillingPolicy, PackageVersion, Subscription, Invoice, DailyProfit
-from .services import entitlement, extend_trial, subscription_revision
+from .services import entitlement
+from .trial_schedule import controls as trial_controls
 from .commercial import edit_paid_allowance, revise_package
 
 
@@ -257,19 +259,6 @@ def customer(request, customer_id=None):
             if request.POST.get('action')=='cancel':
                 cancel_subscription(request.user,sub.pk)
                 result='Cancellation recorded. Monthly access lasts through the paid cycle; profit-sharing new entries stop.'
-            elif request.POST.get('action')=='extend_trial' and request.user.is_superuser:
-                with transaction.atomic():
-                    trial=Subscription.objects.select_for_update().get(pk=sub.pk)
-                    if subscription_revision(trial)!=request.POST.get('expected_revision'):
-                        raise ValidationError('The trial changed. Check its current deadline before submitting again.')
-                    days=request.POST.get('days','')
-                    reason=request.POST.get('reason','').strip()
-                    if not days.isdecimal() or not 1 <= int(days) <= 366 or not 1 <= len(reason) <= 300:
-                        raise ValidationError('Enter 1 to 366 whole days and a reason of up to 300 characters.')
-                    if trial.paid_through or trial.profit_started_at:
-                        raise ValidationError('This subscription already has paid access.')
-                    updated=extend_trial(request.user,trial.pk,int(days),reason)
-                result=updated.trial_end.strftime('Trial extended through %d %b %Y at %H:%M UTC.')
             elif request.POST.get('action') == 'allowance' and request.user.is_superuser:
                 edit_paid_allowance(request.user, sub.pk, int(request.POST.get('slots','')),
                                     int(request.POST.get('previous_slots','')), request.POST.get('reason',''))
@@ -305,7 +294,6 @@ def customer(request, customer_id=None):
     rows=[];paging=None
     current_rate=None;scheduled_rate=None
     if sub:
-        from django.utils import timezone
         from datetime import timezone as utc
         today=timezone.now().astimezone(utc.utc).date()
         current_rate=sub.share_percent_override if sub.share_percent_override is not None else sub.package.share_percent
@@ -382,8 +370,7 @@ def customer(request, customer_id=None):
         'free_accounts':TradingAccount.objects.filter(owner=owner,environment='live',team_included=False) if summary.get('complimentary') and owner==request.user else (),
         'free_selected':summary.get('free_selected'),
         'capacity_choice':capacity_choice,'sub':sub,'access_state':access_state,'renewal_price':renewal_price,'renewal_unit':renewal_unit,'invoices':rows,
-        'trial_revision':subscription_revision(sub) if request.user.is_superuser and sub and sub.trial_end
-                        and not owner.ever_paid_at and not sub.paid_through and not sub.profit_started_at else None,
+        'trial_schedule':trial_controls(sub, timezone.now()) if request.user.is_superuser else None,
         'paging':paging,'profit_days':days,'days_page':days_page,'error':error,'rate_form':rate_form,
         'current_rate':current_rate,'scheduled_rate':scheduled_rate},result,400 if error else 200)
 

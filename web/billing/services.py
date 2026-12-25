@@ -38,11 +38,10 @@ def extend_trial(actor, subscription_id, days, reason):
     sub = Subscription.objects.select_for_update().select_related("owner").get(pk=subscription_id)
     if sub.owner.ever_paid_at or not sub.trial_start or not sub.trial_end or type(days) is not int or days <= 0 or not reason.strip():
         raise ValidationError("Only an unpaid trial can be extended with positive days and a reason")
-    before = sub.trial_end
-    sub.trial_end += timedelta(days=days)
-    sub.save(update_fields=["trial_end"])
-    BillingAudit.objects.create(actor=actor,subscription=sub,action="trial_extended",reason=reason,
-                               before={"trial_end":before.isoformat()},after={"trial_end":sub.trial_end.isoformat()})
+    from .trial_schedule import save_change
+    if sub.paid_through or sub.profit_started_at or sub.cancelled_at or sub.payment_hold or days > 366:
+        raise ValidationError("Only an unpaid trial can be extended by up to 366 days.")
+    save_change(actor, sub, "extend", sub.trial_end + timedelta(days=days), reason, timezone.now())
     return sub
 
 

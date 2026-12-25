@@ -14,6 +14,12 @@ The Meta browser event consumes existing paid invoice and credited provider evid
 | --- | --- | --- |
 | Trial timing and paid capacity | Signup and a pending trial request reserve nothing. Trial approval and allocation commit together. As of 20 December, both approval and reconciliation read the default clock after acquiring the pool lock so a simultaneous approval cannot lose its seat to an older timestamp. A paid shortage generates one waiting notice and a follow-up when capacity is reserved, including customers who never opened the account form. The sender rechecks access, available reservations and superseding requests. [Callers and test scope](billing_change_impact.md#19-december--trial-and-subscription-emails-before-advertising) | Confirm deployed job health, actual inbox delivery and links on a controlled signup and server addition. |
 
+## 26 December · Individual trial adjustments
+
+| Rule | Enforcement | Remaining acceptance |
+| --- | --- | --- |
+| Trial deadline and notices | Three owner screens and an equivalent CLI. One unpaid trial, unchanged start, explicit end confirmation, stale-write protection and one private audit plus one customer email per change. Two existing days-based paths also queue the notice. Immediate expiry uses the existing worker release checks. [Tests and affected paths](billing_change_impact.md#p2--individual-trial-deadlines) | Apply migration 0049 and verify deployed access and a controlled mailbox. |
+
 ## P1 R2 source audit
 
 **Local PC** · [Impact and owners](project_file_map.md#p1-r2-source-audit).

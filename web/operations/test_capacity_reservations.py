@@ -618,6 +618,23 @@ class ReservationTests(TransactionTestCase):
             self.assertEqual([m.subject for m in mail.outbox], ['Your MT5 account is connected'])
             self.assertEqual(mail.outbox[0].to,[self.other.email])
 
+    def test_owner_ends_trial_immediately_but_physical_slot_waits_for_worker(self):
+        from billing.services import subscription_revision
+        from billing.trial_schedule import adjust
+        from .models import AccountRuntimeControl, AccountWorker, TrialTerminalRelease
+        self.sub.trial_start = self.now - timedelta(days=1)
+        self.sub.trial_end = self.now + timedelta(days=2)
+        self.sub.save()
+        account, _ = create_draft_account(self.user, payload('555123'))
+        reserve(self.root, account.pk, self.template.pk)
+        AccountRuntimeControl.objects.create(account=account, desired='running')
+        changed, _ = adjust(self.root, self.sub.pk, action='end', confirmed=True,
+                            expected_revision=subscription_revision(self.sub), reason='Requested by customer')
+        self.assertEqual(AccountRuntimeControl.objects.get(pk=account.pk).desired, 'stopped')
+        self.assertFalse(AccountWorker.objects.get(pk=account.pk).enabled)
+        self.assertEqual(TrialTerminalRelease.objects.get(pk=account.pk).deadline, changed.trial_end)
+        self.assertEqual(self.host.used_slots(), 1)
+
     def test_expired_trial_stops_only_its_worker_and_waits_for_remote_confirmation(self):
         from .trial_release import sweep, remote_jobs, claim_remote, confirm_remote
         from .models import AccountRuntimeControl, AccountWorker, ParkedTerminal

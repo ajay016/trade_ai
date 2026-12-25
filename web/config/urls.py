@@ -76,5 +76,6 @@ urlpatterns = [
     path("api/v1/root/customers/", billing_views.root_customers),
     path("api/v1/root/trials/", billing_views.root_trial),
     path("api/v1/root/extension-requests/<uuid:request_id>/", billing_views.root_extension_decision),
+    path("api/v1/root/subscriptions/<uuid:subscription_id>/trial/", billing_views.root_trial_schedule, name="customer-trial-schedule"),
     path("api/v1/root/subscriptions/<uuid:subscription_id>/extend/", billing_views.root_direct_extension, name="customer-direct-extension"),
 ]

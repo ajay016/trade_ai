@@ -1,3 +1,11 @@
+## P2 · Individual trial deadlines
+
+**Rule and callers.** Three primary-owner screens share one editor. Customers and customer Billing replace their trial days form. Free trials adds actions on Active and Expired rows. The POST API and owner CLI both call `billing.trial_schedule.adjust` after owner checks. Two previous callers, direct extension by days and approval of a customer extension request, still call `extend_trial`. All four paths record changes through `save_change`. New writes preserve the start, require an internal reason, distinguish earlier and later UTC times, and require confirmation to end immediately. Only unpaid trials are adjustable. The new editor checks the revision after locking. No automatic weekend adjustments.
+
+**Access and data.** Existing customers see the revised deadline through their normal subscription and package views. Existing paid grace, joining fees and payment settlement are unchanged. Immediate end runs the trial expiry check for one owner. Terminal release requires worker confirmation where a terminal is assigned. Independent team and complimentary access remains subject to its existing rules. Scheduled deadlines use the existing expiry and capacity jobs. No backfill or historical mail. Migration 0049 links each new change notice to one audit, retaining previous request-based notices. The communications job uses the saved timestamps, rechecks the address and never includes the reason.
+
+**Verification.** Billing, directory and trial-request regressions plus schedule, CLI, authorization, concurrent edits, rollback, capacity, retry and Chromium tests ran locally. See [exact checks](project_commands.md#p2--individual-trial-deadlines). Real inbox receipt and deployed customer and worker status remain live acceptance checks.
+
 ## 19 December · Trial and subscription emails before advertising
 
 Three identity send sites cover registration, link requests and owner-assisted verification. Only pending signup verification adds next steps. Two trial request callers (package choice and owner grant) and three runtime decision callers (review screen, CLI and owner grant) share the same transaction. Approval remains the only trial reservation and start event. A pending customer receipt goes through the existing trial outbox independently of optional owner alerts.
