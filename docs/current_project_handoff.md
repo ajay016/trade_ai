@@ -4,6 +4,8 @@
 
 **Live server** — The prior onboarding release 3d5d8f1 passed the transactional signup, trial and journey checks on Linux. The paired Windows controllers and active leases on two demo accounts kept running. Their last displayed observations were seconds before the 28 December expiry-only renewals. The prior marker remained in each Windows process. Live acceptance requires fresh observations from both existing workers beyond 45 seconds, active routes and a collecting publisher. Keep the PostgreSQL incident open. Do not change permissions or force a renewal to test status.
 
+**Deployment result** — Pushed 0225fe8 to main and fast-forwarded the Linux checkout via a checksum-verified Git bundle. Django checks passed, including migration state. Both demos were flat with no waiting deliveries or commands. Restarted only the gateway and the linked lease service at 19:22:55 UTC. The first observation showed both recovering, then both recovered without intervention. Ten read-only production samples from 19:23:17 to 19:24:51 UTC all showed **Listening for signals**, with 10 and 9 distinct heartbeat timestamps respectively, the original epochs, current MT5 reports and one active route each. The Windows check at 19:23:50 UTC confirmed both processes without issues. No Windows update or restart. Renewal itself was tested on isolated data. Live acceptance used the existing renewed permissions without forcing the next renewal or sending an order.
+
 **Payment + email** — No changes. No payments, notifications or orders required.
 
 ## P2 · 29 December 2026 UTC · Customer journey and trial welcome
