@@ -1,3 +1,7 @@
+## 29 December 2026 UTC · P2 remote reporting
+
+The [gateway reporting change](project_file_map.md#p2--worker-status-after-automatic-renewal) restores fresh status from the same Windows process after permission renewal. P1 research, market data and trade execution rules are unchanged.
+
 ## 29 December 2026 UTC · P2 onboarding only
 
 The [customer journey report and trial welcome](project_file_map.md#p2--customer-journey-and-trial-welcome) are web-only changes in an isolated worktree. No change to P1 research, datasets, execution, broker connectivity or trading gates.

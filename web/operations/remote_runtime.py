@@ -72,7 +72,38 @@ def terminal_activation(row):
             'existing_observer':False,'credentials':open_remote(row)}
 
 
-def record_runtime(account_id, host_agent, revision, evidence, now):
+def _renewed_launch(config, launch_digest, worker, now):
+    """A renewal keeps the original preparation. A new approval must not inherit its status."""
+    from .account_configuration import digest
+    from .native_authorization import digest as valid_digest
+
+    if (config.code not in {'ACCOUNT_PERMISSION_RENEWED', 'ACTIVE_POLICY_RENEWED', 'WORKER_KEY_ROLLED_OVER'}
+            or not valid_digest(launch_digest) or not config.prepared_at):
+        return False
+    original = AccountConfiguration.objects.filter(
+        account_id=config.account_id, digest=launch_digest, state='SUPERSEDED',
+        enrollment_version=config.enrollment_version, actor_id=config.actor_id,
+        account_key=config.account_key, prepared_at=config.prepared_at,
+        renewal_preset_id=config.renewal_preset_id, renewal_policy_digest=config.renewal_policy_digest,
+    ).values_list('manifest', flat=True).first()
+    if not isinstance(original, dict) or digest(original) != launch_digest:
+        return False
+    # A long-running process can span several renewals and automatic key handovers.
+    # Reconstruct the only allowed successor, preserving every other field exactly.
+    current = config.manifest
+    if (not isinstance(current, dict) or digest(current) != config.digest
+            or digest(dict(original, expires_at=current.get('expires_at'), key_id=current.get('key_id'))) != config.digest):
+        return False
+    try:
+        keys = Credential.objects.filter(worker_id=worker)
+        if original['key_id'] != current['key_id'] and not keys.filter(pk=original['key_id']).exists():
+            return False
+        return keys.filter(pk=current['key_id'], active=True, expires_at__gt=now).exists()
+    except (KeyError, ValidationError):
+        return False
+
+
+def record_runtime(account_id, host_agent, revision, evidence, now, *, renewed=None, launch_digest=None):
     """Display only a current runtime lease's signed, account-scoped observation."""
     from worker_gateway.models import Worker
     from .models import AccountLease
@@ -82,13 +113,18 @@ def record_runtime(account_id, host_agent, revision, evidence, now):
     scoped = Worker.objects.filter(active=True, host_agent_id=host_agent, accounts=account_id)
     lease = AccountLease.objects.filter(pk=account_id, worker__in=scoped.values('pk'),
         epoch=evidence['epoch'], purpose='runtime', expires_at__gt=now)
-    previous = lease.values_list('remote_status', flat=True).first()
+    snapshot = lease.values_list('worker', 'remote_status').first()
+    if not snapshot:
+        return
+    worker, previous = snapshot
     if valid(previous, account_id, now) and previous.get('revision') == revision:
         from datetime import datetime
         delta = datetime.fromisoformat(evidence['heartbeat_at']) - datetime.fromisoformat(previous['heartbeat_at'])
         if delta <= timedelta(0) or (previous['state'] == evidence['state'] and delta < timedelta(seconds=10)):
             return
-    lease.update(remote_status=dict(evidence,revision=revision))
+    if renewed is not None and not _renewed_launch(renewed, launch_digest, worker, now):
+        return
+    lease.filter(worker=worker).update(remote_status=dict(evidence,revision=revision))
 
 
 def work(row, worker_id, data):
@@ -135,6 +171,14 @@ def work(row, worker_id, data):
                     return {'action':'continue','revision':marker}
                 from .models import AccountLease
                 if AccountLease.objects.filter(account=row.account,expires_at__gt=now).exists():
+                    # Windows keeps its launch marker for the life of the process. Only
+                    # display evidence can cross a renewal, never a command or lease.
+                    running = data.get('running')
+                    prefix = f'{control.revision}:'
+                    if (control.desired == 'running' and 'runtime' in data and isinstance(running, str)
+                            and running.startswith(prefix) and config.enrollment_version == row.version):
+                        record_runtime(row.pk, worker_id, control.revision, data['runtime'], now,
+                                       renewed=config, launch_digest=running[len(prefix):])
                     return {'action':'existing'}
                 return {'action':'close-all' if control.desired=='close_only' else 'run',
                         'activation':terminal_activation(row),'account_key':approval.account_key,

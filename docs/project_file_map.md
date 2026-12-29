@@ -1,3 +1,9 @@
+## P2 · Worker status after automatic renewal
+
+- The single production caller is `web/operations/remote_hosts.py:sync`. In `web/operations/remote_runtime.py`, `work` now passes signed observations from an existing worker to `record_runtime` after a launch marker changes. `_renewed_launch` compares the stored original and current approved configuration, including preparation, enrollment and worker identity. Only expiry and same-worker key rotation may differ. The reply stays `existing`.
+- `approval_renewal.py` and `credential_rollover.py` continue to own authorization. There is no new command, lease extension, background job, schema change or backfill. Existing accounts recover on the next valid poll. `account_activity.activities` and `portal/account_status.py:card_activity` present status to both the owner and customers through Accounts and the activity endpoint.
+- `web/operations/test_credential_rollover.py:PairedRenewalStatusTests` covers stale status repair, repeated renewals, customer and owner renewals, key handover, invalid reports and changed authority. See the [runbook](project_commands.md#p2--worker-status-after-automatic-renewal) and [handoff](current_project_handoff.md).
+
 ## P2 · Customer journey and trial welcome
 
 - `web/marketing/models.py` and migration 0002 add seven nullable timestamps to the existing signup. Saved signup attribution stays in `marketing/tracking.py`. Historical signups are retained. There is no inferred backfill, per-visitor identifier or new customer-deletion dependency.

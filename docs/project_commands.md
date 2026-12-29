@@ -1,3 +1,21 @@
+## P2 · Worker status after automatic renewal
+
+**Owner check** — Open [Accounts](https://tradehum.com/accounts/) and leave the cards open for at least a minute. An active account needs a fresh runtime heartbeat, a current lease and a published route to show **Listening for signals**. An MT5 login badge or a successful reporting sync alone cannot establish this. The dashboard refreshes automatically. Do not toggle an account or re-pair a server to refresh this status.
+
+**Local verification** — In VS Code, open the isolated `tradehum-journey` folder and select the sibling `trade_ai\web\.venv\Scripts\python.exe`. Use the PowerShell setup in [Customer journey and trial welcome](#p2--customer-journey-and-trial-welcome) through the line setting `WEB_SIGNAL_FALLBACK_MODE`. This starts the local test database if needed, makes the shared Python modules available and disables external operations for the test shell. Run these commands in `web` instead of the marketing test commands.
+
+```powershell
+$env:WEB_TEST_DB_NAME = 'test_th_renewal_status'
+& $py manage.py test operations.test_credential_rollover.PairedRenewalStatusTests --keepdb --noinput
+& $py manage.py test operations.test_credential_rollover operations.test_remote_hosts operations.test_account_configuration operations.test_activity_clock operations.test_runtime_lease operations.test_runtime_controls operations.test_account_access_status operations.test_entry_access operations.test_account_auto_recovery operations.test_account_supervisor operations.test_live_signals operations.test_native_authorization operations.test_host_transfer worker_gateway --keepdb --noinput
+$env:WEB_TEST_DB_NAME = 'test_th_renewal_cards'
+& $py manage.py test portal.test_browser.TemplateBrowserTests.test_setup_to_listening_without_reloading_accounts portal.test_browser.TemplateBrowserTests.test_process_status_refreshes_without_a_click_or_navigation portal.test_browser.TemplateBrowserTests.test_owner_account_has_no_permission_countdown_on_load_or_poll portal.test_browser.TemplateBrowserTests.test_readable_activity_and_signal_history_for_customer_and_owner portal.test_browser.TemplateBrowserTests.test_account_card_readable_recovery_status_desktop_tablet_mobile --keepdb --noinput
+```
+
+The short test is included in the larger suite. It drives the paired host sync after expiry and key changes. The larger suite also checks authorization, recovery and signals. The last command checks live updates in local Chromium, including mobile and desktop. Look for `OK` at the end of each run. A database timeout means the test cluster on port 55438 is unavailable from this shell. A stale report, changed lease epoch or changed policy must never be counted as fresh.
+
+**Deployment** — The Linux worker gateway owns the change. No Windows installation, migration, static assets or web restart is needed. Check current positions, queues and lease health before restarting the gateway and its linked lease service. Verify that both heartbeat timestamps keep advancing through the 45-second freshness window. A pause or missing route must remain visible.
+
 ## P2 · Customer journey and trial welcome
 
 **Owner view** — Sign in and open [Customer management → Marketing Analytics](https://tradehum.com/workspace/marketing/#journey). Set the UTC signup dates, source and campaign and select **Apply filters**. Open a campaign name to compare links, then select a content tag to see that link's journey. Clear the tag with the × beside its name. The summary, receipts, costs and spend stay campaign-wide. Team members need Marketing Analytics access.

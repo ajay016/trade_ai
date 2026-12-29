@@ -6,7 +6,7 @@ from unittest.mock import patch
 from django.test import TestCase, TransactionTestCase, override_settings
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from worker_gateway.models import Worker, Credential, SecurityEvent
+from worker_gateway.models import Worker, Credential, SecurityEvent, HostConnection
 from worker_gateway.security import issue_key, verify, signature, Rejected
 from .test_entry_access import EntryAccessFixtures
 from .models import AccountConfiguration, AccountExecutionApproval, AccountLease, AccountRuntimeControl, BrokerEnrollment
@@ -14,21 +14,27 @@ from . import account_configuration as config
 from .runtime_lease import renew
 
 
-@override_settings(WORKER_ENCRYPTION_KEY='MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA=')
-class RolloverTests(EntryAccessFixtures,TestCase):
+class RolloverFixtures(EntryAccessFixtures):
+    paired = False
+
     def setUp(self):
         EntryAccessFixtures.setUp(self)
         override=override_settings(ACCOUNT_RUNTIME_ROOT=self.folder/'runtime')
         override.enable();self.addCleanup(override.disable)
         identity=Worker.objects.create(pk=self.worker,label='Private synthetic rotation test')
         identity.accounts.add(self.a)
+        if self.paired:
+            self.host_agent = Worker.objects.create(label='Paired fixture')
+            HostConnection.objects.create(host=self.h, worker=self.host_agent)
+            identity.host_agent = self.host_agent
+            identity.save(update_fields=['host_agent'])
         self.key,self.secret=issue_key(identity,{'native.authorize','signals.consume','runtime.lease'})
         self.key.expires_at=self.now+timedelta(hours=12);self.key.save()
         AccountLease.objects.filter(account=self.a).update(expires_at=self.now-timedelta(seconds=1))
         self.manifest=dict(version=1,binding=dict(account_id=str(self.a.pk),identity_fingerprint=self.a.identity_fingerprint,
             terminal_path=self.a.terminalpreparation.slot.terminal_path),settings_digest='d'*64,
             settings=dict(broker_name=self.a.broker,expected_server=self.a.server),
-            workspace=str(config.runtime_root()/'workspaces'),expires_at=(self.now+timedelta(hours=1)).isoformat(),key_id=str(self.key.pk))
+            workspace=config.manifest_workspace(self.a),expires_at=(self.now+timedelta(hours=1)).isoformat(),key_id=str(self.key.pk))
         row=config.stage(self.root,self.a.pk,json.dumps(self.manifest),inspector=lambda value:None)
         row=config.prepare(self.root,self.a.pk,row.pk,runner=lambda value,secret:dict(status='ACCOUNT_PREPARED_NO_ORDERS',
             account_id=str(self.a.pk),settings_digest='d'*64,account_key='a'*64,orders_sent=0))
@@ -45,6 +51,9 @@ class RolloverTests(EntryAccessFixtures,TestCase):
         values.update(changes)
         return renew(**values)
 
+
+@override_settings(WORKER_ENCRYPTION_KEY='MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA=')
+class RolloverTests(RolloverFixtures,TestCase):
     def authenticate(self,key,secret):
         target=f'/v1/accounts/{self.a.pk}/runtime-lease/'
         stamp=str(int(self.now.timestamp()));nonce=uuid4().hex
@@ -155,9 +164,7 @@ class RolloverTests(EntryAccessFixtures,TestCase):
 
 
 @override_settings(WORKER_ENCRYPTION_KEY='MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA=')
-class RolloverConcurrencyTests(EntryAccessFixtures,TransactionTestCase):
-    setUp=RolloverTests.setUp
-    renew=RolloverTests.renew
+class RolloverConcurrencyTests(RolloverFixtures,TransactionTestCase):
 
     def test_concurrent_valid_renewals_publish_only_one_successor(self):
         from concurrent.futures import ThreadPoolExecutor
@@ -174,3 +181,145 @@ class RolloverConcurrencyTests(EntryAccessFixtures,TransactionTestCase):
             self.assertEqual(first.result(timeout=20),second.result(timeout=20))
         self.assertEqual(Credential.objects.count(),2)
         self.assertEqual(AccountConfiguration.objects.filter(account=self.a,state='APPROVED').count(),1)
+
+
+@override_settings(WORKER_ENCRYPTION_KEY='MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA=')
+class PairedRenewalStatusTests(RolloverFixtures, TestCase):
+    paired = True
+
+    def setUp(self):
+        super().setUp()
+        AccountRuntimeControl.objects.filter(account=self.a).update(revision=7)
+        self.marker = f'7:{self.row.digest}'
+        self.observation = dict(account_id=str(self.a.pk), epoch=self.lease.epoch,
+                                state='RUNNING', heartbeat_at=self.now.isoformat())
+
+    def poll(self, marker=None, **changes):
+        from .remote_hosts import sync
+        body = dict(action='work', account=str(self.a.pk), running=self.marker if marker is None else marker,
+                    runtime={**self.observation, **changes})
+        response = sync(self.h.pk, self.host_agent.pk, json.dumps(body).encode())
+        self.lease.refresh_from_db()
+        return response
+
+    def owner_renewal(self):
+        from django.utils import timezone
+        self.now = timezone.now()
+        self.observation['heartbeat_at'] = self.now.isoformat()
+        self.a.owner = self.root
+        self.a.save(update_fields=['owner'])
+        self.key.expires_at = self.now + timedelta(days=30)
+        self.key.save(update_fields=['expires_at'])
+        result = self.renew()
+        self.assertNotIn('credential_rollover', result)
+        self.assertEqual(result['orders_sent'], 0)
+        self.approval.refresh_from_db()
+        self.assertNotEqual(self.approval.manifest_digest, self.row.digest)
+
+    def test_expiry_only_renewal_recovers_stale_heartbeat_without_restarting(self):
+        from .account_activity import activities
+        self.assertEqual(self.poll(), {'action':'continue', 'revision':self.marker})
+        self.owner_renewal()
+        AccountLease.objects.filter(account=self.a).update(remote_status=dict(
+            self.observation, revision=7, heartbeat_at=(self.now-timedelta(hours=22)).isoformat()))
+        self.lease.refresh_from_db()
+        expires = self.lease.expires_at
+        with patch('operations.publisher_setup.reviewed_routes', return_value=({}, {self.a.pk:{1}}, set(), [])):
+            def status():
+                return activities([self.a], include_access=False,
+                                  publisher_status=({'state':'COLLECTING'}, True, {1}))[str(self.a.pk)]
+            self.assertEqual(status()['state'], 'Waiting for worker')
+            self.assertEqual(self.poll(), {'action':'existing'})
+            self.assertEqual(self.lease.remote_status, dict(self.observation, revision=7))
+            self.assertEqual(status()['state'], 'Listening for signals')
+            self.assertEqual(self.lease.expires_at, expires)
+            self.assertEqual(self.lease.epoch, self.observation['epoch'])
+
+    def test_original_process_survives_two_renewals_and_reports_pauses(self):
+        from .approval_renewal import renew_if_delegated
+        self.owner_renewal()
+        later = self.now + timedelta(days=6, minutes=1)
+        # Time jump with the same lease epoch, as if it kept renewing for six days.
+        AccountLease.objects.filter(account=self.a).update(expires_at=later+timedelta(seconds=30))
+        with patch('django.utils.timezone.now', return_value=later):
+            renew_if_delegated(self.a, self.approval, self.worker, later)
+            self.assertEqual(AccountConfiguration.objects.filter(
+                account=self.a, code='ACCOUNT_PERMISSION_RENEWED').count(), 2)
+            self.assertEqual(self.poll(heartbeat_at=later.isoformat(), state='EXECUTION_PAUSED'),
+                             {'action':'existing'})
+            self.assertEqual(self.lease.remote_status['state'], 'EXECUTION_PAUSED')
+            self.poll(heartbeat_at=(later-timedelta(seconds=1)).isoformat())
+            self.assertEqual(self.lease.remote_status['state'], 'EXECUTION_PAUSED')
+
+    def test_customer_renewal_and_confirmed_key_rollover_keep_reporting(self):
+        from .models import BrokerAutomationPreset
+        preset = BrokerAutomationPreset.objects.create(template=self.template, server=self.a.server,
+            actor=self.root, policy={'reviewed':'unchanged'}, renew_while_active=True)
+        self.row.renewal_preset = preset
+        self.row.renewal_policy_digest = config.digest(preset.policy)
+        self.row.save()
+        result = self.renew()
+        self.assertTrue(AccountConfiguration.objects.filter(account=self.a,
+            state='APPROVED', code='ACTIVE_POLICY_RENEWED').exists())
+        self.renew(result['credential_rollover']['key_id'])
+        self.key.refresh_from_db()
+        self.assertFalse(self.key.active)
+        self.assertEqual(self.poll(), {'action':'existing'})
+        self.assertEqual(self.lease.remote_status, dict(self.observation, revision=7))
+
+    def test_key_rollover_alone_keeps_reporting_without_continuation_authority(self):
+        self.renew()
+        self.assertTrue(AccountConfiguration.objects.filter(account=self.a,
+            state='APPROVED', code='WORKER_KEY_ROLLED_OVER').exists())
+        self.assertEqual(self.poll(), {'action':'existing'})
+        self.assertEqual(self.lease.remote_status, dict(self.observation, revision=7))
+
+    def test_renewal_never_bridges_another_revision_epoch_account_or_stale_report(self):
+        self.owner_renewal()
+        for marker in ('', False, '6:'+self.row.digest, '07:'+self.row.digest,
+                       '7:'+'0'*64, self.marker+'0', '7:bad'):
+            with self.subTest(marker=marker):
+                self.assertEqual(self.poll(marker), {'action':'existing'})
+                self.assertIsNone(self.lease.remote_status)
+        for changes in (dict(epoch=self.lease.epoch+1), dict(account_id=str(self.b.pk)),
+                        dict(state='UNKNOWN'), dict(extra='invalid'),
+                        dict(heartbeat_at=(self.now-timedelta(seconds=45)).isoformat()),
+                        dict(heartbeat_at=(self.now+timedelta(minutes=5)).isoformat())):
+            with self.subTest(changes=changes):
+                self.poll(**changes)
+                self.assertIsNone(self.lease.remote_status)
+        AccountLease.objects.filter(account=self.a).update(purpose='close_all')
+        self.poll()
+        self.assertIsNone(self.lease.remote_status)
+        AccountLease.objects.filter(account=self.a).update(purpose='runtime', worker=uuid4())
+        self.poll()
+        self.assertIsNone(self.lease.remote_status)
+
+    def test_changed_settings_or_preparation_cannot_inherit_a_running_badge(self):
+        self.owner_renewal()
+        active = AccountConfiguration.objects.get(account=self.a, state='APPROVED')
+        for changes in (dict(prepared_at=active.prepared_at+timedelta(seconds=1)),
+                        dict(code='APPROVED_START_SEPARATELY'), dict(enrollment_version=uuid4()),
+                        dict(account_key='b'*64)):
+            with self.subTest(changes=changes):
+                AccountConfiguration.objects.filter(pk=active.pk).update(**changes)
+                self.poll()
+                self.assertIsNone(self.lease.remote_status)
+                active.save()
+        active.manifest['settings']['expected_server'] = 'different'
+        active.digest = config.digest(active.manifest)
+        active.save()
+        self.approval.manifest_digest = active.digest
+        self.approval.save()
+        self.poll()
+        self.assertIsNone(self.lease.remote_status)
+
+    def test_disabled_approval_and_wrong_worker_credentials_block_renewed_status(self):
+        self.owner_renewal()
+        AccountExecutionApproval.objects.filter(pk=self.a.pk).update(enabled=False)
+        self.assertEqual(self.poll(), {'action':'idle'})
+        self.assertIsNone(self.lease.remote_status)
+        self.approval.save()
+        Credential.objects.filter(pk=self.key.pk).update(worker=self.host_agent)
+        self.poll()
+        self.assertIsNone(self.lease.remote_status)
