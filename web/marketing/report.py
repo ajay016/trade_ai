@@ -17,6 +17,50 @@ def signups(period):
     )
 
 
+def journey(period, *, campaign=None, source="", search="", link=None):
+    """Count milestones for the entire filtered cohort, independent of pagination."""
+    users = signups(period)
+    if campaign:
+        users = users.filter(placement__campaign=campaign)
+        if link:
+            users = users.filter(placement=link)
+    else:
+        if source:
+            users = users.filter(placement__campaign__source=source)
+        if search:
+            users = users.filter(placement__campaign__name__icontains=search)
+
+    # Compare milestones for the same people. Subtracting unrelated totals
+    # would misclassify direct purchases, retries and pre-rollout signups.
+    paid = Q(user_id__in=receipts(period).values("subscription__owner_id"))
+    no_request = Q(user__trial_request__isnull=True)
+    seen = Q(trial_visible_at__isnull=False)
+    clicked = Q(trial_clicked_at__isnull=False)
+    offered = Q(trial_offered_at__isnull=False)
+    verified = Q(user__email_verified_at__isnull=False)
+    tracked = Q(journey_started_at__isnull=False)
+    counts = users.aggregate(
+        registered=Count("pk"), verified=Count("user__email_verified_at"),
+        legacy=Count("pk", filter=~tracked),
+        packages=Count("packages_at"), offered=Count("trial_offered_at"),
+        visible=Count("trial_visible_at"), clicked=Count("trial_clicked_at"),
+        errors=Count("trial_error_at"), requested=Count("user__trial_request"),
+        approved=Count("pk", filter=Q(user__trial_request__state="approved")),
+        accounts=Count("account_added_at"), paid=Count("pk", filter=paid),
+    )
+    # Filter once, rather than evaluating the net-receipts subquery in
+    # every bucket. A dropped page observation must not double-count a click.
+    waiting = users.filter(no_request).exclude(paid)
+    counts.update(waiting.aggregate(
+        no_packages=Count("pk", filter=tracked & verified & Q(packages_at=None) & ~seen & ~clicked),
+        unseen=Count("pk", filter=offered & ~seen & ~clicked),
+        no_click=Count("pk", filter=seen & ~clicked),
+        incomplete=Count("trial_clicked_at"),
+        unresolved=Count("trial_error_at"),
+    ))
+    return counts
+
+
 def receipts(period):
     # The settlement adapter writes one verified reference per invoice. Provider
     # events and checkout attempts are deliberately never joined to the funnel.

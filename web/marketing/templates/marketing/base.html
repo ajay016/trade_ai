@@ -23,21 +23,12 @@
   <div><span>Paying customers</span><strong>{{ total.payers }}</strong><small>{% if conversion != None %}{{ conversion|floatformat:1 }}% of signups{% else %}No signups yet{% endif %}</small></div>
   <div><span>Net package revenue</span><strong><em>USD</em> {{ total.revenue|floatformat:2 }}</strong><small>After recorded refunds</small></div>
 </section>
-<section class="ma-grid">
-  <div class="tm-card"><h2>From visit to payment</h2>
-    {% for label,count,width in stages %}
-      <div class="ma-stage"><span>{{ label }}</span><meter min="0" max="100" value="{{ width }}" aria-label="{{ label }} relative to largest group"></meter><b>{{ count }}</b></div>
-    {% endfor %}
-  </div>
-  <div class="tm-card ma-trial"><h2>Free trials</h2>
-    <div><span><b>{{ total.requests }}</b> Requested</span><span><b>{{ total.trials }}</b> Started</span></div>
-    <p>Trial is optional. Customers can purchase a package directly.</p>
-  </div>
-</section>
-<p class="ma-note">Visits and spend use the selected dates. For people who signed up in that period, we include later verifications, trials and payments.</p>
+{% include 'marketing/journey.html' %}
 {% block report %}{% endblock %}
 <details class="tm-card ma-help">
   <summary>How the numbers work</summary>
+  <p>Visits and spend use the selected dates. The journey counts each customer once per step, including actions after their signup date. Bars show each count relative to registrations. Customers can skip the trial and buy directly.</p>
+  <p>“Offered” means we served an enabled trial button. “In view” means at least half the button was in the visible browser area. Privacy settings, slow connections or disabled JavaScript can leave gaps. Clicks include submitted forms. Request errors include failed submissions even if a later attempt succeeded. Adding an account does not confirm a broker connection.</p>
   <p>We credit the first known source in the 30 days before signup. Direct / unknown includes visits without a recognized source. After 30 minutes of inactivity or a change of tagged link, we count a new visit. Visits are estimates, not unique people.</p>
   <p>Each payer counts once. We use verified USD package payments after discounts and recorded refunds, including renewals and upgrades. Fully refunded purchases, sandbox payments, free access, staff, team accounts and sandbox testers are excluded. Trading profits and daily profit fees are outside this report.</p>
   <p>Costs divide recorded campaign spend by verified signups or paying customers. Missing entries and zero conversions show a dash. Partial spend can understate costs. A visit and its eventual registration can fall in different date ranges.</p>

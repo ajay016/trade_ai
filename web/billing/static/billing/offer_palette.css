@@ -70,3 +70,34 @@
   .offers-hero { padding: 22px; }
   .app .offers-list .package-cards { grid-template-columns: 1fr; }
 }
+
+#packages { scroll-margin-top: 94px; }
+.app .trial-welcome { align-items:center; gap:clamp(20px,3vw,44px); padding:clamp(20px,3vw,44px); }
+.trial-welcome .trial-intro { flex:1.6 1 430px; }
+.app .trial-welcome h1 { font-size:clamp(28px,3.4vw,46px); text-wrap:balance; }
+.trial-welcome .offers-kicker { color:#d1f54a; }
+.trial-welcome .offers-kicker span { border-radius:50%; background:#d1f54a; color:#161b18; padding:3px 5px; }
+.app .trial-welcome .trial-promise { margin:16px 0 5px; color:#fffef4; font-size:clamp(17px,1.4vw,21px); line-height:1.35; }
+.trial-welcome .trial-promise strong { color:#d1f54a; }
+.app .trial-welcome .trial-terms { margin:0; color:#e2e4df; line-height:1.5; font-size:14px; }
+.trial-actions { display:flex; flex-wrap:wrap; gap:10px; margin-top:22px; }
+.app .trial-welcome .trial-actions form { margin:0; }
+.app .trial-actions :is(a,button.primary) { display:inline-flex; justify-content:center; align-items:center; min-height:46px; border-radius:12px; font-size:14px; font-weight:700; padding:10px 18px; }
+.app .trial-actions button.primary { color:#141715; border:1px solid transparent; background:#d1f54a; }
+.app .trial-actions button.primary:hover { background:#e0ff73; }
+.app .trial-actions a { color:#fffef4; background:#15191bc9; border-color:#ffffff66; }
+.trial-welcome :focus-visible { outline:2px solid #fff; outline-offset:3px; }
+.trial-steps { flex:1 1 290px; background:#1c2124ed; border:1px solid #ffffff36; padding:20px 22px; border-radius:16px; font-size:14px; line-height:1.5; }
+.app .trial-steps h2 { color:#fffef4; margin:0; font-size:17px; }
+.trial-steps ol { padding:0; margin:14px 0; list-style:none; counter-reset:trial; }
+.trial-steps ol>li { display:flex; gap:10px; margin-top:10px; counter-increment:trial; }
+.trial-steps ol>li::before { content:counter(trial); flex:0 0 22px; height:22px; background:#ffffff17; border-radius:50%; color:#d1f54a; font-weight:700; text-align:center; }
+.trial-steps details { border-top:1px solid #ffffff2b; padding-top:12px; }
+.trial-steps summary { color:#d1f54a; cursor:pointer; font-weight:600; }
+.app .trial-steps .card-copy, .app .trial-steps .card-copy p { color:inherit; }
+@media(max-width:620px) {
+  .app .trial-welcome { padding:20px 16px; }
+  .trial-actions { display:grid; gap:8px; margin-top:16px; }
+  .app .trial-actions button.primary { width:100%; justify-self:stretch; }
+  .trial-steps { padding:15px; font-size:13px; }
+}

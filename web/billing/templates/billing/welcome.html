@@ -1,0 +1,22 @@
+<header class="offers-hero trial-welcome">
+  <div class="trial-intro">
+    <p class="offers-kicker"><span aria-hidden="true">✓</span> Email verified</p>
+    <h1>Welcome to TradeHum</h1>
+    <p class="trial-promise">Try automated gold trading on MT5 <strong>free for {{ trial_days }} day{{ trial_days|pluralize }}</strong>.</p>
+    <p class="trial-terms">{% if trial_account_limit > 1 %}Up to {% endif %}{{ trial_account_limit }} trading account{{ trial_account_limit|pluralize }} · No credit card or payment required.</p>
+    <div class="trial-actions">
+      {% include 'billing/trial_button.html' %}
+      <a href="#packages">Explore paid packages <span aria-hidden="true">↓</span></a>
+    </div>
+  </div>
+  <div class="trial-steps">
+    <h2>What happens next</h2>
+    <ol>
+      <li>We review your request, usually within 1–2 days.</li>
+      <li>Your trial starts only after approval. We’ll email you when you can add your MT5 account.</li>
+    </ol>
+    <details><summary>What’s included</summary>
+      {% include 'billing/card_copy.html' with description=trial_description kind='trial' only %}
+    </details>
+  </div>
+</header>

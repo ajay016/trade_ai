@@ -1,3 +1,11 @@
+## P2 · Customer journey and trial welcome
+
+- `web/marketing/models.py` and migration 0002 add seven nullable timestamps to the existing signup. Saved signup attribution stays in `marketing/tracking.py`. Historical signups are retained. There is no inferred backfill, per-visitor identifier or new customer-deletion dependency.
+- The three milestone callers are `billing/catalogue.py` (package views and trial submission results), the CSRF-protected, signed button endpoint in `marketing/journey.py` routed by `portal/urls.py` (visibility and clicks via `marketing/static/marketing/trial.js`), and `accounts/views.py` (first successful account addition). The signup's first hit per field is retained. A database error in analytics is isolated from the product transaction. No raw error, broker data, user-entered text or ad SDK call is added.
+- One customer Packages screen uses `billing/templates/billing/{offers,welcome,offer_cards,trial_button}.html` and `billing/static/billing/offer_palette.css`. The public pricing card and disabled trial states retain their paths. `billing/commercial.py` and `billing/trials.py` still own eligibility and approvals. Existing queued notifications, checkout, capacity and workers are unchanged.
+- Two owner/team reports share `marketing/report.py`, `marketing/views.py`, `marketing/templates/marketing/{base,journey,rows}.html` and `marketing/static/marketing/dashboard.css`. The campaign report can focus its journey on one tagged link. The privacy page explains internal measurement. No new operational button or background job.
+- Coverage includes `marketing/{tests,test_journey,test_onboarding_browser,test_browser,test_pixel}.py`, subscription, customer directory, permissions, trial request and account tests. See the [operator guide](project_commands.md#p2--customer-journey-and-trial-welcome) and [handoff](current_project_handoff.md).
+
 ## P2 · Individual trial deadlines
 
 - `web/billing/trial_schedule.py` owns eligibility, UTC parsing, revision protection, the audit and email transaction. `billing/services.py` sends the two existing trial extension paths through this same recording step. `billing/views.py`, `config/urls.py` and `billing/management/commands/product_billing_operations.py` expose the owner API and CLI.

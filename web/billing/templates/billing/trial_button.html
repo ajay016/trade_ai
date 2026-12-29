@@ -1,0 +1,8 @@
+{% load static %}
+<form method="post" action="{% url 'customer-offers' %}" data-submit-feedback {% if trial_button_token %}data-journey="{% url 'trial-button-event' %}" data-token="{{ trial_button_token }}"{% endif %}>
+  {% csrf_token %}
+  <input type="hidden" name="accounts" value="1">
+  <button class="primary" type="submit" name="package" value="trial" data-busy="Sending request…">{% if welcome %}Request my free trial{% else %}Request free trial{% endif %}</button>
+</form>
+{% include "portal/submit_assets.html" %}
+{% if trial_button_token %}<script defer src="{% static 'marketing/trial.js' %}"></script>{% endif %}

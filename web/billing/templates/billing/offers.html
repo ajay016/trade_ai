@@ -2,6 +2,9 @@
 {% block page_styles %}{{ block.super }}<link rel="stylesheet" href="{% static 'portal/partner_notice.css' %}"><link rel="stylesheet" href="{% static 'billing/offer_palette.css' %}?v=7"><link rel="stylesheet" href="{% static 'billing/profit_offer.css' %}?v=9"><link rel="stylesheet" href="{% static 'billing/seasonal_cards.css' %}?v=4">{% endblock %}
 {% block title %}Packages · TradeHum{% endblock %}
 {% block billing_header %}
+{% if welcome %}
+  {% include 'billing/welcome.html' %}
+{% else %}
 <header class="offers-hero">
   {% if current_plan %}
   <div>
@@ -29,8 +32,10 @@
   {% if preview %}<nav aria-label="Billing navigation"><a href="/packages/">Manage packages</a><a href="/users/">Customers</a><a href="/billing/processing/">Billing processing</a></nav>{% else %}<a href="/billing/">My billing <span aria-hidden="true">↗</span></a>{% endif %}
   {% endif %}
 </header>
+{% endif %}
 {% endblock %}
 {% block billing_body %}
+{% if trial_problem %}<aside role="alert" class="notice"><strong>We couldn’t submit your trial request.</strong> {{ form.non_field_errors }}{{ form.accounts.errors }}</aside>{% endif %}
 {% if request.team %}<aside class="notice"><strong>One real Exness account is included with your team role.</strong> Choose a package for additional accounts only. Your included account does not count toward the package limit.</aside>{% endif %}
 <p>Guides &nbsp; <a href="{% url 'help-guide' 'trial' %}"><u>Free trial</u></a> · <a href="{% url 'help-guide' 'packages' %}"><u>Choose a package</u></a> · <a href="{% url 'help-guide' 'payments' %}"><u>Payments and fees</u></a></p>
 {% if initial_checkout %}
@@ -42,6 +47,6 @@
 {% if request.GET.access == 'required' %}<p class="notice" role="alert">Choose a package or renew your subscription before managing trading accounts.</p>{% endif %}
 {% if preview %}<p class="notice">Customer preview · Purchases are disabled here.</p>{% endif %}
 {% if sub.trial_end and not sub.paid_through and not sub.profit_started_at %}<p>Your trial deadline is {{ sub.trial_end|date:'d M Y, H:i' }} UTC. Choose a paid package to continue beyond it.</p>{% endif %}
-<section class="offers-list"><div class="offers-tools"><h2>Compare packages</h2>
+<section class="offers-list" id="packages"><div class="offers-tools"><h2>Compare packages</h2>
 <details {% if form.errors or request.GET.accounts or request.GET.upgrade %}open{% endif %}><summary>Filter by account count</summary><form method="get" class="bill-filter">{{ form.as_p }}<button class="primary">Show eligible packages</button></form></details></div>
 {% include 'billing/offer_cards.html' %}</section>{% endblock %}

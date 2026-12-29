@@ -1,3 +1,7 @@
+## 29 December 2026 UTC · P2 onboarding only
+
+The [customer journey report and trial welcome](project_file_map.md#p2--customer-journey-and-trial-welcome) are web-only changes in an isolated worktree. No change to P1 research, datasets, execution, broker connectivity or trading gates.
+
 ## 26 December 2026 · P2 trial administration only
 
 The [trial deadline editor](project_file_map.md#p2--individual-trial-deadlines) passed isolated local tests. Production deployment and inbox verification remain separate. No change to P1 research, datasets, trading signals or execution strategy.

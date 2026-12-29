@@ -1,3 +1,11 @@
+## P2 · 29 December 2026 UTC · Customer journey and trial welcome
+
+**Local PC** — Implemented in the isolated `tradehum-journey` worktree from origin/main at af281e4, separate from the P1 checkout. See the [impact map](project_file_map.md#p2--customer-journey-and-trial-welcome) and [runbook](project_commands.md#p2--customer-journey-and-trial-welcome). Verification covered 327 distinct tests across overlapping runs of 78, 244, 96 and 31. The initial mobile test timed out after following the pricing anchor. The trial form now submits to its explicit URL. The browser test passed from a tagged signup through verification and pricing comparison to pending review. Inspected desktop and mobile previews with synthetic data in ignored `data/product_platform/browser/marketing/`. Django checks and migration drift passed, 524 assets built, and seven additive migration statements preserved 10,000 temporary registration rows without inventing history.
+
+**Live server** — At handoff the shared Linux login was unavailable. Release requires marketing 0002, static collection, restarting the web service and verifying the deployed assets and report. No worker, broker or advertising changes. The separate PostgreSQL incident remains open.
+
+**Payment + email** — Tested request handling, deduplication, pending capacity, approval, email queue, retries, direct purchases, refunds and access checks with isolated fixtures. No real messages, payments, customer changes or ad events. Confirm the first genuine post-release signup in Marketing Analytics after deployment.
+
 ## P2 · 26 December 2026 · Individual trial deadlines
 
 **Local PC** — Branch `feature/trial-schedule` in the isolated `tradehum-pixel` checkout. The primary owner can set one customer's end date and time or explicitly end the trial. The original start stays fixed. Three owner screens share the calendar. See the [file map](project_file_map.md#p2--individual-trial-deadlines) and [owner instructions and exact commands](project_commands.md#p2--individual-trial-deadlines). P1 and local Docker are unchanged.

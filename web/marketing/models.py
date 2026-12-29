@@ -35,6 +35,15 @@ class Signup(models.Model):
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, primary_key=True)
     placement = models.ForeignKey(Placement, on_delete=models.PROTECT)
     day = models.DateField(db_index=True)
+    # Leave previous registrations unmarked. Missing historical observations
+    # are not evidence that somebody abandoned a page.
+    journey_started_at = models.DateTimeField(null=True)
+    packages_at = models.DateTimeField(null=True)
+    trial_offered_at = models.DateTimeField(null=True)
+    trial_visible_at = models.DateTimeField(null=True)
+    trial_clicked_at = models.DateTimeField(null=True)
+    trial_error_at = models.DateTimeField(null=True)
+    account_added_at = models.DateTimeField(null=True)
 
 
 class Spend(models.Model):

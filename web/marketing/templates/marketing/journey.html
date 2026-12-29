@@ -1,0 +1,43 @@
+<section class="tm-card ma-journey" id="journey" aria-labelledby="journey-heading">
+  <div class="ma-heading">
+    <h2 id="journey-heading">Customer journey</h2>
+    {% if focus %}<a class="tm-btn" href="{% querystring link=None %}#journey">Link · {{ focus.content }} &nbsp; ×</a>
+    {% else %}<span class="tm-badge">{{ journey.registered }} signup{{ journey.registered|pluralize }}</span>{% endif %}
+  </div>
+  {% if journey.registered %}
+    <div class="ma-steps">
+    {% for title,items in sections %}
+      <div>
+        <h3>{{ title }}</h3>
+        {% for label,count,key in items %}
+        <div class="ma-stage" data-step="{{ key }}">
+          <span>{{ label }}</span>
+          {% if count == None %}
+          <span class="ma-unknown"></span><b aria-label="No historical data">—</b>
+          {% else %}
+          <meter min="0" max="{{ journey.registered }}" value="{{ count }}" aria-label="{{ label }} out of {{ journey.registered }} signups"></meter>
+          <b>{{ count }}</b>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+    {% endfor %}
+    </div>
+    {% if journey.legacy != journey.registered or journey.offered or journey.clicked or journey.visible %}
+    <div class="ma-pauses">
+      <h3>Still without a trial request or purchase</h3>
+      <div>
+        <span><b>{{ journey.no_packages }}</b>Verified, no Packages visit recorded</span>
+        <span><b>{{ journey.unseen }}</b>Offered, no button view recorded</span>
+        <span><b>{{ journey.no_click }}</b>Button in view, no click</span>
+        <span><b>{{ journey.incomplete }}</b>Clicked without completing{% if journey.unresolved %} · {{ journey.unresolved }} with errors{% endif %}</span>
+      </div>
+    </div>
+    {% endif %}
+    <p class="ma-note">One count per customer per step, including later activity. Trials are optional.
+      {% if journey.legacy %}<strong>{{ journey.legacy }} signup{{ journey.legacy|pluralize }} predate{{ journey.legacy|pluralize:"s," }} journey tracking.</strong> Earlier page, button and MT5 activity is unknown.{% endif %}
+    </p>
+  {% else %}
+    <p class="ma-note">No registrations for this selection. Try another source or date range.</p>
+  {% endif %}
+</section>

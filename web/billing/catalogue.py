@@ -12,9 +12,11 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 from portal.tables import paginate
 from accounts.views import session_denial
+from marketing import journey
 from trading.models import TradingAccount
 from .commercial import choose_plan, request_paid_access, request_renewal_invoice, trial_available
-from .models import BillingPolicy, PackageVersion, SalesEnquiry, Subscription
+from .customer_access import grant_for
+from .models import BillingPolicy, CustomerAccessGrant, PackageVersion, SalesEnquiry, Subscription
 from .presentation import current_receipt, first_payment_invoice, payment_progress
 from .portal import access
 from .public_offers import align_terms
@@ -151,8 +153,21 @@ def landing(request, owner_only=False):
 @require_http_methods(['GET', 'POST'])
 def offers(request):
     if request.method == 'POST':
-        with transaction.atomic():
-            return _offers(request)
+        trial = request.POST.get('package') == 'trial' and not session_denial(request)
+        try:
+            with transaction.atomic():
+                response = _offers(request)
+        except Exception:
+            # Measure after rollback and preserve the original exception.
+            if trial:
+                journey.record(request, 'trial_clicked_at', 'trial_error_at')
+            raise
+        if trial:
+            if response.status_code == 302:
+                journey.record(request, 'trial_clicked_at')
+            else:
+                journey.record(request, 'trial_clicked_at', 'trial_error_at')
+        return response
     return _offers(request)
 
 
@@ -268,7 +283,13 @@ def _offers(request):
         coverage = {'current_plan': active, 'current_receipt':current_receipt(sub, active),
                     'plan_slots':access_state['slots'], 'plan_active':access_state['state'] == 'paid',
                     'plan_until':parse_datetime(until) if until else None}
-    return render(request, 'billing/offers.html', {'title':'Packages' if coverage or selection else 'Choose a package', 'form':form,
+    offer_trial = can_trial and not preview and not trial_label
+    welcome = (offer_trial and request.user.email_verified_at and not sub and not current_count
+               and preference in (None, 'trial') and 'upgrade' not in data
+               and not grant_for(request.user, CustomerAccessGrant.FREE))
+    response = render(request, 'billing/offers.html', {'title':'Packages' if welcome or coverage or selection else 'Choose a package', 'form':form,
+                  'welcome':welcome, 'trial_button_token':journey.button_token(request) if offer_trial else '',
+                  'trial_problem':request.method == 'POST' and data.get('package') == 'trial' and form.errors,
                   'active_package_key': active_package_key, **coverage, **selection, 'align':align_terms(profit_offer) if profit_offer else None,
                   'monthly_choices':[(offer, total) for offer, total in choices if offer.billing_type == 'monthly'],
                   'count':form.cleaned_data.get('accounts'), 'sub':sub, 'preview':preview,
@@ -276,6 +297,12 @@ def _offers(request):
                   'enterprise_description':policy.enterprise_description,
                   'trial_days':policy.trial_days if policy.trial_enabled and trial_plan else None,
                   'trial_label':trial_label, 'preferred_offer':preference})
+    if request.method == 'GET' and 'prefetch' not in (request.headers.get('Sec-Purpose', '') + request.headers.get('Purpose', '')):
+        if offer_trial:
+            journey.record(request, 'packages_at', 'trial_offered_at')
+        else:
+            journey.record(request, 'packages_at')
+    return response
 
 
 @never_cache

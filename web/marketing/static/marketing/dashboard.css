@@ -22,18 +22,32 @@
 .ma-summary div:last-child strong{color:var(--desk-on-dark-accent)}
 .ma-summary em{font-size:.55em;font-style:normal;letter-spacing:0}
 .ma h2{font-size:18px}
-.ma-stage{display:grid;grid-template-columns:minmax(110px,1fr) 3fr minmax(38px,auto);align-items:center;gap:14px;font-size:13px;margin-top:14px}
+.ma-journey .ma-heading h2{margin:0}
+.ma-journey .tm-btn{overflow-wrap:anywhere;white-space:normal}
+.ma-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}
+.ma-steps>div+div{border-left:1px solid var(--line);padding-left:22px}
+.ma-journey h3{font-size:14px;margin:0;letter-spacing:-.01em}
+.ma-stage{display:grid;grid-template-columns:minmax(112px,1.4fr) 1fr minmax(24px,auto);align-items:center;gap:8px;font-size:13px;margin-top:14px}
 .ma-stage b{text-align:right}
+.ma-unknown{border-top:1px dashed var(--desk-muted);opacity:.5}
 .ma-stage meter{width:100%;height:10px;appearance:none;border:none;border-radius:20px;background:var(--desk-line);overflow:hidden}
 .ma-stage meter::-webkit-meter-bar{height:10px;border:0;border-radius:20px;background:transparent}
 .ma-stage meter::-webkit-meter-optimum-value{background:var(--desk-accent);border-radius:20px}
 .ma-stage meter::-moz-meter-bar{background:var(--desk-accent);border-radius:20px}
-.ma-trial>div{display:flex;gap:18px;margin:20px 0 18px}
-.ma-trial span{flex:1;color:var(--desk-muted);font-size:13px}
-.ma-trial span+span{padding-left:20px;border-left:1px solid var(--line)}
-.ma-trial b{display:block;font-size:26px;color:var(--ink);margin-bottom:6px}
-.ma .ma-note,.ma-trial p,.ma-help p,#spend p{font-size:13px}
-.ma .ma-note{margin:-3px 3px 3px}
+.ma-stage[data-step="errors"] meter::-webkit-meter-optimum-value{background:var(--desk-danger,#bb4120)}
+.ma-stage[data-step="errors"] meter::-moz-meter-bar{background:var(--desk-danger,#bb4120)}
+.ma-pauses{padding:16px 18px;margin-top:22px;border-radius:12px;background:var(--desk-band)}
+.ma-pauses>div{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:12px}
+.ma-pauses span{display:flex;align-items:center;gap:10px;font-size:13px;line-height:1.35}
+.ma-pauses b{font-size:22px;letter-spacing:-.03em}
+.ma .ma-note,.ma-help p,#spend p{font-size:13px}
+.ma .ma-note{margin:14px 0 0;color:var(--desk-muted)}
+@container(max-width:900px){
+  .ma-steps{grid-template-columns:minmax(0,1fr);gap:16px}
+  .ma-steps>div+div{border-left:0;padding:16px 0 0;border-top:1px solid var(--line)}
+  .ma-stage{margin-top:9px;grid-template-columns:140px 1fr auto}
+  .ma-pauses>div{grid-template-columns:1fr 1fr}
+}
 .ma-heading{margin-bottom:16px}
 .ma-size{gap:4px;font-size:12px}
 .ma-size span{margin-right:8px}
@@ -91,7 +105,11 @@
   .ma .ma-filters.tm-card{padding:14px}
   .ma .ma-filters input,.ma .ma-filters select{font-size:13px;padding-left:5px}
   .ma-filters label{flex-basis:132px}
-  .ma-stage{grid-template-columns:115px 1fr auto;gap:8px}
+  .ma-stage{grid-template-columns:124px minmax(0,1fr) auto;gap:8px}
+  .ma-pauses{padding:14px}
+  .ma-pauses>div{grid-template-columns:1fr;gap:8px}
+  .ma-pauses b{font-size:18px;min-width:18px}
+  .ma-stage meter{min-width:0}
   .ma-summary div{padding:0 11px}
   .ma-summary strong{font-size:21px}
   .ma .ma-title h1{font-size:24px}

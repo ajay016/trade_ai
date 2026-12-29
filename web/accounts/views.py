@@ -158,6 +158,9 @@ def accounts(request, *, setup_password=None, placement_approval=None):
                                 status=503 if code == 'partner_unavailable' else 400)
         except ImproperlyConfigured:
             return JsonResponse({"error":"account_setup_unavailable"},status=503)
+        if created and not obj.team_included:
+            from marketing.journey import record
+            record(request, "account_added_at")
         return JsonResponse({"account":account_data(obj),"execution_connected":False},status=201 if created else 200)
     from trading.workspace_scope import accounts as scoped_accounts
     query=scoped_accounts(request)

@@ -17,9 +17,11 @@ urlpatterns += [path('users/free-trials/', trials.queue, name='trial-queue'),
                 path('users/free-trials/<int:pk>/servers/', trials.servers, name='trial-servers'),
                 path('users/free-trials/<int:pk>/decision/', trials.decision, name='trial-decision')]
 from billing import catalogue as billing_catalogue
+from marketing.journey import button_event
 urlpatterns += [path('pricing/', billing_catalogue.pricing, name='public-pricing'),
                 path('pricing/select/<str:choice>/', billing_catalogue.select_offer, name='select-offer'),
                 path('billing/offers/', billing_catalogue.offers, name='customer-offers'),
+                path('billing/offers/trial-button/', button_event, name='trial-button-event'),
                 path('billing/sales/', billing_catalogue.sales, name='sales-enquiries')]
 from billing import portal as billing_portal
 urlpatterns += [path('packages/settings/',billing_portal.settings),path('subscribe/',billing_portal.choose),

@@ -10,7 +10,7 @@
 {% if not group %}<th>Spend</th><th>Cost / verified</th><th>Cost / payer</th>{% endif %}</tr></thead>
 <tbody>{% for row in rows %}
 <tr><td>{% row_number paging forloop.counter0 %}</td>
-<td>{% if group %}<strong>{{ row.content }}</strong>{% else %}<a class="ma-campaign" href="{% url 'marketing:detail' row.pk %}{% if query %}?{{ query }}{% endif %}">{{ row.name }} ↗</a><small>{{ row.get_source_display }} · {{ row.medium }}</small>{% endif %}</td>
+<td>{% if group %}<a class="ma-campaign" href="{% querystring link=row.content %}#journey">{{ row.content }} ↗</a><small>View journey</small>{% else %}<a class="ma-campaign" href="{% url 'marketing:detail' row.pk %}{% if query %}?{{ query }}{% endif %}">{{ row.name }} ↗</a><small>{{ row.get_source_display }} · {{ row.medium }}</small>{% endif %}</td>
 <td data-label="Visits">{{ row.visits }}</td><td data-label="Signups">{{ row.registrations }}</td>
 <td data-label="Verified">{{ row.verified }}</td><td data-label="Payers">{{ row.payers }}</td>
 <td data-label="Net USD"><b>{{ row.revenue|floatformat:2 }}</b></td>

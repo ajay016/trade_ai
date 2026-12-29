@@ -1,3 +1,50 @@
+## P2 · Customer journey and trial welcome
+
+**Owner view** — Sign in and open [Customer management → Marketing Analytics](https://tradehum.com/workspace/marketing/#journey). Set the UTC signup dates, source and campaign and select **Apply filters**. Open a campaign name to compare links, then select a content tag to see that link's journey. Clear the tag with the × beside its name. The summary, receipts, costs and spend stay campaign-wide. Team members need Marketing Analytics access.
+
+**Reading the report** — Each milestone counts a customer once, including later activity. An enabled button can be served below the fold. “Button in view” requires half of it in the foreground viewport. This does not establish that a person read it. Browser privacy controls and JavaScript settings can leave gaps. A dash indicates missing pre-release history. Requests and approvals use the stored decisions. Errors count customers who saw a failed submission, including those who later succeeded. The lower panel excludes people who successfully requested a trial or paid. A recorded MT5 addition does not imply a connection or trade.
+
+**Customer view** — After verification, eligible first-time customers see [Packages](https://tradehum.com/billing/offers/) with the configured trial duration, allowance, review process, email notice and paid alternative. Use **Request my free trial** only with an authorized fixture. The expected next view is **Free trial · Pending approval**. The [Free trials queue](https://tradehum.com/users/free-trials/?status=pending) retains the existing owner review step. Neither a visit nor a pending request reserves a slot.
+
+**Local verification** — In VS Code open the isolated `tradehum-journey` folder and select the sibling `trade_ai\web\.venv\Scripts\python.exe` interpreter. Use a fresh PowerShell terminal there. These settings apply only to this shell, select the isolated PostgreSQL test cluster and disable external side effects. Start the test cluster only if it is stopped. Tests create their own temporary website and synthetic users.
+
+```powershell
+$py = (Resolve-Path '..\trade_ai\web\.venv\Scripts\python.exe').Path
+& $py ..\trade_ai\web\scripts\local_postgres.py start --bin 'E:\Software\PostgreSQL18\bin'
+Set-Location web
+$env:PYTHONPATH = (Resolve-Path ..\src).Path
+$env:WEB_SECRET_KEY = [guid]::NewGuid().ToString('N')
+$env:WEB_ACCOUNT_FINGERPRINT_KEY = [guid]::NewGuid().ToString('N')
+$env:WEB_MFA_ENCRYPTION_KEY = (& $py -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())")
+$env:WEB_DB_HOST = '127.0.0.1'
+$env:WEB_DB_PORT = '55438'
+$env:WEB_DB_USER = 'platform_bootstrap'
+$env:WEB_DB_PASSWORD = (Get-Content -LiteralPath ..\..\trade_ai\data\product_platform\bootstrap-password -Raw).Trim()
+$env:WEB_TEST_DB_NAME = 'test_th_journey_verify'
+$env:WEB_DEBUG = '1'
+$env:DJANGO_SETTINGS_MODULE = 'config.test_settings'
+$env:WEB_WORKER_GATEWAY_ENABLED = '0'
+$env:WEB_NATIVE_GRANTS_ENABLED = '0'
+$env:WEB_LIVE_SIGNALS_ENABLED = '0'
+$env:WEB_NOWPAYMENTS_ENABLED = '0'
+$env:WEB_BILLING_EMAIL_ENABLED = '0'
+$env:WEB_SIGNAL_FALLBACK_MODE = 'off'
+& $py manage.py test marketing billing.test_trial_requests billing.test_trial_schedule billing.test_commercial_browser portal.test_navigation_delivery billing.test_customer_directory --keepdb --noinput
+& $py manage.py test billing.tests billing.test_commercial billing.test_public_pages billing.test_card_descriptions accounts team.test_access trading.tests trading.test_catalogue --keepdb --noinput
+& $py manage.py test marketing billing.test_trial_requests billing.test_commercial billing.test_customer_directory portal.test_navigation_delivery portal.test_browser.TemplateBrowserTests.test_trial_review_no_capacity_keeps_request_pending portal.test_browser.TemplateBrowserTests.test_trial_server_picker_fits_dialog --keepdb --noinput
+$env:DJANGO_SETTINGS_MODULE = 'config.settings'
+$env:WEB_DB_NAME = 'test_th_journey_verify'
+$env:WEB_TEST_DB_NAME = 'test_journey_ephemeral'
+$env:WEB_DEBUG = '0'
+& $py manage.py check
+& $py manage.py makemigrations --check --dry-run
+& $py manage.py collectstatic --noinput
+```
+
+Expect `OK` after each suite, no migration drift and a successful static build. Browser examples use test data in `data/product_platform/browser/marketing`. If port 55438 is unavailable, check the isolated cluster. For missing Chromium, install the Playwright browser with `& $py -m playwright install chromium`. If you started the test cluster yourself, stop it after all test runs with `& $py ..\..\trade_ai\web\scripts\local_postgres.py stop --bin 'E:\Software\PostgreSQL18\bin'`. Close this shell to drop temporary environment values.
+
+**Release** — Apply marketing migration 0002 on Linux before loading the new app, collect static files, restart `tradehum_web` and verify the web service, hashed assets, report and pending-trial boundary. No Windows worker, ad or payment changes are required.
+
 ## P2 · Individual trial deadlines
 
 **Owner panel.** Open [Free trials → Active](https://tradehum.com/users/free-trials/?status=active) or [Customers → Active trial](https://tradehum.com/users/?trial=active). In local development use the same paths on the local website. Open **Manage trial** beside the intended customer. The owner's customer billing page has the same editor. Check email, plan, start and current end. Choose a day and enter a time in UTC. The preview shows the change. The +2 days shortcut adds a weekend to the current end of an active trial. It never runs automatically. Set the reason and save. Shortening requires a future time. For immediate expiry choose **End trial now**, check the customer again and confirm. No trades are closed and no accounts are deleted by this action. Existing complimentary or team access is separate.

@@ -84,7 +84,7 @@ def record_signup(request, user):
         with transaction.atomic():
             link = Placement.objects.filter(pk=key).first() if key.isdecimal() else None
             Signup.objects.create(user=user, placement=link or placement(campaign_tags(request)),
-                                  day=timezone.localdate())
+                                  day=timezone.localdate(), journey_started_at=timezone.now())
     except DatabaseError:
         log.warning("Marketing signup unavailable")
     # The HTML form invokes the same registration endpoint via a shallow request

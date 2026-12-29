@@ -15,7 +15,7 @@ from portal.tables import paginate
 from team.access import authorize
 from team.services import require_owner
 from . import report
-from .models import Campaign, Spend
+from .models import Campaign, Placement, Spend
 from .services import SpendForm, record_spend
 
 
@@ -70,13 +70,29 @@ def listing(request, rows, columns, default, prefix=""):
     return page, paging, [(label, headers[key]) for key, label in columns.items()]
 
 
-def funnel(ctx, rows):
+def funnel(ctx, rows, group=None, link=None):
     total = report.totals(rows)
-    stages = [("Visits", "visits"), ("Registrations", "registrations"), ("Email verified", "verified"),
-              ("Paying customers", "payers")]
-    maximum = max(total[key] for label, key in stages)
-    ctx.update(total=total, stages=[(label, total[key], round(100 * total[key] / maximum) if maximum else 0)
-                                    for label, key in stages],
+    data = ctx["filters"].cleaned_data
+    counts = report.journey(ctx["period"], campaign=group, link=link,
+                            source=data["source"], search=data["campaign"])
+    sections = [
+        ("Getting started", [("Registered", "registered"), ("Verified email", "verified"),
+                             ("Opened Packages", "packages"), ("Offered a trial", "offered")]),
+        ("Trial requests", [("Button in view", "visible"), ("Clicked request", "clicked"),
+                            ("Had a request error", "errors"), ("Requested trial", "requested")]),
+        ("Outcomes", [("Trial approved", "approved"), ("Added MT5 account", "accounts"),
+                      ("Paid for a package", "paid")]),
+    ]
+
+    def observed(key):
+        if (counts["legacy"] == counts["registered"] and not counts[key]
+                and key in {"packages", "offered", "visible", "clicked", "errors", "accounts"}):
+            return None
+        return counts[key]
+
+    ctx.update(total=total, journey=counts, focus=link,
+               sections=[(title, [(label, observed(key), key) for label, key in items])
+                         for title, items in sections],
                conversion=(100 * total["payers"] / total["registrations"]) if total["registrations"] else None)
 
 
@@ -100,6 +116,9 @@ def overview(request, ctx):
 @workspace
 def detail(request, ctx, pk):
     group = get_object_or_404(Campaign, pk=pk)
+    link = None
+    if "link" in request.GET:
+        link = get_object_or_404(Placement, campaign=group, content=request.GET["link"])
     spend = Spend.objects.filter(campaign=group, current=True)
     query = request.GET.copy()
     for key in list(query):
@@ -117,11 +136,12 @@ def detail(request, ctx, pk):
                 query["start"] = query["end"] = item.day.isoformat()
             return redirect(reverse("marketing:detail", args=[pk], query=query) + "#spend")
     rows = report.comparison(ctx["period"], campaign=group)
-    funnel(ctx, rows)
+    funnel(ctx, rows, group, link)
     links, paging, headings = listing(request, rows, {"content": "Content tag", **METRICS}, "-visits", "links_")
     entries, history, spend_headers = listing(request, spend.filter(day__range=ctx["period"]),
                                                {"day": "Date", "amount": "Amount"}, "-day", "spend_")
     selected = report.comparison(ctx["period"]).filter(pk=pk).first()
+    query.pop("link", None)
     ctx.update(group=group, summary=report.costs(selected) if selected else None,
                rows=links, paging=paging, headings=headings, breakdown=report.receipt_breakdown(ctx["period"], group),
                form=form, entries=entries, history=history, spend_headers=spend_headers,

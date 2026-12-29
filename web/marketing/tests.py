@@ -67,7 +67,11 @@ class Journey(TestCase):
         self.client.get(link.path + "?" + link.query)
         response = self.client.post(link.path)
         self.assertEqual(response.url, "/billing/offers/")
-        self.assertEqual(self.client.get(response.url).context["preferred_offer"], "trial")
+        page = self.client.get(response.url)
+        self.assertEqual(page.context["preferred_offer"], "trial")
+        self.assertContains(page, "Request my free trial")
+        signup.refresh_from_db()
+        self.assertTrue(signup.journey_started_at and signup.packages_at and signup.trial_offered_at)
         self.assertEqual(report.comparison((TODAY(), TODAY())).get(source="telegram").verified, 1)
         self.client.get("/?utm_source=facebook")
         self.assertEqual(Visit.objects.count(), 2)
@@ -132,6 +136,19 @@ class Dashboard(TestCase):
                       maximum_access_end=at, paid_at=at, payment_reference=reference)
         return Invoice.objects.create(**{**params, **changes})
 
+    def test_direct_purchase_and_retry_excluded_from_unfinished_requests(self):
+        Signup.objects.filter(user=self.buyer).update(journey_started_at=timezone.now(),
+                                                     trial_clicked_at=timezone.now(), trial_error_at=timezone.now())
+        self.bill("sandbox:demo")
+        self.assertEqual(self.client.get(HOME).context["journey"]["unresolved"], 1)
+        invoice = self.bill("crypto:direct")
+        counts = self.client.get(self.detail).context["journey"]
+        self.assertEqual((counts["paid"], counts["requested"], counts["incomplete"], counts["unresolved"]),
+                         (1, 0, 0, 0))
+        PaymentAdjustment.objects.create(invoice=invoice, actor=self.owner, reference="refunded",
+                                         amount=invoice.amount, refunded_at=timezone.now())
+        self.assertEqual(self.client.get(HOME).context["journey"]["paid"], 0)
+
     def test_delayed_payments_refunds_and_distinct_payers(self):
         self.bill("sandbox:demo")
         self.bill("promotion:free", 0)
@@ -152,13 +169,18 @@ class Dashboard(TestCase):
             self.assertEqual(result.context["total"], dict(visits=12, registrations=1, verified=1, trials=1,
                                                             requests=1, payers=1, revenue=15))
             self.assertNotContains(result, self.buyer.email)
+            self.assertEqual(result.context["journey"]["paid"], 1)
+            self.assertEqual(result.context["journey"]["legacy"], 1)
+            self.assertEqual(result.context["journey"]["no_packages"], 0)
         self.assertEqual([x[2] for x in result.context["breakdown"]], [6, 8, 1])
         PaymentAdjustment.objects.create(invoice=first, actor=self.owner, reference="3", amount=6,
                                           refunded_at=timezone.now())
         self.assertEqual(self.client.get(HOME).context["total"]["revenue"], 9)
         self.assertEqual(self.client.get(HOME, dict(start=TODAY())).context["total"]["payers"], 0)
         CustomerAccessGrant.objects.create(email=self.buyer.email, tester=self.buyer, kind="sandbox", created_by=self.owner)
-        self.assertEqual(self.client.get(HOME).context["total"]["registrations"], 0)
+        excluded = self.client.get(HOME)
+        self.assertEqual(excluded.context["total"]["registrations"], 0)
+        self.assertEqual(excluded.context["journey"]["registered"], 0)
 
     def test_non_owner_limits_and_immediate_revocation(self):
         other = Client()
