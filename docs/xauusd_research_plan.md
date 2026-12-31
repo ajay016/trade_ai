@@ -1,3 +1,7 @@
+## 31 December 2026 UTC · P2 announcement formatting
+
+Owner service emails now support Quill formatting and shared email previews. The 81 local web checks and a separate draft round trip passed. Research inputs, gates and P1 files are unchanged. [Deployment notes](current_project_handoff.md).
+
 ## 31 December 2026 UTC · P2 customer service notices
 
 The separate P2 web checkout adds owner service emails and delivery tracking. No P1 data, trading strategy, signal channel, broker execution or research gate changed. See [operator checks](project_commands.md#p2--customer-service-emails).

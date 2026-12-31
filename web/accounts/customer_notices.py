@@ -15,6 +15,7 @@ from django.utils import timezone
 from billing.background import request_work
 from team.services import require_owner
 from .models import CustomerNotice, NoticeDelivery, User
+from .notice_text import render_delta
 
 State = NoticeDelivery.State
 
@@ -28,25 +29,28 @@ def address_tag(recipient, email):
     return sha256(f"{recipient}:{email}".encode()).hexdigest()
 
 
-def content(subject, body):
+def content(subject, body, rich_body=None):
+    if rich_body is not None:
+        body = render_delta(rich_body)[0]
     if not subject.strip() or len(subject) > 140 or any(ord(c) < 32 for c in subject):
         raise ValidationError("Use a one-line subject of up to 140 characters.")
-    body = body.replace("\r\n", "\n").strip()
+    if rich_body is None:
+        body = body.replace("\r\n", "\n").strip()
     if not body or len(body) > 5000 or "\x00" in body:
         raise ValidationError("Enter a message of up to 5,000 characters.")
     return subject.strip(), body
 
 
 @transaction.atomic
-def queue(actor, reference, subject, body, expected_count):
+def queue(actor, reference, subject, body, expected_count, *, rich_body=None):
     require_owner(actor)
-    subject, body = content(subject, body)
+    subject, body = content(subject, body, rich_body)
     if not settings.BILLING_EMAIL_ENABLED:
         raise ValidationError("Customer email is disabled. Check billing email settings.")
     notice, created = CustomerNotice.objects.get_or_create(
-        pk=UUID(str(reference)), defaults=dict(author=actor, subject=subject, body=body))
+        pk=UUID(str(reference)), defaults=dict(author=actor, subject=subject, body=body, rich_body=rich_body))
     if not created:
-        if (notice.author_id, notice.subject, notice.body) != (actor.pk, subject, body):
+        if (notice.author_id, notice.subject, notice.body, notice.rich_body) != (actor.pk, subject, body, rich_body):
             raise ValidationError("This send reference was used for a different message.")
         return notice
     # One database cursor snapshots the list. No mailing list or content goes to the broker.

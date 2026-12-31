@@ -1,5 +1,11 @@
 {% extends 'portal/panel_base.html' %}{% load static presentation %}
-{% block page_styles %}{{ block.super }}<link rel="stylesheet" href="{% static 'portal/customer_emails.css' %}">{% endblock %}
+{% block page_styles %}{{ block.super }}
+{% if not draft %}
+<link rel="stylesheet" href="{% static 'portal/vendor/quill-2.0.3/quill.snow.css' %}">
+<script defer src="{% static 'portal/vendor/quill-2.0.3/quill.js' %}"></script>
+<script defer src="{% static 'portal/customer_emails.js' %}"></script>
+{% endif %}
+<link rel="stylesheet" href="{% static 'portal/customer_emails.css' %}?v=quill1">{% endblock %}
 {% block panel_body %}
 <main id="content" class="notice-page">
   <header class="page-heading">
@@ -16,8 +22,7 @@
         {% csrf_token %}
         {% if draft %}
           <input type="hidden" name="draft" value="{{ draft }}">
-          <article class="letter"><strong>Trade<span>Hum</span></strong><h3>{{ subject }}</h3><div>{{ body|linebreaks }}</div>
-          <footer>Service update for your TradeHum account.</footer></article>
+          {% include "accounts/customer_notice_letter.html" with subject=subject body=body rich_body=rich_body only %}
           <div class="send-row">
             <button name="action" value="edit" type="submit">Edit message</button>
             <button name="action" value="send" class="primary" type="submit" {% if not enabled or not count %}disabled{% endif %}>Send to {{ count }} customer{{ count|pluralize }}</button>
@@ -25,9 +30,13 @@
         {% else %}
           <label for="notice-subject">Subject</label>
           <input type="text" name="subject" id="notice-subject" required maxlength="140" value="{{ subject }}" placeholder="What do your customers need to know?">
-          <label for="notice-body">Message</label>
-          <textarea rows="9" id="notice-body" name="body" required maxlength="5000" placeholder="Explain what changed, who it affects and what happens next.">{{ body }}</textarea>
-          <div class="send-row"><small>Plain text · Up to 5,000 characters</small><button name="action" value="preview" type="submit" class="primary">Preview email →</button></div>
+          <label id="notice-label" for="notice-body">Message</label>
+          <div class="notice-editor">
+            <textarea rows="9" id="notice-body" name="body" required maxlength="5000" placeholder="Explain what changed, who it affects and what happens next.">{{ body }}</textarea>
+            <div id="notice-quill" hidden></div>
+            {% if rich_body %}{{ rich_body|json_script:"notice-contents" }}{% endif %}
+          </div>
+          <div class="send-row"><small id="notice-limit">Up to 5,000 characters</small><button name="action" value="preview" type="submit" class="primary">Preview email →</button></div>
         {% endif %}
       </form>
     </section>

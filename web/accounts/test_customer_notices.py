@@ -1,4 +1,7 @@
+import json
 from datetime import timedelta
+from email import policy
+from email.parser import BytesParser
 from io import StringIO
 from smtplib import SMTPRecipientsRefused
 from unittest.mock import patch
@@ -14,6 +17,7 @@ from django.utils import timezone
 from billing.background import perform
 from .customer_notices import audience, deliver_batch, queue, State
 from .models import CustomerNotice, NoticeDelivery, User
+from .notice_text import render_delta
 
 
 @override_settings(REQUIRE_ROOT_MFA=False, BILLING_EMAIL_ENABLED=True)
@@ -47,6 +51,77 @@ class CustomerNoticeTests(TestCase):
         self.assertEqual(len(mail.outbox), 0)
         self.assertContains(self.client.get(first.url), "In progress")
         self.assertContains(self.client.get(self.url), "0 of 1 accepted")
+
+    @override_settings(MAILERS={"default":{"BACKEND":"django.core.mail.backends.smtp.EmailBackend",
+                                         "OPTIONS":{"host":"mail.example.test", "use_tls":False}}})
+    def test_quill_preview_edit_history_and_exact_smtp_bytes(self):
+        ops = [
+            {"insert": "Hello & welcome,\n\n\nWe’ll "},
+            {"insert": "extend", "attributes": {"bold": True}},
+            {"insert": " your trial.\n"},
+            {"insert": "Line two", "attributes": {"italic": True, "underline": True}},
+            {"insert": "\n\n• Literal <em> & 💬\n"},
+            {"insert": "Account", "attributes": {"link": "https://example.test/?a=1&b=2"}},
+            {"insert": "\nThanks!\n"},
+        ]
+        body = "Hello & welcome,\n\n\nWe’ll extend your trial.\nLine two\n\n• Literal <em> & 💬\nAccount\nThanks!"
+        preview = self.client.post(self.url, {**self.data, "rich_body": json.dumps(ops)})
+        fragment = render_delta(ops)[1]
+        self.assertContains(preview, fragment)
+        self.assertEqual(fragment.count("<br>"), 3)
+        self.assertEqual(fragment.count("<p "), 9)
+        self.assertIn("<strong>extend</strong>", fragment)
+        self.assertIn("<u><em>Line two</em></u>", fragment)
+        self.assertIn("&lt;em&gt; &amp;", fragment)
+        self.assertIn('href="https://example.test/?a=1&amp;b=2"', fragment)
+        draft = preview.context["draft"]
+        edit = self.client.post(self.url, {"action":"edit", "draft":draft})
+        self.assertEqual(edit.context["rich_body"], ops)
+        send = self.client.post(self.url, {"action":"send", "draft":draft, "rich_body":"[]"})
+        notice = CustomerNotice.objects.get()
+        self.assertEqual((notice.body, notice.rich_body), (body, ops))
+        self.assertContains(self.client.get(send.url), fragment)
+        with patch("smtplib.SMTP") as smtp:
+            deliver_batch()
+        address, wire = smtp.return_value.sendmail.call_args.args[1:]
+        self.assertEqual(address, [self.user.email])
+        message = BytesParser(policy=policy.default).parsebytes(wire)
+        plain, html = [part.get_content().replace("\r\n", "\n") for part in message.iter_parts()]
+        self.assertEqual(plain.rstrip("\n"), body + "\n\nTradeHum\nService update for your TradeHum account.")
+        self.assertIn(fragment, html)
+        letter = html[html.index('<div class="letter"'):html.index('</body>')].strip()
+        self.assertContains(preview, letter)
+        self.assertContains(self.client.get(send.url), letter)
+        with self.assertRaises(ValidationError):
+            queue(self.owner, notice.pk, notice.subject, body, 1, rich_body=[{"insert":body+"\n"}])
+
+    def test_quill_lists_and_cli(self):
+        ops = [{"insert":"One"}, {"insert":"\n", "attributes":{"list":"ordered"}},
+               {"insert":"Two"}, {"insert":"\n", "attributes":{"list":"ordered"}},
+               {"insert":"A"}, {"insert":"\n", "attributes":{"list":"bullet"}},
+               {"insert":"End\n"}]
+        plain, html = render_delta(ops)
+        self.assertEqual(plain, "1. One\n2. Two\n• A\nEnd")
+        self.assertEqual(html.count("<ol "), 1)
+        self.assertIn("</ol><ul ", html)
+        self.assertIn("</ul><p ", html)
+        with patch("sys.stdin", StringIO(json.dumps(ops))):
+            result = call_command("customer_notice", "--owner-id", str(self.owner.pk), "--reference",
+                                  str(uuid4()), "--subject", "Hello", "--quill", stdout=StringIO())
+        self.assertIn(plain, result)
+        self.assertFalse(CustomerNotice.objects.exists())
+
+    def test_reject_invalid_quill_without_falling_back_to_hidden_text(self):
+        for ops in (None, [], [{"insert":" \n"}], [{"insert":"missing terminator"}],
+                    [{"insert":"x"*5001+"\n"}], [{"insert":{"image":"https://example.test/"}}],
+                    [{"delete":1}], [{"insert":"x\n","attributes":{"link":"javascript:alert(1)"}}],
+                    [{"insert":"x\n","attributes":{"bold":"bad"}}],
+                    [{"insert":"x\n","attributes":{"style":"display:none"}}]):
+            response = self.client.post(self.url, {**self.data, "rich_body":json.dumps(ops)})
+            self.assertTrue(response.context["error"])
+            self.assertNotIn("draft", response.context)
+        self.assertEqual(render_delta([{"insert":"x"*5000+"\n"}])[0], "x"*5000)
+        self.assertFalse(CustomerNotice.objects.exists())
 
     def test_owner_only(self):
         report = reverse("customer-email-report", args=[self.queue().pk])

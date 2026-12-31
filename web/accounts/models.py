@@ -35,6 +35,8 @@ class CustomerNotice(models.Model):
     author = models.ForeignKey(User, on_delete=models.PROTECT)
     subject = models.CharField(max_length=140)
     body = models.TextField(max_length=5000)
+    # Keep old announcements readable and store the exact editable Quill operations for new ones.
+    rich_body = models.JSONField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
 
 

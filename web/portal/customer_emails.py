@@ -11,6 +11,7 @@ from django.views.decorators.http import require_GET, require_http_methods
 
 from accounts.customer_notices import address_tag, audience, content, queue, State
 from accounts.models import CustomerNotice, NoticeDelivery, User
+from accounts.notice_text import read_delta
 from billing.portal import access
 from team.services import require_owner
 from .tables import paginate_ordered
@@ -34,15 +35,19 @@ def compose(request):
                 draft = signing.loads(request.POST.get("draft", ""), salt=SALT, max_age=1800)
                 if draft["actor"] != request.user.pk:
                     raise signing.BadSignature
-                context.update(subject=draft["subject"], body=draft["body"])
+                context.update(subject=draft["subject"], body=draft["body"], rich_body=draft.get("rich_body"))
                 if action == "send":
-                    notice = queue(request.user, draft["reference"], draft["subject"], draft["body"], draft["count"])
+                    notice = queue(request.user, draft["reference"], draft["subject"], draft["body"], draft["count"],
+                                   rich_body=draft.get("rich_body"))
                     return redirect("customer-email-report", pk=notice.pk)
             elif action == "preview":
                 context.update(subject=request.POST.get("subject", ""), body=request.POST.get("body", ""))
-                subject, body = content(context["subject"], context["body"])
-                draft = dict(reference=str(uuid4()), actor=request.user.pk, subject=subject, body=body, count=count)
-                context.update(subject=subject, body=body, draft=signing.dumps(draft, salt=SALT, compress=True))
+                rich_body = read_delta(request.POST.get("rich_body"))
+                subject, body = content(context["subject"], context["body"], rich_body)
+                draft = dict(reference=str(uuid4()), actor=request.user.pk, subject=subject, body=body,
+                             rich_body=rich_body, count=count)
+                context.update(subject=subject, body=body, rich_body=rich_body,
+                               draft=signing.dumps(draft, salt=SALT, compress=True))
             else:
                 return HttpResponseBadRequest("Unknown email action.")
         except signing.BadSignature:

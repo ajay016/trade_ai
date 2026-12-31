@@ -1,5 +1,5 @@
 {% extends 'portal/panel_base.html' %}{% load static presentation %}
-{% block page_styles %}{{ block.super }}<link rel="stylesheet" href="{% static 'portal/customer_emails.css' %}">{% endblock %}
+{% block page_styles %}{{ block.super }}<link rel="stylesheet" href="{% static 'portal/customer_emails.css' %}?v=quill1">{% endblock %}
 {% block panel_body %}
 <main id="content" class="notice-page">
   <a href="{% url 'customer-emails' %}">← Customer emails</a>
@@ -7,7 +7,9 @@
     <a href="{{ request.get_full_path }}" class="button">Refresh status</a></header>
   <section class="panel report">
     <h2>{{ notice.subject }}</h2>
-    <details><summary>View message</summary>{{ notice.body|linebreaks }}</details>
+    <details><summary>View message</summary>
+      {% include "accounts/customer_notice_letter.html" with subject=notice.subject body=notice.body rich_body=notice.rich_body only %}
+    </details>
     <div class="notice-stats">
       <span>Recipients<strong>{{ total }}</strong></span><span>Accepted<strong>{{ accepted }}</strong></span>
       <span>In progress<strong>{{ waiting }}</strong></span><span>Needs review<strong>{{ review }}</strong></span>

@@ -14,12 +14,26 @@
 .notice-page .audience div {display:flex;align-items:baseline;gap:.65rem;margin:.7rem 0}
 .notice-page .audience strong {font-size:2.5rem;line-height:1.2;color:#d1f72c}
 .notice-page .notice-alert {padding:1rem;background:var(--desk-warning-bg);color:var(--desk-warning);border-radius:12px}
-.notice-page .letter {border:1px solid var(--desk-line);border-radius:16px;overflow:hidden;background:#fffef8;color:#171a1c}
-.notice-page .letter strong {display:block;background:#171a1c;color:white;font-size:1.3rem;border-bottom:4px solid #ff6026;padding:1rem 1.4rem}
-.notice-page .letter strong span {color:#d4fa36}
-.app .notice-page .letter :is(h3,div,footer) {padding:1rem 1.4rem;color:inherit}
-.app .notice-page .letter p {color:inherit;margin-bottom:.8rem}
-.notice-page .letter footer {font-size:.82rem;border-top:1px solid #ddd}
+.notice-page .letter {width:100%;border:1px solid var(--desk-line)}
+.app .notice-page .letter-body :is(p,li) {font:inherit;color:inherit;margin:1em 0}
+.notice-page details[open] summary {margin-bottom:1rem}
+.notice-editor {min-width:0}
+.notice-editor :is(.ql-toolbar,.ql-container).ql-snow {border-color:var(--desk-line);color:inherit}
+.notice-editor .ql-toolbar.ql-snow {border-radius:12px 12px 0 0;background:rgba(128,128,96,.08);display:flex;flex-wrap:wrap;gap:4px}
+.notice-editor .ql-toolbar.ql-snow .ql-formats {margin:0}
+.app .notice-editor .ql-toolbar button {padding:5px;width:32px;height:32px;min-height:0;min-width:0;background:none;border:0;box-shadow:none}
+.app .notice-editor .ql-toolbar button:is(:hover,:focus,.ql-active) {background:rgba(255,96,38,.15)}
+.notice-editor .ql-snow .ql-stroke {stroke:currentColor}
+.notice-editor .ql-snow .ql-fill {fill:currentColor}
+.notice-editor .ql-container.ql-snow {height:auto;border-radius:0 0 12px 12px;font:inherit}
+.notice-editor .ql-container:focus-within {outline:2px solid #ff6026;outline-offset:-1px}
+.app .notice-editor .ql-editor:focus {outline:none;box-shadow:none}
+.notice-editor .ql-editor {min-height:14rem;max-height:52vh;padding:1rem;line-height:1.6}
+.notice-editor .ql-editor.ql-blank:before {color:inherit;opacity:.65;font-style:normal}
+.notice-editor .ql-editor :is(p,li) {color:inherit;font:inherit}
+.notice-editor .ql-snow .ql-tooltip {max-width:100%;white-space:normal;z-index:3;border-radius:8px}
+.app .notice-editor .ql-tooltip input[type=text] {height:2rem;width:min(10rem,100%);padding:.3rem}
+.notice-page #notice-limit[role=alert] {color:var(--desk-warning)}
 .notice-history>p,.notice-history>.notice-item:first-of-type {margin-top:1rem}
 .notice-page .notice-item {padding:.95rem 0;border-top:1px solid var(--desk-line);font-weight:600}
 .notice-item small {display:block;margin-top:.25rem;font-weight:400}

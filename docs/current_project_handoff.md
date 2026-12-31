@@ -1,3 +1,9 @@
+## P2 · 31 December 2026 UTC · Formatted customer notices
+
+**Local PC** — Customer emails uses the bundled Quill 2.0.3 with text, emphasis, lists and links. The owner preview, report and email share one letter. Old plain messages and signed drafts still render. Initial testing caught two failures for unformatted previews due to a missing template argument. Fixed it and passed all 81 isolated tests including simulated SMTP byte comparisons, permissions, batched delivery and Chromium at 1440, 390 and 320 px. An additional local Chromium paste and edit of the holiday draft matched all 732 characters, eight paragraphs, seven blank lines and five bold spans. Django check, migration drift and static collection passed. [Operator checks](project_commands.md#p2--customer-service-emails) · [file map](project_file_map.md#p2--customer-service-emails).
+
+**Live server** — Preflight showed no notices or deliveries and SMTP configured. Deploy migration 0009, collect static assets, restart web and communications and check a single explicitly authorized test recipient with an unsaved notice. The owner sends the broadcast. Keep receipt distinct from SMTP acceptance.
+
 ## P2 · 31 December 2026 UTC · Customer service emails
 
 **Local PC** — Built the primary-owner composer, preview and delivery report in a separate checkout based on origin/main 4c37d05, leaving the active P1 worktree alone. [Commands and owner checks](project_commands.md#p2--customer-service-emails) and [file map](project_file_map.md#p2--customer-service-emails). A pagination test expected a username instead of the account display name. Corrected that fixture expectation. The final 78-test run passed, including a 512-customer snapshot, separate simulated SMTP envelopes on one connection, interruption handling, permissions, billing and browser checks at 1440, 390 and 320 px. Local production-style Django check passed, no migration drift, 525 static files post-processed.

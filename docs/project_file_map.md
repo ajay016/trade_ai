@@ -1,3 +1,9 @@
+## P2 · Formatted service announcements
+
+- Two existing callers, `web/portal/customer_emails.py` and `web/accounts/management/commands/customer_notice.py`, pass optional operations to `accounts/customer_notices.py`. `accounts/notice_text.py` validates supported Quill inserts and generates escaped HTML and plain text. `accounts/models.py` and additive migration `0009_customer_notice_rich_body.py` retain plain messages and store optional formatting once per new notice.
+- Two owner screens, `portal/templates/portal/customer_emails.html` and `customer_email_report.html`, use `portal/static/portal/customer_emails.js` and `customer_emails.css` for composing and reviewing. Three display paths (preview, report, email) share `accounts/templates/accounts/customer_notice_letter.html` via `accounts/templatetags/notice_text.py` and the `customer_notice_email.html` wrapper. No new customer screen, delivery job, billing or trading rule. The existing billing_mail worker renders the same template per private message.
+- `accounts/test_customer_notices.py` checks SMTP content, escaping, replay and plain compatibility. `portal/test_browser.py` covers Quill interaction, paste, preview and edit. [Operator reference](project_commands.md#p2--customer-service-emails).
+
 ## P2 · Customer service emails
 
 - Two send callers, the owner panel in `web/portal/customer_emails.py` and CLI in `web/accounts/management/commands/customer_notice.py`, share the primary-owner, content and audience checks in `web/accounts/customer_notices.py`. Entry points are `web/portal/urls.py` and `web/portal/navigation.py`. Two owner screens use `customer_emails.html`, `customer_email_report.html` and `customer_emails.css`. No customer panel changed.

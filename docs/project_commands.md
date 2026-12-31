@@ -1,6 +1,8 @@
 ## P2 · Customer service emails
 
-**Owner** — Open [Customer management → Customer emails](https://tradehum.com/users/emails/). Enter a subject and plain text. Preview shows the number of active, verified customer accounts including those without plans. Staff, superusers, pending and unverified registrations are excluded. Use Edit message to revise. Only **Send to N customers** queues it. Review the selected report or return to Delivery history. Refresh status checks existing rows. A changed recipient count needs another preview. A signed preview lasts 30 minutes.
+**Owner** — Open [Customer management → Customer emails](https://tradehum.com/users/emails/). Enter a subject and compose the message in Quill. Use Enter for a new line and Enter twice for a blank line. Select text to add emphasis, a list or a full HTTP or HTTPS link. Preview shows the exact email template and the number of active, verified customer accounts including those without plans. Staff, superusers, pending and unverified registrations are excluded. Use Edit message to revise. Only **Send to N customers** queues it. Review the selected report or return to Delivery history. Refresh status checks existing rows. A changed recipient count needs another preview. A signed preview lasts 30 minutes.
+
+**Formatting check** — Paste several paragraphs with a blank line, a bullet and an ampersand. Bold two words. Select Preview email, Edit message and Preview email again. Check that line breaks and emphasis match the original. Stop there for a preview-only check. The test suite below also compares the preview and report HTML with the decoded message sent to a simulated SMTP server, including the plain alternative and recipient envelope.
 
 **Local PC** — Open the isolated `tradehum-notices` folder in VS Code, choose the sibling `trade_ai\web\.venv\Scripts\python.exe` and use a PowerShell terminal in `web`. These temporary variables target the isolated test cluster on 55438. The generated credentials expire when you close this test shell. The tests use synthetic records and a simulated mail backend.
 
@@ -44,6 +46,8 @@ Expect OK, no system check issues, no migration drift and a post-processed stati
 ```bash
 ref=$(python -c 'import uuid;print(uuid.uuid4())')
 python manage.py customer_notice --owner-id "$owner" --reference "$ref" --subject "$subject" < notice.txt
+# Optional formatted preview. Use the same --quill flag and input file if sending later.
+python manage.py customer_notice --owner-id "$owner" --reference "$ref" --subject "$subject" --quill < operations.json
 # Only for an authorized actual send, using the reviewed recipient count
 python manage.py customer_notice --owner-id "$owner" --reference "$ref" --subject "$subject" --confirm-count "$count" < notice.txt
 python manage.py customer_notice --owner-id "$owner" --reference "$ref" --status
