@@ -1,3 +1,7 @@
+## 31 December 2026 UTC · P2 customer service notices
+
+The separate P2 web checkout adds owner service emails and delivery tracking. No P1 data, trading strategy, signal channel, broker execution or research gate changed. See [operator checks](project_commands.md#p2--customer-service-emails).
+
 ## 29 December 2026 UTC · P2 remote reporting
 
 The [gateway reporting change](project_file_map.md#p2--worker-status-after-automatic-renewal) restores fresh status from the same Windows process after permission renewal. P1 research, market data and trade execution rules are unchanged.

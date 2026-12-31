@@ -1,0 +1,58 @@
+{% extends 'portal/panel_base.html' %}{% load static presentation %}
+{% block page_styles %}{{ block.super }}<link rel="stylesheet" href="{% static 'portal/customer_emails.css' %}">{% endblock %}
+{% block panel_body %}
+<main id="content" class="notice-page">
+  <header class="page-heading">
+    <div><h1>Customer emails</h1><p>Send service updates to customers, including those on a free trial.</p></div>
+    <a class="button" href="#history">Delivery history ↓</a>
+  </header>
+  {% if error %}<div class="notice-alert" role="alert">{{ error }}</div>{% endif %}
+  {% if not enabled %}<div class="notice-alert" role="alert">Email delivery is disabled. Check billing email settings before sending.</div>{% endif %}
+  <div class="notice-grid">
+    <section class="panel composer">
+      <header><h2>{% if draft %}Review email{% else %}New email{% endif %}</h2>
+      <small>{% if draft %}2 of 2{% else %}1 of 2{% endif %}</small></header>
+      <form method="post" action="{% url 'customer-emails' %}">
+        {% csrf_token %}
+        {% if draft %}
+          <input type="hidden" name="draft" value="{{ draft }}">
+          <article class="letter"><strong>Trade<span>Hum</span></strong><h3>{{ subject }}</h3><div>{{ body|linebreaks }}</div>
+          <footer>Service update for your TradeHum account.</footer></article>
+          <div class="send-row">
+            <button name="action" value="edit" type="submit">Edit message</button>
+            <button name="action" value="send" class="primary" type="submit" {% if not enabled or not count %}disabled{% endif %}>Send to {{ count }} customer{{ count|pluralize }}</button>
+          </div>
+        {% else %}
+          <label for="notice-subject">Subject</label>
+          <input type="text" name="subject" id="notice-subject" required maxlength="140" value="{{ subject }}" placeholder="What do your customers need to know?">
+          <label for="notice-body">Message</label>
+          <textarea rows="9" id="notice-body" name="body" required maxlength="5000" placeholder="Explain what changed, who it affects and what happens next.">{{ body }}</textarea>
+          <div class="send-row"><small>Plain text · Up to 5,000 characters</small><button name="action" value="preview" type="submit" class="primary">Preview email →</button></div>
+        {% endif %}
+      </form>
+    </section>
+    <aside>
+      <section class="audience">
+        <h2>Recipients</h2>
+        <div><strong>{{ count }}</strong> customer{{ count|pluralize }}</div>
+        <p>All active customers with a verified email address, including those without a subscription.</p>
+      </section>
+      <section class="panel privacy">
+        <h2>Private delivery</h2>
+        <p>Each customer receives a separate email. TradeHum sends up to 20 at a time in the background.</p>
+        <p>{% if draft %}Sending queues this message immediately. You can leave this page after sending.{% else %}You'll review the email and recipient count before sending.{% endif %}</p>
+      </section>
+    </aside>
+  </div>
+  <section class="panel notice-history" id="history">
+    <h2>Delivery history</h2>
+    {% for item in rows %}
+      <a class="notice-item" href="{% url 'customer-email-report' item.pk %}">
+        <span>{{ item.subject }}<small>{{ item.created_at|date:"d M Y · H:i" }} UTC</small></span>
+        <span>{{ item.stats.accepted }} of {{ item.stats.total }} accepted {% if item.stats.waiting %}· {{ item.stats.waiting }} pending{% endif %} →</span>
+      </a>
+    {% empty %}<p>No customer emails sent yet.</p>{% endfor %}
+    {% include "portal/pagination.html" with page_anchor="history" %}
+  </section>
+</main>
+{% endblock %}

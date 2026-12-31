@@ -32,6 +32,7 @@ OWNER_GROUPS = (
         ('users', 'Customers', '/users/'),
         ('customer-access', 'Customer access', 'manage-customer-access'),
         ('users', 'Free trials', 'trial-queue'),
+        ('notifications', 'Customer emails', 'customer-emails'),
         ('users', 'Sales enquiries', 'sales-enquiries'),
         ('trades', 'Marketing Analytics', 'marketing:overview'),
     )),
@@ -137,7 +138,8 @@ def panel_navigation(request):
         from team.services import primary
         # This flag only trims the menu. The owner actions recheck authority.
         if getattr(request.user, '_earlier_owner', None) is not False and not primary(request.user):
-            restricted = {reverse('team:directory'), reverse('telegram-channel'), reverse('marketing:overview')}
+            restricted = {reverse('team:directory'), reverse('telegram-channel'), reverse('marketing:overview'),
+                          reverse('customer-emails')}
             items = [item for item in items if item['url'] not in restricted]
     counts = owner_counts() if owner else {}
     if owner:

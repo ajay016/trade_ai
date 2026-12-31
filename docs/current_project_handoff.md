@@ -1,3 +1,11 @@
+## P2 · 31 December 2026 UTC · Customer service emails
+
+**Local PC** — Built the primary-owner composer, preview and delivery report in a separate checkout based on origin/main 4c37d05, leaving the active P1 worktree alone. [Commands and owner checks](project_commands.md#p2--customer-service-emails) and [file map](project_file_map.md#p2--customer-service-emails). A pagination test expected a username instead of the account display name. Corrected that fixture expectation. The final 78-test run passed, including a 512-customer snapshot, separate simulated SMTP envelopes on one connection, interruption handling, permissions, billing and browser checks at 1440, 390 and 320 px. Local production-style Django check passed, no migration drift, 525 static files post-processed.
+
+**Live server** — Shared SSH was unavailable during development. Deployment needs accounts migration 0008, collectstatic, web and communications worker reload, and read-only verification of owner access, configured mail and scheduler. No Windows restart required.
+
+**Payment + email** — Owner will adjust trials and send the notice personally. No production broadcast, trial change, payment, subscription extension, channel switch or trading control was triggered. Active-day counting is not implemented. If trading resumes early, set each revised expiry explicitly. A customer email announcement never changes access. Facebook is a separate organic update with no ad changes.
+
 ## P2 · 29 December 2026 UTC · Worker status after automatic renewal
 
 **Local PC** — A paired owner renewal reproduced the stale observation on the original gateway. The [gateway patch](project_file_map.md#p2--worker-status-after-automatic-renewal) limits the exception to reporting by the same process under the same preparation and control revision. See the [verification commands](project_commands.md#p2--worker-status-after-automatic-renewal). The first cluster connection from the restricted shell timed out. The isolated test cluster was reachable from the approved shell. Corrected a test clock sampled before host sync, verified the original assertion failure, then passed 80 focused tests and the broader 291-test suite, plus five Chromium tests. The focused run overlaps the broader suite.

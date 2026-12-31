@@ -30,6 +30,38 @@ class User(AbstractUser):
         constraints = [models.UniqueConstraint(Lower("email"), name="user_email_case_insensitive")]
 
 
+class CustomerNotice(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    author = models.ForeignKey(User, on_delete=models.PROTECT)
+    subject = models.CharField(max_length=140)
+    body = models.TextField(max_length=5000)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+
+class NoticeDelivery(models.Model):
+    class State(models.TextChoices):
+        PENDING = "pending", "Queued"
+        SENDING = "sending", "Sending"
+        SENT = "sent", "Accepted"
+        SKIPPED = "skipped", "Skipped"
+        FAILED = "failed", "Failed"
+        UNCERTAIN = "uncertain", "Check delivery"
+
+    notice = models.ForeignKey(CustomerNotice, related_name="deliveries", on_delete=models.CASCADE)
+    # Keep the snapshot independent of user deletion and never retain a former address.
+    recipient = models.UUIDField()
+    address_tag = models.CharField(max_length=64)
+    state = models.CharField(max_length=10, choices=State, default=State.PENDING)
+    attempts = models.PositiveSmallIntegerField(default=0)
+    due_at = models.DateTimeField()
+    attempted_at = models.DateTimeField(null=True)
+    accepted_at = models.DateTimeField(null=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=("notice", "recipient"), name="notice_recipient_once")]
+        indexes = [models.Index(fields=("state", "due_at", "id"), name="notice_delivery_due")]
+
+
 class LoginAttempt(models.Model):
     """Hashed username + client buckets; no passwords or raw login names in logs."""
     key = models.CharField(max_length=64, unique=True)

@@ -1,3 +1,9 @@
+## P2 · Customer service emails
+
+- Two send callers, the owner panel in `web/portal/customer_emails.py` and CLI in `web/accounts/management/commands/customer_notice.py`, share the primary-owner, content and audience checks in `web/accounts/customer_notices.py`. Entry points are `web/portal/urls.py` and `web/portal/navigation.py`. Two owner screens use `customer_emails.html`, `customer_email_report.html` and `customer_emails.css`. No customer panel changed.
+- `accounts/models.py` and migration 0008 add two empty tables. The creator, subject and message are recorded once. Each delivery stores a customer UUID and address digest to prevent forwarding an old message to a changed mailbox. No backfill or retained old email address. `billing/background.py` runs one bounded batch after billing emails on the existing communications schedule. It sends separate plain-text and HTML messages using `accounts/templates/accounts/customer_notice_email.html`.
+- Checks in `accounts/test_customer_notices.py` and `portal/test_browser.py` cover owner and customer boundaries, preview, submission replay, changed addresses, pagination, failure states, large audiences and responsive screens. See [commands](project_commands.md#p2--customer-service-emails).
+
 ## P2 · Worker status after automatic renewal
 
 - The single production caller is `web/operations/remote_hosts.py:sync`. In `web/operations/remote_runtime.py`, `work` now passes signed observations from an existing worker to `record_runtime` after a launch marker changes. `_renewed_launch` compares the stored original and current approved configuration, including preparation, enrollment and worker identity. Only expiry and same-worker key rotation may differ. The reply stays `existing`.

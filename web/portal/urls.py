@@ -4,10 +4,13 @@ from .legacy_console import console as legacy_console
 from .options import options
 from .telegram_login import connection as telegram_connection
 from .telegram_channel import channel
+from . import customer_emails
 from .capacity import dashboard as capacity_dashboard, notification_settings
 
 urlpatterns = [path("", views.home, name="home"), path("logout/", views.sign_out)]
 urlpatterns += [
+    path('users/emails/', customer_emails.compose, name='customer-emails'),
+    path('users/emails/<uuid:pk>/', customer_emails.report, name='customer-email-report'),
     path('help/guides/', help_center.library, name='help-library'),
     path('help/guides/<slug:slug>/', help_center.library, name='help-guide'),
     path('workspace/tutorials/', help_center.editor, name='help-editor'),

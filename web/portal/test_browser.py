@@ -22,6 +22,35 @@ from accounts.mfa import enroll_root
 @override_settings(DEBUG=True, REQUIRE_ROOT_MFA=False, REQUIRE_VERIFIED_EMAIL=False,
                    PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
 class TemplateBrowserTests(StaticLiveServerTestCase):
+    @override_settings(BILLING_EMAIL_ENABLED=True)
+    def test_customer_email_composer(self):
+        self.db(lambda: get_user_model().objects.filter(pk=self.a.pk).update(email_verified_at=timezone.now()))
+        self.login('owner')
+        self.page.locator('#panel-navigation summary').filter(has_text='Customer management').click()
+        self.page.locator('#panel-navigation').get_by_role('link', name='Customer emails').click()
+        area = self.page.locator('main.notice-page')
+        def check_width():
+            for width in (1440, 390, 320):
+                self.page.set_viewport_size({'width':width,'height':850})
+                self.assertTrue(area.evaluate('e=>e.scrollWidth<=e.clientWidth+1'),width)
+        check_width()
+        self.page.set_viewport_size({'width':1440,'height':900})
+        area.get_by_label('Subject').fill('Service update')
+        area.get_by_label('Message',exact=True).fill('A change to your service.\n\nThank you.')
+        self.page.screenshot(path=str(Path(__file__).resolve().parents[2] / 'data/product_platform/browser/customer-emails.png'),
+                             full_page=True, animations="disabled")
+        area.get_by_role('button',name='Preview email').click()
+        expect(area.locator('.letter')).to_contain_text('Thank you.')
+        area.get_by_role('button',name='Edit message').click()
+        expect(area.get_by_label('Subject')).to_have_value('Service update')
+        area.get_by_role('button',name='Preview email').click()
+        check_width()
+        area.get_by_role('button',name='Send to 1 customer',exact=True).click()
+        expect(area.get_by_role('heading',name='Email delivery')).to_be_visible()
+        expect(area.locator('.notice-item')).to_contain_text('Queued')
+        check_width()
+        self.page.set_viewport_size({'width':1440,'height':850})
+
     @override_settings(TELEGRAM_CHANNEL_BOT_TOKEN='channel-fixture')
     def test_telegram_welcome_review(self):
         from unittest.mock import patch

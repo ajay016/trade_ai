@@ -54,7 +54,10 @@ def perform(name, now, limit, ahead_hours):
         return jobs.changes(now, limit)
     if name == "billing_mail":
         from .notifications import deliver
-        return deliver(limit=min(limit, 20))
+        from accounts.customer_notices import deliver_batch
+        result = deliver(limit=min(limit, 20))
+        deliver_batch(limit=min(limit, 20))
+        return result
     if name == "capacity":
         from operations.trial_release import sweep
         from operations.capacity import reconcile

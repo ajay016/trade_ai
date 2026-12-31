@@ -1,3 +1,56 @@
+## P2 · Customer service emails
+
+**Owner** — Open [Customer management → Customer emails](https://tradehum.com/users/emails/). Enter a subject and plain text. Preview shows the number of active, verified customer accounts including those without plans. Staff, superusers, pending and unverified registrations are excluded. Use Edit message to revise. Only **Send to N customers** queues it. Review the selected report or return to Delivery history. Refresh status checks existing rows. A changed recipient count needs another preview. A signed preview lasts 30 minutes.
+
+**Local PC** — Open the isolated `tradehum-notices` folder in VS Code, choose the sibling `trade_ai\web\.venv\Scripts\python.exe` and use a PowerShell terminal in `web`. These temporary variables target the isolated test cluster on 55438. The generated credentials expire when you close this test shell. The tests use synthetic records and a simulated mail backend.
+
+```powershell
+$py=(Resolve-Path '..\..\trade_ai\web\.venv\Scripts\python.exe').Path
+$env:PYTHONPATH=(Resolve-Path ..\src).Path
+$env:PYTHONDONTWRITEBYTECODE='1'
+$env:WEB_SECRET_KEY=[guid]::NewGuid().ToString('N')
+$env:WEB_ACCOUNT_FINGERPRINT_KEY=[guid]::NewGuid().ToString('N')
+$env:WEB_MFA_ENCRYPTION_KEY=(& $py -c "from cryptography.fernet import Fernet;print(Fernet.generate_key().decode())")
+$env:WEB_DB_HOST='127.0.0.1'
+$env:WEB_DB_PORT='55438'
+$env:WEB_DB_USER='platform_bootstrap'
+$env:WEB_DB_PASSWORD=(Get-Content -LiteralPath '..\..\trade_ai\data\product_platform\bootstrap-password' -Raw).Trim()
+$env:WEB_TEST_DB_NAME='test_th_service_notices'
+$env:WEB_DEBUG='1'
+$env:DJANGO_SETTINGS_MODULE='config.test_settings'
+$env:WEB_WORKER_GATEWAY_ENABLED='0'
+$env:WEB_NATIVE_GRANTS_ENABLED='0'
+$env:WEB_LIVE_SIGNALS_ENABLED='0'
+$env:WEB_NOWPAYMENTS_ENABLED='0'
+$env:WEB_BILLING_EMAIL_ENABLED='0'
+$env:WEB_IDENTITY_EMAIL_ENABLED='0'
+$env:WEB_SIGNAL_FALLBACK_MODE='off'
+& $py manage.py test accounts.test_customer_notices portal.test_browser.TemplateBrowserTests.test_customer_email_composer billing.test_trial_schedule billing.test_trial_requests billing.test_background billing.test_billing_delivery portal.test_navigation_delivery team.test_access --noinput --keepdb
+$env:DJANGO_SETTINGS_MODULE='config.settings'
+$env:WEB_DB_NAME='test_th_service_notices'
+$env:WEB_TEST_DB_NAME='test_th_service_ephemeral'
+$env:WEB_DEBUG='0'
+& $py manage.py check
+if ($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
+& $py manage.py makemigrations --check --dry-run
+if ($LASTEXITCODE -ne 0){exit $LASTEXITCODE}
+& $py manage.py collectstatic --noinput
+```
+
+Expect OK, no system check issues, no migration drift and a post-processed static manifest. If the isolated database is offline, run `& $py ..\..\trade_ai\web\scripts\local_postgres.py start --bin 'E:\Software\PostgreSQL18\bin'` before testing. To review locally with fixtures, switch back to `config.test_settings`, set `WEB_DEBUG=1`, keep the test database above, and run `& $py manage.py runserver 127.0.0.1:8091`. Sign in as the fixture primary owner. External email remains disabled in this shell.
+
+**Operator equivalent** — In the web service environment under the service account, from the web directory, use a new UUID for one intended announcement. Retain the subject, message, UUID and reviewed count for any retry. The body is read from standard input.
+
+```bash
+ref=$(python -c 'import uuid;print(uuid.uuid4())')
+python manage.py customer_notice --owner-id "$owner" --reference "$ref" --subject "$subject" < notice.txt
+# Only for an authorized actual send, using the reviewed recipient count
+python manage.py customer_notice --owner-id "$owner" --reference "$ref" --subject "$subject" --confirm-count "$count" < notice.txt
+python manage.py customer_notice --owner-id "$owner" --reference "$ref" --status
+```
+
+Set owner to the primary owner's numeric user ID, subject to the approved subject, and count to the preview total. No SMTP credentials belong in the command. The existing billing email switch, SMTP sender and billing_mail communications job must be active. A send records an immutable notice and recipient rows. The next background pass handles up to 20 messages. Pending rows persist across restarts. For failed or uncertain attempts check the mail provider before further action. An accepted message can still bounce. The page never changes trial deadlines or subscriptions.
+
 ## P2 · Worker status after automatic renewal
 
 **Owner check** — Open [Accounts](https://tradehum.com/accounts/) and leave the cards open for at least a minute. An active account needs a fresh runtime heartbeat, a current lease and a published route to show **Listening for signals**. An MT5 login badge or a successful reporting sync alone cannot establish this. The dashboard refreshes automatically. Do not toggle an account or re-pair a server to refresh this status.

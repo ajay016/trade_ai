@@ -1,0 +1,31 @@
+{% extends 'portal/panel_base.html' %}{% load static presentation %}
+{% block page_styles %}{{ block.super }}<link rel="stylesheet" href="{% static 'portal/customer_emails.css' %}">{% endblock %}
+{% block panel_body %}
+<main id="content" class="notice-page">
+  <a href="{% url 'customer-emails' %}">← Customer emails</a>
+  <header class="page-heading"><div><h1>Email delivery</h1><p>Queued {{ notice.created_at|date:"d M Y · H:i" }} UTC by {{ notice.author.workspace_name }}</p></div>
+    <a href="{{ request.get_full_path }}" class="button">Refresh status</a></header>
+  <section class="panel report">
+    <h2>{{ notice.subject }}</h2>
+    <details><summary>View message</summary>{{ notice.body|linebreaks }}</details>
+    <div class="notice-stats">
+      <span>Recipients<strong>{{ total }}</strong></span><span>Accepted<strong>{{ accepted }}</strong></span>
+      <span>In progress<strong>{{ waiting }}</strong></span><span>Needs review<strong>{{ review }}</strong></span>
+    </div>
+    <p>Accepted means the mail server took the email. Inbox delivery cannot be confirmed here.</p>
+    {% if review %}<p class="notice-alert">Skipped recipients are no longer eligible or changed address. Check the mail provider for failed or uncertain deliveries before sending again.</p>{% endif %}
+  </section>
+  <section class="panel notice-history">
+    <header><h2>Recipients</h2>
+      <form method="get" class="actions"><label for="delivery-filter">Status</label>
+        <select name="status" id="delivery-filter"><option value="">All statuses</option>{% for key,label in filters %}<option value="{{ key }}" {% if key == status %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+        <button type="submit">Filter</button>
+      </form>
+    </header>
+    {% for row in rows %}
+      <div class="notice-item"><span>{% row_number paging forloop.counter0 %}. {{ row.label }}{% if row.email %}<small>{{ row.email }}</small>{% endif %}</span><span>{{ row.get_state_display }}{% if row.accepted_at %} · {{ row.accepted_at|date:"H:i:s" }} UTC{% endif %}</span></div>
+    {% empty %}<p>No recipients match this filter.</p>{% endfor %}
+    {% include "portal/pagination.html" %}
+  </section>
+</main>
+{% endblock %}
