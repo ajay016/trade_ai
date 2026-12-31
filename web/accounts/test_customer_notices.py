@@ -3,6 +3,7 @@ from datetime import timedelta
 from email import policy
 from email.parser import BytesParser
 from io import StringIO
+from pathlib import Path
 from smtplib import SMTPRecipientsRefused
 from unittest.mock import patch
 from uuid import uuid4
@@ -11,6 +12,7 @@ from django.core import mail
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.management import call_command
 from django.test import TestCase, override_settings
+from django.templatetags.static import static
 from django.urls import reverse
 from django.utils import timezone
 
@@ -86,10 +88,28 @@ class CustomerNoticeTests(TestCase):
         address, wire = smtp.return_value.sendmail.call_args.args[1:]
         self.assertEqual(address, [self.user.email])
         message = BytesParser(policy=policy.default).parsebytes(wire)
-        plain, html = [part.get_content().replace("\r\n", "\n") for part in message.iter_parts()]
+        self.assertEqual(message.get_content_type(), "multipart/alternative")
+        plain_part, related = message.iter_parts()
+        self.assertEqual(plain_part.get_content_type(), "text/plain")
+        self.assertEqual(related.get_content_type(), "multipart/related")
+        html_part, image = related.iter_parts()
+        self.assertEqual(html_part.get_content_type(), "text/html")
+        self.assertEqual(image.get_content_type(), "image/png")
+        self.assertEqual(image.get_content_disposition(), "inline")
+        self.assertIsNone(image.get_filename())
+        logo_path = "portal/public/tradehum-email-logo.png"
+        expected = (Path(__file__).resolve().parents[1] / "portal/static" / logo_path).read_bytes()
+        self.assertTrue(expected.startswith(b"\x89PNG\r\n\x1a\n"))
+        self.assertEqual(image.get_content(), expected)
+        plain, html = [part.get_content().replace("\r\n", "\n") for part in (plain_part, html_part)]
+        cid = "cid:" + image["Content-ID"].strip("<>")
+        self.assertIn(f'<img src="{cid}"', html)
+        self.assertEqual(html.count("<img "), 1)
+        self.assertIn('alt="TradeHum"', html)
         self.assertEqual(plain.rstrip("\n"), body + "\n\nTradeHum\nService update for your TradeHum account.")
         self.assertIn(fragment, html)
         letter = html[html.index('<div class="letter"'):html.index('</body>')].strip()
+        letter = letter.replace(cid, static(logo_path))
         self.assertContains(preview, letter)
         self.assertContains(self.client.get(send.url), letter)
         with self.assertRaises(ValidationError):
@@ -191,6 +211,10 @@ class CustomerNoticeTests(TestCase):
             self.assertEqual([call.args[1] for call in calls], [["u1@example.test"], ["u2@example.test"]])
             self.assertNotIn(b"u2@example.test", calls[0].args[2])
             self.assertNotIn(b"u1@example.test", calls[1].args[2])
+            logos = [BytesParser(policy=policy.default).parsebytes(c.args[2]).get_body(
+                preferencelist=("related",)).get_payload(1) for c in calls]
+            self.assertNotEqual(logos[0]["Content-ID"], logos[1]["Content-ID"])
+            self.assertEqual(logos[0].get_content(), logos[1].get_content())
         self.assertEqual(notice.deliveries.filter(state=State.SENT).count(), 2)
 
     def test_reference_cannot_change_content(self):

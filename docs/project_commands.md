@@ -1,3 +1,9 @@
+## P2 · Customer email logo
+
+In [Customer emails](https://tradehum.com/users/emails/), choose Preview email to see the TradeHum logo on the dark header. Edit message returns to the composer without sending. A logo in the browser uses the static service. The received HTML uses one inline copy of that same PNG.
+
+After the [isolated test environment setup](#p2--customer-service-emails), run `& $py manage.py test accounts.test_customer_notices portal.test_browser.TemplateBrowserTests.test_customer_email_composer --noinput --keepdb` to verify the HTML image reference, decoded PNG, paragraph layout and plain fallback without a live send. The full regression command below includes these checks.
+
 ## P2 · Customer service emails
 
 **Owner** — Open [Customer management → Customer emails](https://tradehum.com/users/emails/). Enter a subject and compose the message in Quill. Use Enter for a new line and Enter twice for a blank line. Select text to add emphasis, a list or a full HTTP or HTTPS link. Preview shows the exact email template and the number of active, verified customer accounts including those without plans. Staff, superusers, pending and unverified registrations are excluded. Use Edit message to revise. Only **Send to N customers** queues it. Review the selected report or return to Delivery history. Refresh status checks existing rows. A changed recipient count needs another preview. A signed preview lasts 30 minutes.

@@ -1,9 +1,11 @@
 """Private service announcements. One owner decision, one durable row per recipient."""
 from datetime import timedelta
+from email.policy import default as default_policy
+from functools import cache, cached_property
 from hashlib import sha256
 from smtplib import SMTPRecipientsRefused, SMTPResponseException
 from time import monotonic
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -70,14 +72,34 @@ def queue(actor, reference, subject, body, expected_count, *, rich_body=None):
     return notice
 
 
+@cache
+def _logo_png():
+    return (settings.BASE_DIR / "portal/static/portal/public/tradehum-email-logo.png").read_bytes()
+
+
+class CustomerNoticeEmail(EmailMultiAlternatives):
+    @cached_property
+    def logo_id(self):
+        return f"tradehum-logo-{uuid4().hex}@tradehum.com"
+
+    def message(self, *, policy=default_policy):
+        message = super().message(policy=policy)
+        # Group the embedded logo with the HTML alternative only. Plain-text readers
+        # still get the original message and no remote image request is needed.
+        message.get_body(preferencelist=("html",)).add_related(
+            _logo_png(), maintype="image", subtype="png", disposition="inline", cid=f"<{self.logo_id}>"
+        )
+        return message
+
+
 def build_email(row, address):
-    message = EmailMultiAlternatives(
+    message = CustomerNoticeEmail(
         row.notice.subject, row.notice.body + "\n\nTradeHum\nService update for your TradeHum account.",
         settings.DEFAULT_FROM_EMAIL, [address],
         headers={"Message-ID": f"<notice-{row.notice_id}-{row.pk}@tradehum.com>"},
     )
     message.attach_alternative(render_to_string("accounts/customer_notice_email.html",
-                                               {"notice": row.notice}), "text/html")
+                                               {"notice": row.notice, "logo_id": message.logo_id}), "text/html")
     return message
 
 

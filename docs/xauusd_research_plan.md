@@ -1,3 +1,7 @@
+## 31 December 2026 UTC · P2 notice logo
+
+Customer service email branding only. The isolated 81-test suite and offline HTML checks passed. No change to research, execution or P1 work.
+
 ## 31 December 2026 UTC · P2 announcement formatting
 
 Owner service emails now support Quill formatting and shared email previews. The 81 local web checks and a separate draft round trip passed. Research inputs, gates and P1 files are unchanged. [Deployment notes](current_project_handoff.md).

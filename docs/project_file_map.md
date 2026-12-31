@@ -1,3 +1,7 @@
+## P2 · Customer email header
+
+`web/accounts/customer_notices.py` builds one private multipart email per recipient for the existing billing_mail job. Two owner screens (preview and report) and the email wrapper in `web/accounts/templates/accounts/customer_notice_email.html` use `customer_notice_letter.html`. The header uses `web/portal/static/portal/public/tradehum-email-logo.png`, rendered at 510 × 120 from `tradehum-logo.svg`. Display size is 153 × 36. Both existing send callers use the same code. No billing, trading, delivery state, database schema or recipient changes. Existing messages show the logo in history without being resent. Tests in `accounts/test_customer_notices.py` and `portal/test_browser.py` cover the MIME structure, preview and history.
+
 ## P2 · Formatted service announcements
 
 - Two existing callers, `web/portal/customer_emails.py` and `web/accounts/management/commands/customer_notice.py`, pass optional operations to `accounts/customer_notices.py`. `accounts/notice_text.py` validates supported Quill inserts and generates escaped HTML and plain text. `accounts/models.py` and additive migration `0009_customer_notice_rich_body.py` retain plain messages and store optional formatting once per new notice.

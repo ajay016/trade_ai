@@ -1,3 +1,9 @@
+## P2 · 31 December 2026 UTC · TradeHum logo for customer notices
+
+**Local PC** — Rendered the website's original SVG at 3× resolution for the email header. The composer and history use a static PNG. Each customer notice carries an inline copy associated with its HTML alternative. Verified the PNG bytes, unique content IDs, fallback text and equivalent preview in 81 passing tests. The holiday sample rendered offline at 680 and 390 px with five bold spans, eight paragraphs and seven blank lines intact. Configuration, migration drift and static collection checks passed. No migration required.
+
+**Live server** — Preflight found no queued notices. Deploy the header and mailer together and verify the versioned static image and inline PNG before the single requested test. The owner retains control of customer broadcasts.
+
 ## P2 · 31 December 2026 UTC · Formatted customer notices
 
 **Local PC** — Customer emails uses the bundled Quill 2.0.3 with text, emphasis, lists and links. The owner preview, report and email share one letter. Old plain messages and signed drafts still render. Initial testing caught two failures for unformatted previews due to a missing template argument. Fixed it and passed all 81 isolated tests including simulated SMTP byte comparisons, permissions, batched delivery and Chromium at 1440, 390 and 320 px. An additional local Chromium paste and edit of the holiday draft matched all 732 characters, eight paragraphs, seven blank lines and five bold spans. Django check, migration drift and static collection passed. [Operator checks](project_commands.md#p2--customer-service-emails) · [file map](project_file_map.md#p2--customer-service-emails).
